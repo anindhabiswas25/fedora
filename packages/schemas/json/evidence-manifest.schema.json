@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fedora:schema:evidence-manifest:1",
+  "title": "Evidence manifest (PRD §17). On-chain evidenceHash = keccak256(UTF8(JCS(manifest))).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "schemaVersion",
+    "jobId",
+    "termsHash",
+    "serviceVersionHash",
+    "attemptId",
+    "suiteHash",
+    "revision",
+    "startedAt",
+    "endedAt",
+    "files",
+    "summary",
+    "commitmentSalt"
+  ],
+  "properties": {
+    "type": { "const": "fedora.evidence-manifest" },
+    "schemaVersion": { "$ref": "urn:fedora:schema:common:1#/$defs/schemaVersion" },
+    "jobId": { "$ref": "urn:fedora:schema:common:1#/$defs/bytes32" },
+    "termsHash": { "$ref": "urn:fedora:schema:common:1#/$defs/bytes32" },
+    "serviceVersionHash": { "$ref": "urn:fedora:schema:common:1#/$defs/bytes32" },
+    "attemptId": { "type": "string", "pattern": "^attempt_[A-Za-z0-9]{1,64}$" },
+    "suiteHash": { "$ref": "urn:fedora:schema:common:1#/$defs/sha256Label" },
+    "revision": { "$ref": "urn:fedora:schema:common:1#/$defs/sha256Label" },
+    "startedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Claimed by the provider, not independently observed."
+    },
+    "endedAt": { "type": "string", "format": "date-time" },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "sha256", "bytes", "mediaType"],
+        "properties": {
+          "name": { "$ref": "urn:fedora:schema:common:1#/$defs/fileName" },
+          "sha256": { "$ref": "urn:fedora:schema:common:1#/$defs/sha256Label" },
+          "bytes": { "type": "integer", "minimum": 0, "maximum": 104857600 },
+          "mediaType": {
+            "enum": ["application/json", "text/plain", "image/png", "application/zip"]
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["executed", "passed", "failed", "errors"],
+      "properties": {
+        "executed": { "type": "integer", "minimum": 0 },
+        "passed": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "integer", "minimum": 0 },
+        "errors": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "commitmentSalt": { "$ref": "urn:fedora:schema:common:1#/$defs/bytes32" }
+  }
+}

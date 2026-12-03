@@ -1,0 +1,26 @@
+{
+  "name": "fedora",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.17.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "vectors:generate": "node packages/test-fixtures/src/generate-vectors.ts",
+    "vectors:check": "node packages/test-fixtures/src/generate-vectors.ts --check",
+    "contracts:test": "cd contracts && forge test",
+    "preflight": "bash scripts/chain-preflight.sh",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm vectors:check && pnpm contracts:test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.8",
+    "@types/node": "26.6.11",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

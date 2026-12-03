@@ -1,0 +1,27 @@
+[profile.default]
+src = "src"
+test = "test"
+script = "script"
+out = "out"
+libs = ["node_modules", "lib"]
+solc_version = "0.8.37"
+# Aevum (cdk-erigon) rejects TSTORE, MCOPY and BLOBHASH; PUSH0 works. See docs/adr/005-finality-and-confirmations.md.
+evm_version = "shanghai"
+optimizer = true
+optimizer_runs = 200
+bytecode_hash = "none"
+cbor_metadata = false
+ignored_warnings_from = ["node_modules", "lib"]
+fs_permissions = [{ access = "read", path = "../packages/test-fixtures/typed-data-vectors" }]
+
+[profile.default.fuzz]
+runs = 1000
+
+[profile.ci.fuzz]
+runs = 10000
+
+[rpc_endpoints]
+aevum = "https://rpc-test.qday.info"
+
+[fmt]
+line_length = 110

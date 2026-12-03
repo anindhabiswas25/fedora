@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fedora:schema:service-manifest:1",
+  "title": "Provider service manifest (PRD §07). serviceVersionHash = keccak256(UTF8(JCS(manifest))).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "schemaVersion",
+    "serviceId",
+    "version",
+    "providerId",
+    "capability",
+    "endpoint",
+    "inputSchemaRef",
+    "outputSchemaRef",
+    "evaluationProfile",
+    "runtimeTier",
+    "payoutAddress",
+    "priceBaseUnits",
+    "maxRuntimeSeconds",
+    "maxConcurrency",
+    "dataClassMax",
+    "retentionDays",
+    "trainingOnCustomerData",
+    "modelConfigDeclared"
+  ],
+  "properties": {
+    "type": { "const": "fedora.service-manifest" },
+    "schemaVersion": { "$ref": "urn:fedora:schema:common:1#/$defs/schemaVersion" },
+    "serviceId": { "type": "string", "pattern": "^svc_[A-Za-z0-9_]{1,64}$" },
+    "version": { "$ref": "urn:fedora:schema:common:1#/$defs/semver" },
+    "providerId": { "type": "string", "pattern": "^(org|prv)_[A-Za-z0-9_]{1,64}$" },
+    "capability": { "$ref": "urn:fedora:schema:common:1#/$defs/capability" },
+    "endpoint": { "type": "string", "format": "uri", "pattern": "^https://", "maxLength": 2048 },
+    "inputSchemaRef": { "$ref": "urn:fedora:schema:common:1#/$defs/sha256Label" },
+    "outputSchemaRef": { "$ref": "urn:fedora:schema:common:1#/$defs/sha256Label" },
+    "evaluationProfile": { "$ref": "urn:fedora:schema:common:1#/$defs/evaluationProfile" },
+    "runtimeTier": { "enum": ["external", "managed", "customer_hosted"] },
+    "payoutAddress": { "$ref": "urn:fedora:schema:common:1#/$defs/address" },
+    "priceBaseUnits": { "$ref": "urn:fedora:schema:common:1#/$defs/uint256String" },
+    "maxRuntimeSeconds": { "type": "integer", "minimum": 1, "maximum": 3600 },
+    "maxConcurrency": { "type": "integer", "minimum": 1, "maximum": 1000 },
+    "dataClassMax": { "$ref": "urn:fedora:schema:common:1#/$defs/dataClass" },
+    "retentionDays": { "type": "integer", "minimum": 0, "maximum": 3650 },
+    "trainingOnCustomerData": { "type": "boolean" },
+    "modelConfigDeclared": {
+      "type": ["string", "null"],
+      "maxLength": 2000,
+      "description": "Self-declared by the provider and not attested."
+    }
+  }
+}

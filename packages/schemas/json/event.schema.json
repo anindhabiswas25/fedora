@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fedora:schema:event:1",
+  "title": "Event envelope (PRD §22). Delivered at least once; deduplicate by eventId. Never carries secrets.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "type",
+    "schemaVersion",
+    "sequence",
+    "occurredAt",
+    "correlationId",
+    "payload"
+  ],
+  "properties": {
+    "eventId": { "type": "string", "pattern": "^evt_[0-9A-Z]{26}$" },
+    "type": {
+      "enum": [
+        "job.funding_confirmed",
+        "job.dispatched",
+        "job.acknowledged",
+        "job.artifact_ready",
+        "job.evidence_confirmed",
+        "job.evaluation_recorded",
+        "job.finalized",
+        "job.claim_paid",
+        "job.expired",
+        "qualification.updated",
+        "policy.denied"
+      ]
+    },
+    "schemaVersion": { "$ref": "urn:fedora:schema:common:1#/$defs/schemaVersion" },
+    "jobId": { "$ref": "urn:fedora:schema:common:1#/$defs/bytes32" },
+    "attemptId": { "type": "string", "pattern": "^attempt_[A-Za-z0-9]{1,64}$" },
+    "sequence": { "type": "integer", "minimum": 0 },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "correlationId": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "payload": { "type": "object" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "type": { "pattern": "^job\\." } } },
+      "then": { "required": ["jobId"] }
+    }
+  ]
+}

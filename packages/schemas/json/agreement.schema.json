@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fedora:schema:agreement:1",
+  "title": "Job agreement (PRD §08). termsHash = keccak256(UTF8(JCS(agreement))). Immutable after funding.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "schemaVersion",
+    "termsVersion",
+    "chainId",
+    "token",
+    "vault",
+    "mandateId",
+    "jobId",
+    "quoteId",
+    "provider",
+    "evaluator",
+    "platform",
+    "serviceVersionHash",
+    "targetRef",
+    "testSuiteHash",
+    "revision",
+    "scope",
+    "requiredArtifacts",
+    "evaluationProfile",
+    "retryLimit",
+    "price",
+    "refundPolicy",
+    "dataPolicy",
+    "quoteExpiry",
+    "deliveryDeadline",
+    "reviewDeadline",
+    "commitmentSalt"
+  ],
+  "properties": {
+    "type": { "const": "fedora.agreement" },
+    "schemaVersion": { "$ref": "urn:fedora:schema:common:1#/$defs/schemaVersion" },
+    "termsVersion": { "const": "fedora-p0-terms-1" },
+    "chainId": { "type": "integer", "minimum": 1 },
+    "token": { "$ref": "urn:fedora:schema:common:1#/$defs/address" },
+    "vault": { "$ref": "urn:fedora:schema:common:1#/$defs/address" },
+    "mandateId": { "$ref": "urn:fedora:schema:common:1#/$defs/bytes32" },
+    "jobId": { "$ref": "urn:fedora:schema:common:1#/$defs/bytes32" },
+    "quoteId": { "type": "string", "pattern": "^quote_[A-Za-z0-9]{1,64}$" },
+    "provider": { "$ref": "urn:fedora:schema:common:1#/$defs/address" },
+    "evaluator": { "$ref": "urn:fedora:schema:common:1#/$defs/address" },
+    "platform": { "$ref": "urn:fedora:schema:common:1#/$defs/address" },
+    "serviceVersionHash": { "$ref": "urn:fedora:schema:common:1#/$defs/bytes32" },
+    "targetRef": { "type": "string", "pattern": "^tgt_[A-Za-z0-9_]{1,64}$" },
+    "testSuiteHash": { "$ref": "urn:fedora:schema:common:1#/$defs/sha256Label" },
+    "revision": { "$ref": "urn:fedora:schema:common:1#/$defs/sha256Label" },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["allowedActions", "production"],
+      "properties": {
+        "allowedActions": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["approved_test"] }
+        },
+        "production": { "const": false }
+      }
+    },
+    "requiredArtifacts": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "uniqueItems": true,
+      "items": { "$ref": "urn:fedora:schema:common:1#/$defs/fileName" }
+    },
+    "evaluationProfile": { "$ref": "urn:fedora:schema:common:1#/$defs/evaluationProfile" },
+    "retryLimit": { "type": "integer", "minimum": 0, "maximum": 1 },
+    "price": { "$ref": "urn:fedora:schema:common:1#/$defs/feeSplit" },
+    "refundPolicy": { "const": "refund-less-completed-reject-evaluation" },
+    "dataPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["class", "retentionDays"],
+      "properties": {
+        "class": { "$ref": "urn:fedora:schema:common:1#/$defs/dataClass" },
+        "retentionDays": { "type": "integer", "minimum": 0, "maximum": 3650 }
+      }
+    },
+    "quoteExpiry": { "$ref": "urn:fedora:schema:common:1#/$defs/unixSeconds" },
+    "deliveryDeadline": { "$ref": "urn:fedora:schema:common:1#/$defs/unixSeconds" },
+    "reviewDeadline": { "$ref": "urn:fedora:schema:common:1#/$defs/unixSeconds" },
+    "commitmentSalt": { "$ref": "urn:fedora:schema:common:1#/$defs/bytes32" }
+  }
+}

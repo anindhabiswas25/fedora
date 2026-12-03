@@ -1,0 +1,12 @@
+# Secret-scan config. Keep the allowlist to exact public values only; never allowlist a pattern.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Public, non-secret values"
+regexes = [
+  # tUSD8 token contract address on QDay Aevum (public, PRD §11)
+  '''0x456569838f1d43009A91ebA4263147Afd7233483''',
+  # Prose in the PRD threat model (§24), not a credential
+  '''malicious/buggy''',
+]

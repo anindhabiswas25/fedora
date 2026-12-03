@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fedora:schema:error:1",
+  "title": "API error object (PRD §21)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["code", "message", "requestId", "retryable"],
+  "properties": {
+    "code": {
+      "enum": [
+        "VALIDATION_FAILED",
+        "AUTH_REQUIRED",
+        "FORBIDDEN",
+        "TARGET_NOT_APPROVED",
+        "BUDGET_EXCEEDED",
+        "NOT_FOUND",
+        "STATE_CONFLICT",
+        "IDEMPOTENCY_CONFLICT",
+        "QUOTE_EXPIRED",
+        "DEADLINE_EXPIRED",
+        "NO_ELIGIBLE_SERVICE",
+        "EVIDENCE_MISMATCH",
+        "RATE_LIMITED",
+        "CHAIN_UNAVAILABLE"
+      ]
+    },
+    "message": { "type": "string", "maxLength": 1000 },
+    "requestId": { "type": "string", "minLength": 1 },
+    "retryable": { "type": "boolean" },
+    "details": { "type": "object" }
+  }
+}

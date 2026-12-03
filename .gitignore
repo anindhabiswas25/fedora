@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+*.keystore
+coverage/
+
+# Testnet wallets for local AI agents (never commit)
+.secrets/

@@ -1,0 +1,9 @@
+Fedora (working name)
+Copyright 2026 the Fedora project authors.
+
+"Fedora" is a working project name pending trademark clearance (ADR-008). This project is not
+affiliated with, endorsed by, or sponsored by Red Hat, Inc. or the Fedora Project, and does not use
+their logos or marks.
+
+This product includes software developed by the OpenZeppelin project (MIT License) and
+Foundry forge-std (MIT / Apache-2.0).

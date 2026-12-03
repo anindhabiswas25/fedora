@@ -1,0 +1,9 @@
+{
+  "name": "@fedora/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Solidity sources. Built and tested with Foundry; this package only pins Solidity dependencies.",
+  "dependencies": {
+    "@openzeppelin/contracts": "5.6.1"
+  }
+}
