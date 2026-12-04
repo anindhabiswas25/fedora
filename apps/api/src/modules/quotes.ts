@@ -190,7 +190,9 @@ export async function quoteRoutes(app: FastifyInstance, ctx: AppContext) {
     async (req, reply) => {
       const t = await requireTenant(sql, req, "quotes:create", "customer");
       const body = req.body as QuoteRequest;
-      const now = ctx.now();
+      // Deadlines are enforced on-chain against block time, so measure them from the same clock the
+      // authority check uses: if the chain runs ahead of this server, the windows still hold in full.
+      const now = Math.max(Number(await chain.blockTimestamp()), ctx.now());
 
       const [target] = await sql<
         {

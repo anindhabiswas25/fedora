@@ -62,6 +62,7 @@ let evaluator: ReturnType<typeof createEvaluatorWorker>;
 let evaluatorRun: ReturnType<ReturnType<typeof createEvaluatorWorker>["start"]>;
 let keeper: ReturnType<typeof createKeeper>;
 let provider: ReturnType<typeof createProvider>;
+let providerCreds: { principalId: string; clientSecret: string };
 let queues: Queue[];
 let startBlock: bigint;
 
@@ -205,7 +206,7 @@ async function signedQuote() {
       requiredEvaluation: "api-replay-v1",
     },
   });
-  expect(q.status).toBe(202);
+  expect(q.status, JSON.stringify(q.body)).toBe(202);
   const signed = await call("POST", `/v1/quotes/${q.body.quoteId}/signature`, {
     token: st.providerToken,
     body: { signature: await signQuote(q.body) },
@@ -332,6 +333,7 @@ beforeAll(async () => {
       .status,
   ).toBe(200);
   const providerSp = await servicePrincipal(st.providerToken, ["provider:jobs", "jobs:read"]);
+  providerCreds = providerSp;
 
   // Customer A: org, the fixture as approved target, mandate on chain, a scoped agent.
   st.ownerToken = await signIn(s.accounts.ownerA);
@@ -432,6 +434,8 @@ beforeAll(async () => {
     clientSecret: providerSp.clientSecret,
     privateKey: s.accounts.providerP.privateKey,
     rpcUrl: s.rpcUrl,
+    chainId: 31337,
+    escrow: s.escrow,
     handler: referenceHandler({ allowPrivate: true }),
   });
 }, 180_000);
@@ -743,9 +747,11 @@ describe("reorg: dispatch stops when canonical funding disappears", () => {
     expect(lease.status).toBe(200);
     expect(lease.body.jobId).toBe(q.jobId);
 
-    // The funding block is replaced by a longer chain without it.
+    // The funding block is replaced by a longer chain without it. (While the replacement is still
+    // shorter than the blocks the indexer stored, the indexer waits rather than guessing.)
+    const oldHeight = await s.publicClient.getBlockNumber();
     await rpc("evm_revert", [snapshot]);
-    for (let i = 0; i < 4; i++) await mine();
+    while ((await s.publicClient.getBlockNumber()) <= oldHeight + 1n) await mine();
     await indexer.catchUp();
 
     const v = await jobStatus(q.jobId);
@@ -808,5 +814,73 @@ describe("Step 5 exit gate (b): no delivery → keeper expires → refund to the
       args: [j.jobId],
     });
     expect(onchain.status).toBe(5);
+  });
+});
+
+describe("indexer fails closed on RPC errors", () => {
+  it("an RPC error during the reorg check orphans nothing and aborts the scan", async () => {
+    const orphaned = async () =>
+      (
+        await s.sql<
+          { n: number }[]
+        >`SELECT count(*)::int AS n FROM chain_events WHERE NOT canonical`
+      )[0]?.n;
+    const before = await orphaned();
+    const flaky = new Proxy(s.publicClient, {
+      get(target, prop, recv) {
+        if (prop === "getBlock") return async () => Promise.reject(new Error("RPC unavailable"));
+        return Reflect.get(target, prop, recv);
+      },
+    });
+    const broken = createIndexer({
+      sql: s.sql,
+      client: flaky,
+      chainId: 31337,
+      escrow: s.escrow,
+      confirmations: CONFIRMATIONS,
+      startBlock,
+    });
+    await expect(broken.catchUp()).rejects.toThrow("RPC unavailable");
+    expect(await orphaned()).toBe(before);
+  });
+
+  it("a log orphaned earlier and seen again in the same block becomes canonical again", async () => {
+    const [ev] = await s.sql<{ id: string; block_number: string }[]>`
+      SELECT id::text, block_number::text FROM chain_events
+       WHERE canonical AND name = 'ClaimPaid' ORDER BY block_number DESC LIMIT 1`;
+    expect(ev).toBeDefined();
+    if (!ev) return;
+    // Simulate an event wrongly orphaned (as the old fork check did on an RPC error).
+    await s.sql`UPDATE chain_events SET canonical = false, orphaned_at = now() WHERE id = ${ev.id}`;
+    await s.sql`UPDATE chain_cursors SET last_block = ${(BigInt(ev.block_number) - 1n).toString()}`;
+    await indexer.catchUp();
+    const [after] = await s.sql<{ canonical: boolean; orphaned_at: Date | null }[]>`
+      SELECT canonical, orphaned_at FROM chain_events WHERE id = ${ev.id}`;
+    expect(after).toEqual({ canonical: true, orphaned_at: null });
+  });
+});
+
+describe("provider SDK trusts its own chain configuration, not the API's", () => {
+  it("refuses a lease that names a different escrow than the provider configured", async () => {
+    const j = await fundedJob();
+    await call("POST", `/v1/jobs/${j.jobId}/fund`, {
+      token: st.agentToken,
+      body: { txHash: j.txHash },
+    });
+    await pumpUntil(async () => (await jobStatus(j.jobId)).dispatch === "DISPATCHED", "dispatch");
+    const misconfigured = createProvider({
+      apiUrl: baseUrl,
+      principalId: providerCreds.principalId,
+      clientSecret: providerCreds.clientSecret,
+      privateKey: s.accounts.providerP.privateKey,
+      rpcUrl: s.rpcUrl,
+      chainId: 31337,
+      escrow: `0x${"11".repeat(20)}`,
+      handler: async () => {
+        throw new Error("the handler must not run");
+      },
+    });
+    const out = await misconfigured.pollOnce();
+    expect(out).toMatchObject({ kind: "refused", jobId: j.jobId, reasons: ["ESCROW_MISMATCH"] });
   });
 });

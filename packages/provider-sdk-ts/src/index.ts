@@ -70,6 +70,13 @@ export interface ProviderOptions {
   /** The payout/signing key named in the manifest. Stays in this process. */
   privateKey: Hex;
   rpcUrl: string;
+  /**
+   * The chain and JobEscrow this provider works with, from the provider's own configuration. Leases
+   * that name anything else are refused, and every chain read, signature and transaction uses these
+   * values, never the ones the API sends: the funding check must not trust the API it is checking.
+   */
+  chainId: number;
+  escrow: Address;
   handler: JobHandler;
   /** Hard runtime limit for the handler (PRD §10: 120 s). */
   runtimeLimitMs?: number;
@@ -165,10 +172,19 @@ export function createProvider(opts: ProviderOptions) {
   let client: PublicClient | null = null;
   let running = false;
 
+  const escrow = opts.escrow;
+  const chain = defineChain({
+    id: opts.chainId,
+    name: `chain-${opts.chainId}`,
+    nativeCurrency: { name: "native", symbol: "ETH", decimals: 18 },
+    rpcUrls: { default: { http: [opts.rpcUrl] } },
+  });
+
   const publicClient = () =>
     (client ??= createPublicClient({
       transport: http(opts.rpcUrl, { timeout: 10_000 }),
     }) as PublicClient);
+  const walletClient = () => createWalletClient({ account, chain, transport: http(opts.rpcUrl) });
 
   async function accessToken(): Promise<string> {
     if (token && token.expiresAt - 30_000 > Date.now()) return token.value;
@@ -231,13 +247,15 @@ export function createProvider(opts: ProviderOptions) {
     const problems: string[] = [];
     if (termsHash(a) !== lease.termsHash.toLowerCase()) problems.push("TERMS_HASH_MISMATCH");
     if (a.provider.toLowerCase() !== account.address.toLowerCase()) problems.push("NOT_OUR_JOB");
-    if (a.chainId !== lease.chain.chainId) problems.push("CHAIN_MISMATCH");
+    if (a.chainId !== opts.chainId || lease.chain.chainId !== opts.chainId)
+      problems.push("CHAIN_MISMATCH");
+    if (lease.chain.escrow.toLowerCase() !== escrow.toLowerCase()) problems.push("ESCROW_MISMATCH");
     if (problems.length > 0) return problems;
     const pc = publicClient();
-    if ((await pc.getChainId()) !== a.chainId) return ["RPC_CHAIN_MISMATCH"];
+    if ((await pc.getChainId()) !== opts.chainId) return ["RPC_CHAIN_MISMATCH"];
     for (let i = 0; i < 5; i++) {
       const j = await pc.readContract({
-        address: lease.chain.escrow,
+        address: escrow,
         abi: jobEscrowAbi,
         functionName: "getJob",
         args: [a.jobId],
@@ -336,7 +354,7 @@ export function createProvider(opts: ProviderOptions) {
       }
       const eh = evidenceHash(manifest);
       const deliverySignature = await account.signTypedData(
-        deliveryTypedData(lease.agreement.chainId, lease.chain.escrow, {
+        deliveryTypedData(opts.chainId, escrow, {
           jobId: lease.jobId,
           termsHash: lease.termsHash,
           evidenceHash: eh,
@@ -373,15 +391,9 @@ export function createProvider(opts: ProviderOptions) {
 
   async function submit(lease: Lease, eh: Hex): Promise<Hex> {
     const pc = publicClient();
-    const chain = defineChain({
-      id: lease.agreement.chainId,
-      name: `chain-${lease.agreement.chainId}`,
-      nativeCurrency: { name: "native", symbol: "ETH", decimals: 18 },
-      rpcUrls: { default: { http: [opts.rpcUrl] } },
-    });
-    const wallet = createWalletClient({ account, chain, transport: http(opts.rpcUrl) });
+    const wallet = walletClient();
     const { request } = await pc.simulateContract({
-      address: lease.chain.escrow,
+      address: escrow,
       abi: jobEscrowAbi,
       functionName: "submit",
       args: [lease.jobId, eh],
@@ -399,7 +411,7 @@ export function createProvider(opts: ProviderOptions) {
   }
 
   /** Pulls this provider's payout for a settled job, if any is still claimable. */
-  async function claim(jobId: Hex, escrow: Address, chainId: number): Promise<Hex | null> {
+  async function claim(jobId: Hex): Promise<Hex | null> {
     const pc = publicClient();
     const owed = await pc.readContract({
       address: escrow,
@@ -408,14 +420,7 @@ export function createProvider(opts: ProviderOptions) {
       args: [jobId, account.address],
     });
     if (owed === 0n) return null;
-    const chain = defineChain({
-      id: chainId,
-      name: `chain-${chainId}`,
-      nativeCurrency: { name: "native", symbol: "ETH", decimals: 18 },
-      rpcUrls: { default: { http: [opts.rpcUrl] } },
-    });
-    const wallet = createWalletClient({ account, chain, transport: http(opts.rpcUrl) });
-    const hash = await wallet.writeContract({
+    const hash = await walletClient().writeContract({
       address: escrow,
       abi: jobEscrowAbi,
       functionName: "claim",

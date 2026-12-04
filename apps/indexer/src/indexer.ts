@@ -96,15 +96,19 @@ export function createIndexer(opts: IndexerOptions) {
     return { block: start, hash };
   }
 
-  /** Returns the first block number that is no longer canonical, or null. */
+  /**
+   * Returns the first block number that is no longer canonical, or null. An RPC error (including a
+   * lagging node that does not have the block yet) is "unknown", never "orphaned": it propagates and
+   * the scan is retried, so a flaky RPC cannot roll back real events or stop dispatch.
+   */
   async function findFork(): Promise<bigint | null> {
     const stored = await sql<{ number: string; hash: string }[]>`
       SELECT number::text, hash FROM chain_blocks WHERE chain_id = ${chainId} ORDER BY number DESC LIMIT 256`;
     let fork: bigint | null = null;
     for (const b of stored) {
       const n = BigInt(b.number);
-      const canonical = await client.getBlock({ blockNumber: n }).catch(() => null);
-      if (canonical?.hash?.toLowerCase() === b.hash) break; // ancestors are committed by this hash
+      const canonical = await client.getBlock({ blockNumber: n });
+      if (canonical.hash?.toLowerCase() === b.hash) break; // ancestors are committed by this hash
       fork = n;
     }
     return fork;
@@ -190,7 +194,9 @@ export function createIndexer(opts: IndexerOptions) {
           VALUES (${chainId}, ${escrow}, ${(l.blockNumber as bigint).toString()}, ${(l.blockHash as string).toLowerCase()},
                   ${hashes.get(l.blockNumber as bigint)!.time.toString()}, ${(l.transactionHash as string).toLowerCase()},
                   ${l.logIndex as number}, ${decoded.eventName}, ${jobId}, ${tx.json(argsJson(decoded.args))})
-          ON CONFLICT (chain_id, block_hash, log_index) DO NOTHING RETURNING id`;
+          ON CONFLICT (chain_id, block_hash, log_index) DO UPDATE SET canonical = true, orphaned_at = NULL
+            WHERE NOT chain_events.canonical
+          RETURNING id`; // a known canonical log is a no-op; one orphaned earlier and seen again is restored
         if (r.length > 0) {
           inserted++;
           touched.add(jobId);
