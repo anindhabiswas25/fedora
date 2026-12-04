@@ -63,6 +63,30 @@ importers:
         specifier: 2.9.1
         version: 2.9.1
 
+  apps/cli:
+    dependencies:
+      '@fedora/agent':
+        specifier: workspace:*
+        version: link:../../packages/agent
+      '@fedora/buyer-sdk':
+        specifier: workspace:*
+        version: link:../../packages/buyer-sdk-ts
+      '@fedora/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@fedora/qday':
+        specifier: workspace:*
+        version: link:../../packages/qday
+      '@fedora/schemas':
+        specifier: workspace:*
+        version: link:../../packages/schemas
+      '@fedora/signer':
+        specifier: workspace:*
+        version: link:../signer
+      viem:
+        specifier: 2.58.8
+        version: 2.58.8(typescript@7.0.2)
+
   apps/evaluator:
     dependencies:
       '@fedora/api':
@@ -138,6 +162,19 @@ importers:
         specifier: 2.58.8
         version: 2.58.8(typescript@7.0.2)
 
+  apps/signer:
+    dependencies:
+      '@fedora/qday':
+        specifier: workspace:*
+        version: link:../../packages/qday
+      viem:
+        specifier: 2.58.8
+        version: 2.58.8(typescript@7.0.2)
+    devDependencies:
+      '@fedora/test-fixtures':
+        specifier: workspace:*
+        version: link:../../packages/test-fixtures
+
   contracts:
     dependencies:
       '@openzeppelin/contracts':
@@ -149,6 +186,37 @@ importers:
       '@fedora/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+
+  packages/agent:
+    dependencies:
+      '@fedora/buyer-sdk':
+        specifier: workspace:*
+        version: link:../buyer-sdk-ts
+      '@fedora/domain':
+        specifier: workspace:*
+        version: link:../domain
+      '@fedora/qday':
+        specifier: workspace:*
+        version: link:../qday
+      '@fedora/schemas':
+        specifier: workspace:*
+        version: link:../schemas
+      ajv:
+        specifier: 8.20.0
+        version: 8.20.0
+      viem:
+        specifier: 2.58.8
+        version: 2.58.8(typescript@7.0.2)
+    devDependencies:
+      '@fedora/test-fixtures':
+        specifier: workspace:*
+        version: link:../test-fixtures
+
+  packages/buyer-sdk-ts:
+    dependencies:
+      viem:
+        specifier: 2.58.8
+        version: 2.58.8(typescript@7.0.2)
 
   packages/domain: {}
 

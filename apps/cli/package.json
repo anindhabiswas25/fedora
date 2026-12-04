@@ -1,0 +1,24 @@
+{
+  "name": "@fedora/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "fedora": "./bin/fedora.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "fedora": "node bin/fedora.ts"
+  },
+  "dependencies": {
+    "@fedora/agent": "workspace:*",
+    "@fedora/buyer-sdk": "workspace:*",
+    "@fedora/domain": "workspace:*",
+    "@fedora/qday": "workspace:*",
+    "@fedora/schemas": "workspace:*",
+    "@fedora/signer": "workspace:*",
+    "viem": "2.58.8"
+  }
+}

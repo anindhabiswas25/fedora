@@ -1,0 +1,19 @@
+{
+  "name": "@fedora/signer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "start": "node src/cli/run.ts"
+  },
+  "dependencies": {
+    "@fedora/qday": "workspace:*",
+    "viem": "2.58.8"
+  },
+  "devDependencies": {
+    "@fedora/test-fixtures": "workspace:*"
+  }
+}

@@ -2,7 +2,7 @@
 
 **Assurance and commerce infrastructure for enterprise AI services.** Developers supply capabilities. Businesses retain authority. Fedora establishes evidence-based commercial accountability. QDay settles value.
 
-> Status: **Steps 1–4 (Foundations, Money layer, Control plane, Trust engine) complete on a local chain; live Aevum deployment pending faucet funding; testnet only; unaudited.** See `docs/step-1-foundations.md` to `docs/step-4-trust-engine.md`.
+> Status: **Steps 1–6 (Foundations, Money layer, Control plane, Trust engine, Execution loop, Buyer surface) complete on a local chain; live Aevum deployment pending faucet funding; testnet only; unaudited.** See `docs/step-1-foundations.md` to `docs/step-6-buyer-surface.md`.
 > "Fedora" is a working name and is not affiliated with Red Hat or the Fedora Project (see NOTICE).
 
 ## What is here
@@ -11,13 +11,20 @@
 apps/
   api/             control plane: Fastify /v1 API (identity, registry, targets, mandates, quotes, audit)
   evaluator/       verdicts (integrity, scope, completeness, drift, replay), signing, gold-case
-                   qualification and Agent Passport
+                   qualification and Agent Passport; queue worker
+  indexer/         confirmed-depth JobEscrow event indexer with reorg rollback
+  orchestrator/    transactional outbox → BullMQ, inbox dedupe, dead letters, deadline keeper
+  signer/          scoped signer: holds only the agent key, sends only checked fundJob calls
+  cli/             `fedora` command line: register, qualify, quote, fund, receipt, expire, agent
 providers/
   external-example/  a provider built only on the public API and viem (no @fedora packages)
   reference-api/     first-party api-replay-v1 worker (pinned suites, constrained client)
 fixtures/
   staging-app/     deterministic test target: healthy, broken, malformed, slow, flaky, out-of-scope
 packages/
+  agent/           buyer agent: templates, strict proposals, 8-tool gateway, limits, reports
+  buyer-sdk-ts/    typed buyer client; retries reuse the idempotency key
+  provider-sdk-ts/ provider SDK: lease, independent on-chain check, upload, deliver, submit
   profiles/        api-replay-v1: suite format and scope rules, runner, evidence bundle
   netguard/        SSRF guard and bounded GET (public IPs pinned, no redirects, size/time caps)
   policy/          eligibility filter, deterministic ranking, off-chain mirror of the vault ALLOW rule
@@ -64,12 +71,14 @@ pnpm contracts:rehearse   # full deploy + smoke jobs on a fork of live Aevum
 # Control plane on a local chain
 pnpm infra:up             # Postgres + Redis (Docker)
 pnpm localnet             # Anvil, contracts, smoke jobs; addresses in .localnet/env
-pnpm test:integration     # API tests on a private chain and a throwaway database
+pnpm test:integration     # API, end-to-end job and CLI demo tests on a private chain
+pnpm fedora help          # the command line
 ```
 
 Running the API against the localnet, with the external provider and the demo, is described in
 `docs/step-3-control-plane.md`. The evaluator, gold cases and on-chain verdict tests are described in
-`docs/step-4-trust-engine.md`.
+`docs/step-4-trust-engine.md`. The funded job loop is in `docs/step-5-execution-loop.md`, and the CLI,
+agent guardrails and scoped signer in `docs/step-6-buyer-surface.md`.
 
 ## Network
 

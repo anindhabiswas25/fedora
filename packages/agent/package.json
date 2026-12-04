@@ -1,0 +1,20 @@
+{
+  "name": "@fedora/agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@fedora/buyer-sdk": "workspace:*",
+    "@fedora/domain": "workspace:*",
+    "@fedora/qday": "workspace:*",
+    "@fedora/schemas": "workspace:*",
+    "ajv": "8.20.0",
+    "viem": "2.58.8"
+  },
+  "devDependencies": {
+    "@fedora/test-fixtures": "workspace:*"
+  }
+}

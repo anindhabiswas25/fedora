@@ -3,7 +3,7 @@ import type { FastifyInstance } from "fastify";
 import type { AppContext } from "../app.ts";
 import { audit } from "../audit.ts";
 import { requireTenant } from "../auth.ts";
-import { errors, idParam, ref } from "../schemas.ts";
+import { decodeCursor, encodeCursor, errors, idParam, paginationQuery, ref } from "../schemas.ts";
 
 export interface TargetSuite {
   suiteId: string;
@@ -87,6 +87,37 @@ export async function targetRoutes(app: FastifyInstance, ctx: AppContext) {
   );
 
   app.get(
+    "/targets",
+    {
+      schema: {
+        tags: ["authority"],
+        summary: "List the tenant's approved targets (revoked ones only on request)",
+        querystring: {
+          type: "object",
+          additionalProperties: false,
+          properties: { includeRevoked: { type: "boolean", default: false }, ...paginationQuery },
+        },
+        response: errors(400, 401, 403),
+      },
+    },
+    async (req) => {
+      const t = await requireTenant(sql, req, "quotes:read", "customer");
+      const q = req.query as { includeRevoked: boolean; cursor?: string; limit: number };
+      const after = q.cursor ? decodeCursor(q.cursor) : "";
+      if (after === null) throw new FedoraError("VALIDATION_FAILED", "bad cursor");
+      const rows = await sql<TargetRow[]>`
+        SELECT id, name, base_url, revision, data_class, suites, revoked_at FROM targets
+         WHERE org_id = ${t.orgId} AND id > ${after} ${q.includeRevoked ? sql`` : sql`AND revoked_at IS NULL`}
+         ORDER BY id LIMIT ${q.limit + 1}`;
+      const page = rows.slice(0, q.limit);
+      return {
+        data: page.map(targetView),
+        nextCursor: rows.length > q.limit ? encodeCursor(page[page.length - 1]?.id ?? "") : null,
+      };
+    },
+  );
+
+  app.get(
     "/targets/:id",
     {
       schema: {
@@ -99,29 +130,34 @@ export async function targetRoutes(app: FastifyInstance, ctx: AppContext) {
     async (req) => {
       const t = await requireTenant(sql, req, "quotes:read", "customer");
       const { id } = req.params as { id: string };
-      const [row] = await sql<
-        {
-          id: string;
-          name: string;
-          base_url: string;
-          revision: string;
-          data_class: string;
-          suites: TargetSuite[];
-          revoked_at: Date | null;
-        }[]
-      >`SELECT id, name, base_url, revision, data_class, suites, revoked_at FROM targets
+      const [row] = await sql<TargetRow[]>`
+        SELECT id, name, base_url, revision, data_class, suites, revoked_at FROM targets
          WHERE id = ${id} AND org_id = ${t.orgId}`;
       if (!row) throw new FedoraError("NOT_FOUND", "target not found");
-      return {
-        id: row.id,
-        name: row.name,
-        baseUrl: row.base_url,
-        revision: row.revision,
-        dataClass: row.data_class,
-        production: false,
-        suites: row.suites,
-        revoked: row.revoked_at !== null,
-      };
+      return targetView(row);
     },
   );
+}
+
+interface TargetRow {
+  id: string;
+  name: string;
+  base_url: string;
+  revision: string;
+  data_class: string;
+  suites: TargetSuite[];
+  revoked_at: Date | null;
+}
+
+function targetView(row: TargetRow) {
+  return {
+    id: row.id,
+    name: row.name,
+    baseUrl: row.base_url,
+    revision: row.revision,
+    dataClass: row.data_class,
+    production: false,
+    suites: row.suites,
+    revoked: row.revoked_at !== null,
+  };
 }

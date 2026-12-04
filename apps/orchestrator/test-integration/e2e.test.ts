@@ -1,40 +1,23 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
-import { createServer } from "node:net";
-import { tmpdir } from "node:os";
-import path from "node:path";
-import { ArtifactVault, fsBlobStore } from "@fedora/api/artifacts";
-import { sha256Label } from "@fedora/domain";
-import { jobEscrowAbi, quoteFromAgreement, serviceVersionHash } from "@fedora/qday";
-import type { ServiceManifest } from "@fedora/schemas";
-import { Queue } from "bullmq";
-import { type Account, type Address, erc20Abi, type Hex } from "viem";
+import { fsBlobStore } from "@fedora/api/artifacts";
+import { jobEscrowAbi, quoteFromAgreement } from "@fedora/qday";
+import { type Address, erc20Abi, type Hex } from "viem";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { type RunningFixture, startFixture } from "../../../fixtures/staging-app/src/index.ts";
-import { API_SUITE_V1, suiteHash } from "../../../packages/profiles/src/index.ts";
+import type { RunningFixture } from "../../../fixtures/staging-app/src/index.ts";
+import { API_SUITE_V1 } from "../../../packages/profiles/src/index.ts";
 import { createProvider } from "../../../packages/provider-sdk-ts/src/index.ts";
 import { referenceHandler } from "../../../providers/reference-api/src/index.ts";
 import { createChain } from "../../api/src/chain.ts";
-import {
-  providerEndpoint,
-  type Role,
-  type Stack,
-  startStack,
-} from "../../api/test-integration/harness.ts";
-import { createEvaluatorWorker } from "../../evaluator/src/index.ts";
+import type { Role, Stack } from "../../api/test-integration/harness.ts";
 import { createIndexer } from "../../indexer/src/index.ts";
+import { consumeOnce, EVENTS_QUEUE, type EventEnvelope } from "../src/index.ts";
 import {
-  consumeOnce,
-  createDispatcher,
-  createEventConsumer,
-  createHandlers,
-  createKeeper,
-  EVALUATIONS_QUEUE,
-  EVENTS_QUEUE,
-  type EventEnvelope,
-  type QueueConfig,
-  redisConnection,
-} from "../src/index.ts";
+  CONFIRMATIONS,
+  onboardProvider,
+  type Platform,
+  setupCustomer,
+  startPlatform,
+} from "./platform.ts";
 
 /**
  * Step 5 exit gate on a private Anvil chain (live Aevum waits on faucet funding):
@@ -44,26 +27,18 @@ import {
  *   (b) timeout refund: nobody delivers → keeper expires after the deadline → refund paid to the vault
  *   API-T02 duplicates and replays, API-T05 202 + status recovery, API-T06 fake tx hash never funds,
  *   and the reorg rule: dispatch stops when canonical funding disappears.
+ * The platform itself is set up by ./platform.ts (shared with the Step 6 CLI test).
  */
-const ORIGIN = "https://provider-e2e.test";
-const CONFIRMATIONS = 1;
-
+let P: Platform;
 let s: Stack;
 let fixture: RunningFixture;
-let endpoint: Awaited<ReturnType<typeof providerEndpoint>>;
 let artifactDir: string;
 let baseUrl: string;
-let queueCfg: QueueConfig;
-let indexer: ReturnType<typeof createIndexer>;
-let dispatcher: ReturnType<typeof createDispatcher>;
-let handlers: ReturnType<typeof createHandlers>;
-let consumer: ReturnType<typeof createEventConsumer>;
-let evaluator: ReturnType<typeof createEvaluatorWorker>;
-let evaluatorRun: ReturnType<ReturnType<typeof createEvaluatorWorker>["start"]>;
-let keeper: ReturnType<typeof createKeeper>;
+let indexer: Platform["indexer"];
+let dispatcher: Platform["dispatcher"];
+let keeper: Platform["keeper"];
 let provider: ReturnType<typeof createProvider>;
 let providerCreds: { principalId: string; clientSecret: string };
-let queues: Queue[];
 let startBlock: bigint;
 
 const st = {} as {
@@ -76,100 +51,14 @@ const st = {} as {
   vault: Address;
 };
 
-const MASTER_KEY = randomBytes(32).toString("hex");
-
-async function freePort(): Promise<number> {
-  const srv = createServer();
-  await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
-  const port = (srv.address() as { port: number }).port;
-  await new Promise((r) => srv.close(r));
-  return port;
-}
-
-async function call(
-  method: "GET" | "POST",
-  url: string,
-  opts: { token?: string; body?: unknown; key?: string; headers?: Record<string, string> } = {},
-) {
-  const r = await s.app.inject({
-    method,
-    url,
-    headers: {
-      ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}),
-      ...(method === "POST" ? { "idempotency-key": opts.key ?? randomUUID() } : {}),
-      ...(opts.headers ?? {}),
-    },
-    ...(opts.body !== undefined ? { payload: opts.body as object } : {}),
-  });
-  return { status: r.statusCode, body: r.body ? JSON.parse(r.body) : null, headers: r.headers };
-}
-
-async function signIn(account: Account): Promise<string> {
-  const ch = await call("POST", "/v1/auth/wallet/challenge", {
-    body: { address: account.address },
-  });
-  const signature = await account.signMessage!({ message: ch.body.message });
-  const v = await call("POST", "/v1/auth/wallet/verify", {
-    body: { challengeId: ch.body.challengeId, signature },
-  });
-  return v.body.token;
-}
-
-async function servicePrincipal(token: string, scopes: string[]) {
-  const p = await call("POST", "/v1/principals", {
-    token,
-    body: { name: `sp-${randomUUID().slice(0, 8)}`, scopes },
-  });
-  expect(p.status).toBe(201);
-  const t = await call("POST", "/v1/auth/token", {
-    body: { principalId: p.body.principalId, clientSecret: p.body.clientSecret },
-  });
-  return {
-    principalId: p.body.principalId as string,
-    clientSecret: p.body.clientSecret as string,
-    token: t.body.token as string,
-  };
-}
-
-const rpc = (method: string, params: unknown[] = []) =>
-  s.publicClient.request({ method: method as never, params: params as never });
-const mine = () => rpc("evm_mine");
-
-async function until(cond: () => Promise<boolean>, what: string, timeoutMs = 30_000) {
-  const end = Date.now() + timeoutMs;
-  while (Date.now() < end) {
-    if (await cond()) return;
-    await new Promise((r) => setTimeout(r, 50));
-  }
-  throw new Error(`timed out waiting for ${what}`);
-}
-
-async function drained() {
-  await until(async () => {
-    for (const q of queues) {
-      const c = await q.getJobCounts("waiting", "active", "prioritized");
-      if (Object.values(c).some((n) => n > 0)) return false;
-    }
-    return true;
-  }, "queues to drain");
-}
-
-/** One turn of the platform: confirm blocks, index, publish the outbox, let consumers run, keep deadlines. */
-async function turn() {
-  await mine();
-  await indexer.catchUp();
-  while ((await dispatcher.publishOnce()) > 0) {}
-  await drained();
-  await keeper.tick();
-}
-
-async function pumpUntil(cond: () => Promise<boolean>, what: string, maxTurns = 40) {
-  for (let i = 0; i < maxTurns; i++) {
-    if (await cond()) return;
-    await turn();
-  }
-  throw new Error(`not reached after ${maxTurns} turns: ${what}`);
-}
+const call: Platform["call"] = (...a) => P.call(...a);
+const servicePrincipal: Platform["servicePrincipal"] = (...a) => P.servicePrincipal(...a);
+const rpc: Platform["rpc"] = (...a) => P.rpc(...a);
+const mine = () => P.mine();
+const drained = () => P.drained();
+const signIn: Platform["signIn"] = (...a) => P.signIn(...a);
+const turn = () => P.turn();
+const pumpUntil: Platform["pumpUntil"] = (...a) => P.pumpUntil(...a);
 
 const jobStatus = async (jobId: Hex) =>
   (await call("GET", `/v1/jobs/${jobId}`, { token: st.agentToken })).body;
@@ -235,199 +124,19 @@ const balance = (who: Address) =>
   });
 
 beforeAll(async () => {
-  fixture = await startFixture();
-  endpoint = await providerEndpoint();
-  artifactDir = await mkdtemp(path.join(tmpdir(), "fedora-artifacts-"));
-  const port = await freePort();
-  baseUrl = `http://127.0.0.1:${port}`;
-  s = await startStack({
-    DEV_PROVIDER_ROUTES: JSON.stringify({ [ORIGIN]: endpoint.url }),
-    PORT: String(port),
-    PUBLIC_BASE_URL: baseUrl,
-    ARTIFACT_DIR: artifactDir,
-    ARTIFACT_MASTER_KEY: MASTER_KEY,
-  });
-  await s.app.listen({ port, host: "127.0.0.1" });
-  startBlock = await s.publicClient.getBlockNumber();
-
-  // Platform runner (records qualification results).
-  const { bootstrapPlatform } = await import("../../api/src/cli/bootstrap.ts");
-  const runner = await bootstrapPlatform(s.sql);
-  const platformToken = (
-    await call("POST", "/v1/auth/token", {
-      body: { principalId: runner.principalId, clientSecret: runner.clientSecret },
-    })
-  ).body.token;
-
-  // Provider P: onboard, publish, qualify (recorded directly: this test is about the job loop).
-  const pAcct = s.accounts.providerP;
-  st.providerToken = await signIn(pAcct);
-  expect(
-    (
-      await call("POST", "/v1/organizations", {
-        token: st.providerToken,
-        body: { name: "Ref", kind: "provider" },
-      })
-    ).status,
-  ).toBe(201);
-  const prov = await call("POST", "/v1/providers", {
-    token: st.providerToken,
-    body: { displayName: "Reference" },
-  });
-  const ch = await call("POST", `/v1/providers/${prov.body.id}/challenge`, {
-    token: st.providerToken,
-    body: { endpoint: `${ORIGIN}/jobs` },
-  });
-  endpoint.serve(ch.body.challengeId, ch.body.token);
-  await call("POST", `/v1/providers/${prov.body.id}/challenge/${ch.body.challengeId}/verify`, {
-    token: st.providerToken,
-    body: {},
-  });
-  const svc = await call("POST", "/v1/services", {
-    token: st.providerToken,
-    body: { slug: "ref-api", capability: "api_validation" },
-  });
-  const m: ServiceManifest = {
-    type: "fedora.service-manifest",
-    schemaVersion: "1.0",
-    serviceId: svc.body.id,
-    version: "1.0.0",
-    providerId: prov.body.id,
-    capability: "api_validation",
-    endpoint: `${ORIGIN}/jobs`,
-    inputSchemaRef: sha256Label("api-replay-v1-input"),
-    outputSchemaRef: sha256Label("api-replay-v1-output"),
-    evaluationProfile: "api-replay-v1",
-    runtimeTier: "managed",
-    payoutAddress: pAcct.address,
-    priceBaseUnits: "1600000",
-    maxRuntimeSeconds: 120,
-    maxConcurrency: 10,
-    dataClassMax: "public",
-    retentionDays: 7,
-    trainingOnCustomerData: false,
-    modelConfigDeclared: null,
-  };
-  const v = await call("POST", `/v1/services/${svc.body.id}/versions`, {
-    token: st.providerToken,
-    body: {
-      manifest: m,
-      signature: await pAcct.signMessage!({ message: { raw: serviceVersionHash(m) } }),
-    },
-  });
-  expect(v.status).toBe(201);
-  st.svId = v.body.id;
-  const ql = await call("POST", `/v1/service-versions/${st.svId}/qualifications`, {
-    token: st.providerToken,
-  });
-  await call("POST", `/v1/qualifications/${ql.body.id}/result`, {
-    token: platformToken,
-    body: {
-      status: "QUALIFIED",
-      suiteHash: suiteHash(API_SUITE_V1),
-      report: { trials: 1, validDeliveries: 1 },
-    },
-  });
-  expect(
-    (await call("POST", `/v1/service-versions/${st.svId}/publish`, { token: st.providerToken }))
-      .status,
-  ).toBe(200);
+  P = await startPlatform();
+  ({ s, fixture, artifactDir, baseUrl, indexer, dispatcher, keeper, startBlock } = P);
+  const prov = await onboardProvider(P);
+  st.providerToken = prov.providerToken;
+  st.svId = prov.svId;
   const providerSp = await servicePrincipal(st.providerToken, ["provider:jobs", "jobs:read"]);
   providerCreds = providerSp;
-
-  // Customer A: org, the fixture as approved target, mandate on chain, a scoped agent.
-  st.ownerToken = await signIn(s.accounts.ownerA);
-  await call("POST", "/v1/organizations", {
-    token: st.ownerToken,
-    body: { name: "Customer", kind: "customer" },
-  });
-  const tgt = await call("POST", "/v1/targets", {
-    token: st.ownerToken,
-    body: {
-      name: "staging fixture",
-      baseUrl: fixture.baseUrl,
-      revision: fixture.revision,
-      dataClass: "public",
-      suites: [
-        {
-          suiteId: API_SUITE_V1.suiteId,
-          suiteHash: suiteHash(API_SUITE_V1),
-          profile: "api-replay-v1",
-        },
-      ],
-    },
-  });
-  expect(tgt.status).toBe(201);
-  st.targetId = tgt.body.id;
-  const now = Math.floor(Date.now() / 1000);
-  const prep = await call("POST", "/v1/mandates/prepare", {
-    token: st.ownerToken,
-    body: {
-      ownerAddress: s.accounts.ownerA.address,
-      agentAddress: s.accounts.agentA.address,
-      validUntil: now + 7 * 86_400,
-      maxJobDuration: 900,
-      totalCap: "20000000",
-      dailyCap: "20000000",
-      perJobCap: "2000000",
-      depositBaseUnits: "20000000",
-      allowedServiceVersionIds: [st.svId],
-    },
-  });
-  expect(prep.status).toBe(201);
-  st.mandateId = prep.body.mandateId;
-  for (const tx of prep.body.transactions) await s.send("ownerA", tx);
-  expect(
-    (await call("POST", `/v1/mandates/${prep.body.id}/sync`, { token: st.ownerToken })).body.status,
-  ).toBe("ACTIVE");
-  st.vault = (
-    await createChain(s.config, s.publicClient).predictVault(s.accounts.ownerA.address)
-  ).toLowerCase() as Address;
-  st.agentToken = (
-    await servicePrincipal(st.ownerToken, [
-      "quotes:create",
-      "quotes:read",
-      "jobs:prepare",
-      "jobs:fund",
-      "jobs:read",
-    ])
-  ).token;
-
-  // The platform processes.
-  queueCfg = {
-    connection: redisConnection(),
-    prefix: `fedora-it-${randomBytes(4).toString("hex")}`,
-  };
-  queues = [EVENTS_QUEUE, EVALUATIONS_QUEUE].map((n) => new Queue(n, { ...queueCfg }));
-  indexer = createIndexer({
-    sql: s.sql,
-    client: s.publicClient,
-    chainId: 31337,
-    escrow: s.escrow,
-    confirmations: CONFIRMATIONS,
-    startBlock,
-  });
-  dispatcher = createDispatcher({ sql: s.sql, queue: queueCfg });
-  handlers = createHandlers({ queue: queueCfg });
-  consumer = createEventConsumer({ sql: s.sql, queue: queueCfg, handlers: handlers.handlers });
-  evaluator = createEvaluatorWorker({
-    sql: s.sql,
-    client: s.publicClient,
-    artifacts: new ArtifactVault(Buffer.from(MASTER_KEY, "hex"), fsBlobStore(artifactDir)),
-    escrow: s.escrow,
-    chainId: 31337,
-    privateKey: s.accounts.evaluator.privateKey,
-    allowPrivateTargets: true,
-  });
-  evaluatorRun = evaluator.start(queueCfg);
-  keeper = createKeeper({
-    sql: s.sql,
-    client: s.publicClient,
-    account: s.accounts.deployer,
-    rpcUrl: s.rpcUrl,
-    chainId: 31337,
-    escrow: s.escrow,
-  });
+  const cust = await setupCustomer(P, st.svId);
+  st.ownerToken = cust.ownerToken;
+  st.targetId = cust.targetId;
+  st.mandateId = cust.mandateId;
+  st.vault = cust.vault;
+  st.agentToken = cust.agent.token;
   provider = createProvider({
     apiUrl: baseUrl,
     principalId: providerSp.principalId,
@@ -441,18 +150,7 @@ beforeAll(async () => {
 }, 180_000);
 
 afterAll(async () => {
-  await evaluatorRun?.close();
-  await consumer?.close();
-  await handlers?.close();
-  await dispatcher?.close();
-  for (const q of queues ?? []) {
-    await q.obliterate({ force: true }).catch(() => {});
-    await q.close();
-  }
-  await fixture?.close();
-  await endpoint?.close();
-  await s?.stop();
-  if (artifactDir) await rm(artifactDir, { recursive: true, force: true });
+  await P?.stop();
 });
 
 describe("Step 5 exit gate (a): accepted job pays provider, evaluator and platform", () => {
