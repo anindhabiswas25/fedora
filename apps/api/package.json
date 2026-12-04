@@ -12,6 +12,7 @@
   "dependencies": {
     "@fastify/swagger": "9.9.5",
     "@fedora/domain": "workspace:*",
+    "@fedora/netguard": "workspace:*",
     "@fedora/policy": "workspace:*",
     "@fedora/qday": "workspace:*",
     "@fedora/schemas": "workspace:*",

@@ -82,7 +82,10 @@ export async function startStack(env: Record<string, string> = {}): Promise<Stac
     ["--port", String(port), "--chain-id", String(CHAIN_ID), "--hardfork", "shanghai", "--silent"],
     { stdio: "ignore" },
   );
-  const publicClient = createPublicClient({ transport: http(rpcUrl) }) as PublicClient;
+  const publicClient = createPublicClient({
+    transport: http(rpcUrl),
+    pollingInterval: 50,
+  }) as PublicClient;
   for (let i = 0; ; i++) {
     try {
       await publicClient.getChainId();

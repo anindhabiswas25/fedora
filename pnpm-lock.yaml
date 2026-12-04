@@ -29,6 +29,9 @@ importers:
       '@fedora/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@fedora/netguard':
+        specifier: workspace:*
+        version: link:../../packages/netguard
       '@fedora/policy':
         specifier: workspace:*
         version: link:../../packages/policy
@@ -60,19 +63,86 @@ importers:
         specifier: 2.9.1
         version: 2.9.1
 
+  apps/evaluator:
+    dependencies:
+      '@fedora/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@fedora/netguard':
+        specifier: workspace:*
+        version: link:../../packages/netguard
+      '@fedora/profiles':
+        specifier: workspace:*
+        version: link:../../packages/profiles
+      '@fedora/qday':
+        specifier: workspace:*
+        version: link:../../packages/qday
+      '@fedora/reference-api':
+        specifier: workspace:*
+        version: link:../../providers/reference-api
+      '@fedora/schemas':
+        specifier: workspace:*
+        version: link:../../packages/schemas
+      '@fedora/staging-app':
+        specifier: workspace:*
+        version: link:../../fixtures/staging-app
+      viem:
+        specifier: 2.58.8
+        version: 2.58.8(typescript@7.0.2)
+
   contracts:
     dependencies:
       '@openzeppelin/contracts':
         specifier: 5.6.1
         version: 5.6.1
 
+  fixtures/staging-app:
+    dependencies:
+      '@fedora/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+
   packages/domain: {}
+
+  packages/netguard:
+    dependencies:
+      undici:
+        specifier: 8.14.0
+        version: 8.14.0
 
   packages/policy:
     dependencies:
       '@fedora/domain':
         specifier: workspace:*
         version: link:../domain
+
+  packages/profiles:
+    dependencies:
+      '@fedora/domain':
+        specifier: workspace:*
+        version: link:../domain
+      '@fedora/netguard':
+        specifier: workspace:*
+        version: link:../netguard
+      '@fedora/qday':
+        specifier: workspace:*
+        version: link:../qday
+      '@fedora/schemas':
+        specifier: workspace:*
+        version: link:../schemas
+      ajv:
+        specifier: 8.20.0
+        version: 8.20.0
+      ajv-formats:
+        specifier: 3.0.1
+        version: 3.0.1(ajv@8.20.0)
+      viem:
+        specifier: 2.58.8
+        version: 2.58.8(typescript@7.0.2)
+    devDependencies:
+      '@fedora/staging-app':
+        specifier: workspace:*
+        version: link:../../fixtures/staging-app
 
   packages/qday:
     dependencies:
@@ -118,6 +188,28 @@ importers:
       viem:
         specifier: 2.58.8
         version: 2.58.8(typescript@7.0.2)
+
+  providers/reference-api:
+    dependencies:
+      '@fedora/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@fedora/netguard':
+        specifier: workspace:*
+        version: link:../../packages/netguard
+      '@fedora/profiles':
+        specifier: workspace:*
+        version: link:../../packages/profiles
+      '@fedora/schemas':
+        specifier: workspace:*
+        version: link:../../packages/schemas
+    devDependencies:
+      '@fedora/qday':
+        specifier: workspace:*
+        version: link:../../packages/qday
+      '@fedora/staging-app':
+        specifier: workspace:*
+        version: link:../../fixtures/staging-app
 
 packages:
 

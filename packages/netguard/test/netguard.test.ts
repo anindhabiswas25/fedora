@@ -4,7 +4,7 @@ import {
   isForbiddenAddress,
   safeGet,
   validateEndpointUrl,
-} from "../src/ssrf.ts";
+} from "../src/index.ts";
 
 describe("isForbiddenAddress (T-SEC03)", () => {
   it.each([

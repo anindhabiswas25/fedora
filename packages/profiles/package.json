@@ -1,0 +1,21 @@
+{
+  "name": "@fedora/profiles",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@fedora/domain": "workspace:*",
+    "@fedora/netguard": "workspace:*",
+    "@fedora/qday": "workspace:*",
+    "@fedora/schemas": "workspace:*",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "viem": "2.58.8"
+  },
+  "devDependencies": {
+    "@fedora/staging-app": "workspace:*"
+  }
+}

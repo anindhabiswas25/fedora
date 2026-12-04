@@ -6,6 +6,10 @@
     "apps/*/src/**/*.ts",
     "apps/*/test/**/*.ts",
     "apps/*/test-integration/**/*.ts",
+    "fixtures/*/src/**/*.ts",
+    "fixtures/*/test/**/*.ts",
+    "providers/*/src/**/*.ts",
+    "providers/*/test/**/*.ts",
     "scripts/**/*.ts",
     "vitest.config.ts",
     "vitest.integration.config.ts"

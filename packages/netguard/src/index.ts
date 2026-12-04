@@ -187,3 +187,107 @@ export async function safeGet(
     await dispatcher.close().catch(() => {});
   }
 }
+
+// ---------------------------------------------------------------- test-target requests
+
+export type FetchFailure =
+  | "URL_INVALID"
+  | "SCHEME_NOT_ALLOWED"
+  | "DNS_RESOLUTION_FAILED"
+  | "NON_PUBLIC_ADDRESS"
+  | "REDIRECT"
+  | "RESPONSE_TOO_LARGE"
+  | "TIMEOUT"
+  | "CONNECTION_FAILED";
+
+export type GuardedResponse =
+  | { ok: true; status: number; body: Buffer }
+  | { ok: false; error: FetchFailure };
+
+/**
+ * One bounded GET against an approved test target (PRD §16 "constrained HTTP client"): no redirects,
+ * capped body, hard deadline, and public addresses only with the connection pinned to the checked IP.
+ * `allowPrivate` is for fixture or customer-hosted targets whose scope explicitly allows a private or
+ * loopback address; plain HTTP is accepted only then. Failures are returned, not thrown, because a
+ * timeout or refused connection is an observation the evaluator compares.
+ */
+export async function guardedGet(
+  rawUrl: string,
+  opts: {
+    timeoutMs: number;
+    maxBytes: number;
+    allowPrivate?: boolean;
+    headers?: Record<string, string>;
+  },
+): Promise<GuardedResponse> {
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    return { ok: false, error: "URL_INVALID" };
+  }
+  if (url.username || url.password) return { ok: false, error: "URL_INVALID" };
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && opts.allowPrivate)) {
+    return { ok: false, error: "SCHEME_NOT_ALLOWED" };
+  }
+  let pinned: { address: string; family: 4 | 6 } | null = null;
+  if (!opts.allowPrivate) {
+    const host = url.hostname.replace(/^\[|\]$/g, "");
+    let addrs: { address: string; family: number }[];
+    try {
+      addrs = isIP(host)
+        ? [{ address: host, family: isIP(host) }]
+        : await lookup(host, { all: true, verbatim: true });
+    } catch {
+      return { ok: false, error: "DNS_RESOLUTION_FAILED" };
+    }
+    if (addrs.length === 0) return { ok: false, error: "DNS_RESOLUTION_FAILED" };
+    if (addrs.some((a) => isForbiddenAddress(a.address)))
+      return { ok: false, error: "NON_PUBLIC_ADDRESS" };
+    const first = addrs[0] as { address: string; family: number };
+    pinned = { address: first.address, family: first.family === 6 ? 6 : 4 };
+  }
+  const p = pinned;
+  const dispatcher = new Agent({
+    connect: {
+      timeout: opts.timeoutMs,
+      ...(p
+        ? {
+            lookup: (_h: string, o: unknown, cb: (...args: unknown[]) => void) => {
+              if ((o as { all?: boolean } | undefined)?.all)
+                cb(null, [{ address: p.address, family: p.family }]);
+              else cb(null, p.address, p.family);
+            },
+          }
+        : {}),
+    },
+  });
+  const signal = AbortSignal.timeout(opts.timeoutMs);
+  try {
+    const res = await request(url, {
+      method: "GET",
+      dispatcher,
+      signal,
+      headers: { "user-agent": "fedora-replay/1", accept: "application/json", ...opts.headers },
+    });
+    if (res.statusCode >= 300 && res.statusCode < 400) {
+      await res.body.dump();
+      return { ok: false, error: "REDIRECT" };
+    }
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of res.body) {
+      size += (chunk as Buffer).length;
+      if (size > opts.maxBytes) {
+        res.body.destroy();
+        return { ok: false, error: "RESPONSE_TOO_LARGE" };
+      }
+      chunks.push(chunk as Buffer);
+    }
+    return { ok: true, status: res.statusCode, body: Buffer.concat(chunks) };
+  } catch {
+    return { ok: false, error: signal.aborted ? "TIMEOUT" : "CONNECTION_FAILED" };
+  } finally {
+    await dispatcher.close().catch(() => {});
+  }
+}

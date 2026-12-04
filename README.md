@@ -2,7 +2,7 @@
 
 **Assurance and commerce infrastructure for enterprise AI services.** Developers supply capabilities. Businesses retain authority. Fedora establishes evidence-based commercial accountability. QDay settles value.
 
-> Status: **Steps 1–3 (Foundations, Money layer, Control plane) complete on a local chain; live Aevum deployment pending faucet funding; testnet only; unaudited.** See `docs/step-1-foundations.md`, `docs/step-2-money-layer.md` and `docs/step-3-control-plane.md`.
+> Status: **Steps 1–4 (Foundations, Money layer, Control plane, Trust engine) complete on a local chain; live Aevum deployment pending faucet funding; testnet only; unaudited.** See `docs/step-1-foundations.md` to `docs/step-4-trust-engine.md`.
 > "Fedora" is a working name and is not affiliated with Red Hat or the Fedora Project (see NOTICE).
 
 ## What is here
@@ -10,9 +10,16 @@
 ```text
 apps/
   api/             control plane: Fastify /v1 API (identity, registry, targets, mandates, quotes, audit)
+  evaluator/       verdicts (integrity, scope, completeness, drift, replay), signing, gold-case
+                   qualification and Agent Passport
 providers/
   external-example/  a provider built only on the public API and viem (no @fedora packages)
+  reference-api/     first-party api-replay-v1 worker (pinned suites, constrained client)
+fixtures/
+  staging-app/     deterministic test target: healthy, broken, malformed, slow, flaky, out-of-scope
 packages/
+  profiles/        api-replay-v1: suite format and scope rules, runner, evidence bundle
+  netguard/        SSRF guard and bounded GET (public IPs pinned, no redirects, size/time caps)
   policy/          eligibility filter, deterministic ranking, off-chain mirror of the vault ALLOW rule
   domain/          money (bigint base units), RFC 8785 JCS, ids, state machines, error codes
   schemas/         frozen JSON Schemas (v1.0) + Ajv validators + cross-field checks
@@ -37,7 +44,8 @@ database/migrations/             PostgreSQL schema (PRD §23)
 infra/compose.yaml               local Postgres and Redis
 docs/
   openapi.yaml                   generated OpenAPI 3.1 for the /v1 API
-  adr/                           001 escrow, 002 identity, 003 canonicalization, 005 finality
+  adr/                           001 escrow, 002 identity, 003 canonicalization,
+                                 004 evaluation thresholds, 005 finality
   chain-preflight-report.md      measured Aevum behavior
   key-inventory.md               one key per role
 ```
@@ -60,7 +68,8 @@ pnpm test:integration     # API tests on a private chain and a throwaway databas
 ```
 
 Running the API against the localnet, with the external provider and the demo, is described in
-`docs/step-3-control-plane.md`.
+`docs/step-3-control-plane.md`. The evaluator, gold cases and on-chain verdict tests are described in
+`docs/step-4-trust-engine.md`.
 
 ## Network
 

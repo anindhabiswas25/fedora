@@ -7,7 +7,7 @@ import {
   type ProviderServiceState,
   ulid,
 } from "@fedora/domain";
-import { EndpointDenied, safeGet, validateEndpointUrl } from "../ssrf.ts";
+import { EndpointDenied, safeGet, validateEndpointUrl } from "@fedora/netguard";
 import { checkEligibility, type DataClass, rankCandidates } from "@fedora/policy";
 import { isCanonicalSignature, serviceVersionHash } from "@fedora/qday";
 import type { ServiceManifest } from "@fedora/schemas";

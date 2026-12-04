@@ -1,0 +1,19 @@
+{
+  "name": "@fedora/reference-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@fedora/domain": "workspace:*",
+    "@fedora/netguard": "workspace:*",
+    "@fedora/profiles": "workspace:*",
+    "@fedora/schemas": "workspace:*"
+  },
+  "devDependencies": {
+    "@fedora/qday": "workspace:*",
+    "@fedora/staging-app": "workspace:*"
+  }
+}

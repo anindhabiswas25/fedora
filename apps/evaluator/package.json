@@ -1,0 +1,22 @@
+{
+  "name": "@fedora/evaluator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "qualify": "node src/cli/qualify.ts"
+  },
+  "dependencies": {
+    "@fedora/domain": "workspace:*",
+    "@fedora/netguard": "workspace:*",
+    "@fedora/profiles": "workspace:*",
+    "@fedora/qday": "workspace:*",
+    "@fedora/reference-api": "workspace:*",
+    "@fedora/schemas": "workspace:*",
+    "@fedora/staging-app": "workspace:*",
+    "viem": "2.58.8"
+  }
+}
