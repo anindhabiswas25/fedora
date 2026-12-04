@@ -1,0 +1,241 @@
+import { createHash } from "node:crypto";
+import swagger from "@fastify/swagger";
+import { canonicalize, FedoraError, ulid } from "@fedora/domain";
+import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
+import { resolvePrincipal } from "./auth.ts";
+import type { Chain } from "./chain.ts";
+import type { Config } from "./config.ts";
+import type { Sql } from "./db.ts";
+import { auditRoutes } from "./modules/audit.ts";
+import { identityRoutes } from "./modules/identity.ts";
+import { mandateRoutes } from "./modules/mandates.ts";
+import { quoteRoutes } from "./modules/quotes.ts";
+import { registryRoutes } from "./modules/registry.ts";
+import { targetRoutes } from "./modules/targets.ts";
+import { ajv, registerSharedSchemas } from "./schemas.ts";
+
+export interface Deps {
+  config: Config;
+  sql: Sql;
+  chain: Chain;
+  /** Injectable clock (Unix seconds) for deterministic tests. */
+  now?: () => number;
+}
+
+export interface AppContext extends Required<Deps> {}
+
+declare module "fastify" {
+  interface FastifyRequest {
+    idempotency: { route: string; principalId: string; key: string } | null;
+  }
+  interface FastifyContextConfig {
+    /**
+     * Unauthenticated routes (the sign-in steps). Every other route answers AUTH_REQUIRED before its
+     * input is validated, so anonymous callers learn nothing about request schemas. Public routes take
+     * no Idempotency-Key: they are single-use by construction.
+     */
+    public?: boolean;
+  }
+}
+
+const IN_PROGRESS_TAKEOVER_SECONDS = 60;
+
+export async function buildApp(deps: Deps): Promise<FastifyInstance> {
+  const ctx: AppContext = { now: () => Math.floor(Date.now() / 1000), ...deps };
+  const app = Fastify({
+    logger: {
+      level: deps.config.logLevel,
+      redact: ["req.headers.authorization", "req.headers.cookie", "*.clientSecret", "*.token"],
+    },
+    genReqId: () => `req_${ulid()}`,
+    requestIdHeader: false,
+    bodyLimit: 256 * 1024,
+  });
+
+  // Strict JSON Schema 2020-12 validation for every route, sharing the frozen Step 1 schemas.
+  app.setValidatorCompiler(({ schema, httpPart }) => ajv.compile(schema, httpPart));
+  // Responses are serialized as-is; response schemas exist for documentation only.
+  app.setSerializerCompiler(() => (data) => JSON.stringify(data));
+  registerSharedSchemas(app);
+
+  // Many HTTP clients send `content-type: application/json` with an empty body on bodyless POSTs.
+  // Treat that as no body instead of a 400; malformed JSON is still rejected.
+  app.removeContentTypeParser("application/json");
+  app.addContentTypeParser("application/json", { parseAs: "string" }, (_req, body, done) => {
+    if (body === "") return done(null, undefined);
+    try {
+      done(null, JSON.parse(body as string));
+    } catch {
+      done(new FedoraError("VALIDATION_FAILED", "request body is not valid JSON"), undefined);
+    }
+  });
+
+  await app.register(swagger, {
+    openapi: {
+      openapi: "3.1.0",
+      info: {
+        title: "Fedora API",
+        version: "1.0.0",
+        description:
+          "Fedora control plane (PRD §21). All amounts are integer base-unit strings. Mutations take an " +
+          "Idempotency-Key header. Errors use the shared error object.",
+      },
+      components: {
+        securitySchemes: { bearer: { type: "http", scheme: "bearer" } },
+      },
+      security: [{ bearer: [] }],
+    },
+    refResolver: {
+      buildLocalReference: (json, _base, _frag, i) =>
+        String(json.$id ?? `def-${i}`).replace(/[^A-Za-z0-9_.-]/g, "_"),
+    },
+  });
+
+  app.decorateRequest("principal", null);
+  app.decorateRequest("idempotency", null);
+
+  app.addHook("onRequest", async (req, reply) => {
+    reply.header("x-request-id", req.id);
+    req.principal = await resolvePrincipal(deps.sql, req.headers.authorization);
+    const isRoute = req.routeOptions.url !== undefined;
+    if (isRoute && !req.routeOptions.config.public && !req.principal) {
+      throw new FedoraError("AUTH_REQUIRED", "authentication required");
+    }
+  });
+
+  app.addHook("preHandler", async (req, reply) => {
+    if (req.method !== "POST" || req.routeOptions.config.public || !req.principal) return;
+    const key = req.headers["idempotency-key"];
+    if (typeof key !== "string" || key.length === 0 || key.length > 255) {
+      throw new FedoraError("VALIDATION_FAILED", "Idempotency-Key header is required on mutations");
+    }
+    const route = `POST ${req.url.split("?")[0]}`;
+    const requestHash = createHash("sha256")
+      .update(canonicalize(req.body ?? null))
+      .digest("hex");
+    const inserted = await deps.sql`
+      INSERT INTO idempotency_keys (principal_id, route, key, request_hash, status)
+      VALUES (${req.principal.id}, ${route}, ${key}, ${requestHash}, 'IN_PROGRESS')
+      ON CONFLICT DO NOTHING RETURNING key`;
+    if (inserted.length === 0) {
+      const [row] = await deps.sql<
+        {
+          request_hash: string;
+          status: string;
+          response_status: number | null;
+          response_body: unknown;
+          age: number;
+        }[]
+      >`SELECT request_hash, status, response_status, response_body,
+               extract(epoch FROM now() - created_at)::int AS age
+          FROM idempotency_keys WHERE principal_id = ${req.principal.id} AND route = ${route} AND key = ${key}`;
+      if (!row) throw new FedoraError("STATE_CONFLICT", "idempotency record vanished; retry");
+      if (row.request_hash !== requestHash) {
+        throw new FedoraError(
+          "IDEMPOTENCY_CONFLICT",
+          "Idempotency-Key was already used with a different body",
+        );
+      }
+      if (row.status === "COMPLETED") {
+        reply.header("idempotent-replayed", "true");
+        return reply.code(row.response_status ?? 200).send(row.response_body);
+      }
+      if (row.age < IN_PROGRESS_TAKEOVER_SECONDS) {
+        throw new FedoraError(
+          "IDEMPOTENCY_CONFLICT",
+          "a request with this Idempotency-Key is still in progress",
+          {
+            inProgress: true,
+          },
+        );
+      }
+      // A crashed attempt left the key in progress: take it over.
+    }
+    req.idempotency = { route, principalId: req.principal.id, key };
+  });
+
+  app.addHook("onSend", async (req, reply, payload) => {
+    const idem = req.idempotency;
+    if (!idem) return payload;
+    req.idempotency = null;
+    if (reply.statusCode >= 500) {
+      // Server faults are not cached: the client may retry with the same key.
+      await deps.sql`DELETE FROM idempotency_keys
+                      WHERE principal_id = ${idem.principalId} AND route = ${idem.route} AND key = ${idem.key}`;
+    } else {
+      const body = typeof payload === "string" && payload.length > 0 ? JSON.parse(payload) : null;
+      await deps.sql`UPDATE idempotency_keys
+                        SET status = 'COMPLETED', response_status = ${reply.statusCode},
+                            response_body = ${deps.sql.json(body)}
+                      WHERE principal_id = ${idem.principalId} AND route = ${idem.route} AND key = ${idem.key}`;
+    }
+    return payload;
+  });
+
+  app.setErrorHandler((err, req, reply) => {
+    if (err instanceof FedoraError) {
+      return reply.code(err.status).send(err.toErrorObject(req.id));
+    }
+    const e = err as {
+      validation?: { instancePath?: string; message?: string }[];
+      statusCode?: number;
+      code?: string;
+    };
+    if (e.validation) {
+      const issues = e.validation.map((v) => ({
+        path: v.instancePath ?? "",
+        message: v.message ?? "invalid",
+      }));
+      return reply.code(400).send(
+        new FedoraError("VALIDATION_FAILED", "request does not match the schema", {
+          issues,
+        }).toErrorObject(req.id),
+      );
+    }
+    if (typeof e.statusCode === "number" && e.statusCode >= 400 && e.statusCode < 500) {
+      const code =
+        e.statusCode === 401
+          ? "AUTH_REQUIRED"
+          : e.statusCode === 404
+            ? "NOT_FOUND"
+            : "VALIDATION_FAILED";
+      const status = code === "VALIDATION_FAILED" ? 400 : e.statusCode;
+      // Framework error codes (e.g. FST_ERR_CTP_INVALID_MEDIA_TYPE) are constants, safe to return.
+      const details =
+        typeof e.code === "string" && /^FST_[A-Z_]+$/.test(e.code) ? { reason: e.code } : undefined;
+      return reply
+        .code(status)
+        .send(new FedoraError(code, "malformed request", details).toErrorObject(req.id));
+    }
+    req.log.error({ err }, "unhandled error");
+    return reply
+      .code(500)
+      .send(new FedoraError("INTERNAL_ERROR", "internal error; retry later").toErrorObject(req.id));
+  });
+
+  app.setNotFoundHandler((req, reply) =>
+    reply.code(404).send(new FedoraError("NOT_FOUND", "no such route").toErrorObject(req.id)),
+  );
+
+  await app.register(
+    async (v1) => {
+      await identityRoutes(v1, ctx);
+      await registryRoutes(v1, ctx);
+      await targetRoutes(v1, ctx);
+      await mandateRoutes(v1, ctx);
+      await quoteRoutes(v1, ctx);
+      await auditRoutes(v1, ctx);
+    },
+    { prefix: "/v1" },
+  );
+
+  app.get("/healthz", { config: { public: true }, schema: { hide: true } }, async () => ({
+    ok: true,
+  }));
+  return app;
+}
+
+/** Correlation ID for audit/outbox rows: the request ID. */
+export function correlationId(req: FastifyRequest): string {
+  return req.id;
+}

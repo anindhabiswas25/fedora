@@ -1,0 +1,26 @@
+# Local infrastructure for Fedora (PRD §28). Ports are bound to localhost only and chosen not to
+# clash with other local Postgres/Redis instances.
+#   docker compose -f infra/compose.yaml up -d
+name: fedora
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: fedora
+      POSTGRES_PASSWORD: fedora-local-only
+      POSTGRES_DB: fedora
+    ports: ["127.0.0.1:55432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fedora"]
+      interval: 2s
+      retries: 30
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:56379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 30
+volumes:
+  pgdata:

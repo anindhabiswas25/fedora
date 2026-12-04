@@ -21,7 +21,8 @@
         "NO_ELIGIBLE_SERVICE",
         "EVIDENCE_MISMATCH",
         "RATE_LIMITED",
-        "CHAIN_UNAVAILABLE"
+        "CHAIN_UNAVAILABLE",
+        "INTERNAL_ERROR"
       ]
     },
     "message": { "type": "string", "maxLength": 1000 },

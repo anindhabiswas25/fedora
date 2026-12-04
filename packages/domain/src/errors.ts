@@ -14,6 +14,8 @@ export const ERROR_CODES = {
   EVIDENCE_MISMATCH: { status: 422, retryable: false },
   RATE_LIMITED: { status: 429, retryable: true },
   CHAIN_UNAVAILABLE: { status: 503, retryable: true },
+  /** Unexpected server fault (added in Step 3). The message is generic; details go to logs only. */
+  INTERNAL_ERROR: { status: 500, retryable: true },
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_CODES;

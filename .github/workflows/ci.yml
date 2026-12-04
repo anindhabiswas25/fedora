@@ -26,6 +26,41 @@ jobs:
       - run: pnpm test
       - name: Golden vectors unchanged (ADR-003)
         run: pnpm vectors:check
+      - name: OpenAPI document matches the routes
+        run: pnpm openapi:check
+
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: fedora
+          POSTGRES_PASSWORD: fedora-local-only
+          POSTGRES_DB: fedora
+        ports: ["55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U fedora" --health-interval 2s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.17.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.8.3
+      - name: Build contracts (artifacts for the Anvil deploy)
+        working-directory: contracts
+        run: forge build
+      - name: Control plane integration tests (API-T01, API-T03, API-T04)
+        run: pnpm test:integration
 
   contracts:
     runs-on: ubuntu-latest

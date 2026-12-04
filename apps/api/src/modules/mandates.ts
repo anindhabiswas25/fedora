@@ -1,0 +1,373 @@
+import { FedoraError, newId, randomBytes32 } from "@fedora/domain";
+import { checkEligibility } from "@fedora/policy";
+import type { FastifyInstance } from "fastify";
+import type { Address, Hex } from "viem";
+import type { AppContext } from "../app.ts";
+import { audit } from "../audit.ts";
+import { requireTenant } from "../auth.ts";
+import { loadCatalog } from "../catalog.ts";
+import type { TxRequest } from "../chain.ts";
+import { errors, idParam, ref } from "../schemas.ts";
+
+export interface AllowedTuple {
+  serviceVersionId: string;
+  serviceVersionHash: Hex;
+  provider: Address;
+  evaluator: Address;
+}
+
+export interface MandateRow {
+  id: string;
+  org_id: string;
+  chain_id: number;
+  vault: Address;
+  owner_address: Address;
+  mandate_id: Hex;
+  agent_address: Address;
+  valid_from: string;
+  valid_until: string;
+  max_job_duration: string;
+  total_cap: string;
+  daily_cap: string;
+  per_job_cap: string;
+  allowed: AllowedTuple[];
+  status: "PREPARED" | "ACTIVE" | "REVOKED";
+  row_version: number;
+  synced_at: Date | null;
+}
+
+export function mandateView(m: MandateRow) {
+  return {
+    id: m.id,
+    status: m.status,
+    chainId: m.chain_id,
+    vault: m.vault,
+    ownerAddress: m.owner_address,
+    mandateId: m.mandate_id,
+    agentAddress: m.agent_address,
+    validFrom: Number(m.valid_from),
+    validUntil: Number(m.valid_until),
+    maxJobDuration: Number(m.max_job_duration),
+    totalCap: m.total_cap,
+    dailyCap: m.daily_cap,
+    perJobCap: m.per_job_cap,
+    allowed: m.allowed,
+    syncedAt: m.synced_at?.toISOString() ?? null,
+  };
+}
+
+const MANDATE_COLUMNS = `id, org_id, chain_id, vault, owner_address, mandate_id, agent_address, valid_from::text,
+  valid_until::text, max_job_duration::text, total_cap::text, daily_cap::text, per_job_cap::text, allowed, status,
+  row_version, synced_at`;
+
+/**
+ * Mandates (PRD §09, FR-05). The backend prepares typed transactions; the owner signs them with their
+ * own wallet. A mandate becomes ACTIVE here only after `sync` reads matching on-chain state, so the
+ * backend can never claim authority the vault does not have.
+ */
+export async function mandateRoutes(app: FastifyInstance, ctx: AppContext) {
+  const { sql, config, chain } = ctx;
+
+  const load = async (orgId: string, id: string) => {
+    const [m] = await sql<MandateRow[]>`SELECT ${sql.unsafe(MANDATE_COLUMNS)} FROM mandates
+                                         WHERE id = ${id} AND org_id = ${orgId}`;
+    if (!m) throw new FedoraError("NOT_FOUND", "mandate not found");
+    return m;
+  };
+
+  app.post(
+    "/mandates/prepare",
+    {
+      schema: {
+        tags: ["authority"],
+        summary: "Prepare the owner-signed transactions that create a capped mandate",
+        description:
+          "Returns unsigned transactions in order: createVault (if needed), optional approve + deposit, " +
+          "createMandate, then one setAllowed per approved service version. Sign them with the owner wallet, " +
+          "then call POST /mandates/{id}/sync.",
+        body: {
+          type: "object",
+          additionalProperties: false,
+          required: [
+            "ownerAddress",
+            "agentAddress",
+            "validUntil",
+            "maxJobDuration",
+            "totalCap",
+            "dailyCap",
+            "perJobCap",
+            "allowedServiceVersionIds",
+          ],
+          properties: {
+            ownerAddress: ref.address,
+            agentAddress: ref.address,
+            validFrom: { type: "integer", minimum: 0, description: "Unix seconds; default now" },
+            validUntil: { type: "integer", minimum: 1, description: "Unix seconds, exclusive" },
+            maxJobDuration: { type: "integer", minimum: 1, maximum: 86_400 },
+            totalCap: ref.baseUnits,
+            dailyCap: ref.baseUnits,
+            perJobCap: ref.baseUnits,
+            depositBaseUnits: ref.baseUnits,
+            allowedServiceVersionIds: {
+              type: "array",
+              minItems: 1,
+              maxItems: 20,
+              uniqueItems: true,
+              items: { type: "string", pattern: "^sv_[A-Za-z0-9_]{1,64}$" },
+            },
+          },
+        },
+        response: errors(400, 401, 403, 422, 503),
+      },
+    },
+    async (req, reply) => {
+      const t = await requireTenant(sql, req, "mandates:write", "customer");
+      const b = req.body as {
+        ownerAddress: Address;
+        agentAddress: Address;
+        validFrom?: number;
+        validUntil: number;
+        maxJobDuration: number;
+        totalCap: string;
+        dailyCap: string;
+        perJobCap: string;
+        depositBaseUnits?: string;
+        allowedServiceVersionIds: string[];
+      };
+      const owner = b.ownerAddress.toLowerCase() as Address;
+      const agent = b.agentAddress.toLowerCase() as Address;
+      const now = ctx.now();
+      const validFrom = b.validFrom ?? now;
+      const [totalCap, dailyCap, perJobCap] = [
+        BigInt(b.totalCap),
+        BigInt(b.dailyCap),
+        BigInt(b.perJobCap),
+      ];
+      const issues: string[] = [];
+      if (!(perJobCap > 0n && perJobCap <= dailyCap && dailyCap <= totalCap))
+        issues.push("caps must satisfy 0 < perJobCap <= dailyCap <= totalCap");
+      if (!(b.validUntil > validFrom && b.validUntil > now))
+        issues.push("validUntil must be in the future");
+      if (b.maxJobDuration < config.reviewWindowSeconds)
+        issues.push(
+          `maxJobDuration must be at least the review window (${config.reviewWindowSeconds} s)`,
+        );
+      if (issues.length > 0)
+        throw new FedoraError("VALIDATION_FAILED", "invalid mandate", { issues });
+
+      // The owner wallet must be a verified binding of an owner/admin of this organization.
+      const [binding] = await sql`
+        SELECT 1 FROM wallet_bindings w JOIN memberships m ON m.principal_id = w.principal_id
+         WHERE w.address = ${owner} AND w.revoked_at IS NULL AND m.org_id = ${t.orgId}
+           AND m.role IN ('owner', 'admin')`;
+      if (!binding) {
+        throw new FedoraError(
+          "FORBIDDEN",
+          "ownerAddress is not a verified wallet of an owner or admin of this organization",
+        );
+      }
+
+      const allowed: AllowedTuple[] = [];
+      for (const svId of b.allowedServiceVersionIds) {
+        const [c] = await loadCatalog(sql, { serviceVersionId: svId });
+        const e = c
+          ? checkEligibility(c, { now })
+          : { eligible: false as const, reasons: ["SERVICE_NOT_ACTIVE"] };
+        if (!c || !e.eligible) {
+          throw new FedoraError("NO_ELIGIBLE_SERVICE", "a service version cannot be approved", {
+            serviceVersionId: svId,
+            reasons: e.eligible ? [] : e.reasons,
+          });
+        }
+        allowed.push({
+          serviceVersionId: svId,
+          serviceVersionHash: c.serviceVersionHash,
+          provider: c.payoutAddress,
+          evaluator: config.evaluator,
+        });
+      }
+
+      const vault = (await chain.predictVault(owner)).toLowerCase() as Address;
+      const mandateId = randomBytes32();
+      const txs: TxRequest[] = [];
+      if (!(await chain.vaultExists(vault))) txs.push(chain.createVaultTx());
+      if (b.depositBaseUnits && BigInt(b.depositBaseUnits) > 0n) {
+        const amount = BigInt(b.depositBaseUnits);
+        txs.push(chain.approveTx(vault, amount), chain.depositTx(vault, amount));
+      }
+      txs.push(
+        chain.createMandateTx(vault, mandateId, {
+          agent,
+          validFrom: BigInt(validFrom),
+          validUntil: BigInt(b.validUntil),
+          maxJobDuration: BigInt(b.maxJobDuration),
+          totalCap,
+          dailyCap,
+          perJobCap,
+        }),
+      );
+      for (const a of allowed) {
+        txs.push(
+          chain.setAllowedTx(vault, mandateId, a.serviceVersionHash, a.provider, a.evaluator),
+        );
+      }
+
+      const id = newId("mdt");
+      await sql.begin(async (tx) => {
+        await tx`INSERT INTO mandates (id, org_id, chain_id, vault, owner_address, mandate_id, agent_address, valid_from,
+                                       valid_until, max_job_duration, total_cap, daily_cap, per_job_cap, allowed, status)
+                 VALUES (${id}, ${t.orgId}, ${config.chainId}, ${vault}, ${owner}, ${mandateId}, ${agent}, ${validFrom},
+                         ${b.validUntil}, ${b.maxJobDuration}, ${b.totalCap}, ${b.dailyCap}, ${b.perJobCap},
+                         ${tx.json(allowed as never)}, 'PREPARED')`;
+        await audit(tx, {
+          orgId: t.orgId,
+          actorId: t.principalId,
+          action: "mandate.prepared",
+          decision: "ALLOW",
+          subject: id,
+          correlationId: req.id,
+          metadata: {
+            mandateId,
+            vault,
+            agent,
+            totalCap: b.totalCap,
+            dailyCap: b.dailyCap,
+            perJobCap: b.perJobCap,
+          },
+        });
+      });
+      return reply.code(201).send({
+        id,
+        mandateId,
+        vault,
+        status: "PREPARED",
+        signer: owner,
+        transactions: txs,
+        next: `sign and send the transactions in order from ${owner}, then POST /v1/mandates/${id}/sync`,
+      });
+    },
+  );
+
+  app.post(
+    "/mandates/:id/sync",
+    {
+      schema: {
+        tags: ["authority"],
+        summary: "Read the mandate from the vault and activate it if it matches what was prepared",
+        params: idParam("mdt"),
+        response: errors(401, 403, 404, 422, 503),
+      },
+    },
+    async (req) => {
+      const t = await requireTenant(sql, req, "mandates:write", "customer");
+      const { id } = req.params as { id: string };
+      const m = await load(t.orgId, id);
+      const now = await chain.blockTimestamp();
+      const mismatches: string[] = [];
+      let onChain: { exists: boolean; active: boolean } = { exists: false, active: false };
+      for (const a of m.allowed) {
+        const s = await chain.mandateState({
+          vault: m.vault,
+          mandateId: m.mandate_id,
+          serviceHash: a.serviceVersionHash,
+          provider: a.provider,
+          evaluator: a.evaluator,
+          now,
+        });
+        onChain = { exists: s.exists, active: s.active };
+        if (!s.exists) break;
+        if (!s.tupleApproved)
+          mismatches.push(`tuple for ${a.serviceVersionId} not approved on-chain`);
+        const expect: [string, string, string][] = [
+          ["agent", s.agent.toLowerCase(), m.agent_address],
+          ["vaultOwner", s.vaultOwner.toLowerCase(), m.owner_address],
+          ["validFrom", s.validFrom.toString(), m.valid_from],
+          ["validUntil", s.validUntil.toString(), m.valid_until],
+          ["maxJobDuration", s.maxJobDuration.toString(), m.max_job_duration],
+          ["totalCap", s.totalCap.toString(), m.total_cap],
+          ["dailyCap", s.dailyCap.toString(), m.daily_cap],
+          ["perJobCap", s.perJobCap.toString(), m.per_job_cap],
+        ];
+        for (const [field, got, want] of expect) {
+          if (got !== want) mismatches.push(`${field}: on-chain ${got}, prepared ${want}`);
+        }
+      }
+      const unique = [...new Set(mismatches)];
+      let status = m.status;
+      if (onChain.exists && !onChain.active) status = "REVOKED";
+      else if (onChain.exists && unique.length === 0) status = "ACTIVE";
+      await sql.begin(async (tx) => {
+        await tx`UPDATE mandates SET status = ${status}, synced_at = now(), row_version = row_version + 1
+                  WHERE id = ${id} AND org_id = ${t.orgId}`;
+        await audit(tx, {
+          orgId: t.orgId,
+          actorId: t.principalId,
+          action: "mandate.synced",
+          decision: unique.length === 0 ? "INFO" : "DENY",
+          ...(unique.length > 0 ? { reason: "ON_CHAIN_MISMATCH" } : {}),
+          subject: id,
+          correlationId: req.id,
+          metadata: { status, onChain, mismatches: unique },
+        });
+      });
+      if (onChain.exists && unique.length > 0 && status !== "REVOKED") {
+        throw new FedoraError(
+          "STATE_CONFLICT",
+          "on-chain mandate does not match what was prepared",
+          {
+            mismatches: unique,
+          },
+        );
+      }
+      return { ...mandateView({ ...m, status, synced_at: new Date() }), onChain };
+    },
+  );
+
+  app.get(
+    "/mandates/:id",
+    {
+      schema: {
+        tags: ["authority"],
+        summary: "Read a mandate",
+        params: idParam("mdt"),
+        response: errors(401, 404),
+      },
+    },
+    async (req) => {
+      const t = await requireTenant(sql, req, "quotes:read", "customer");
+      const { id } = req.params as { id: string };
+      return mandateView(await load(t.orgId, id));
+    },
+  );
+
+  app.post(
+    "/mandates/:id/revoke",
+    {
+      schema: {
+        tags: ["authority"],
+        summary: "Prepare the owner-signed revoke transaction; sync afterwards to record it",
+        params: idParam("mdt"),
+        response: errors(401, 403, 404),
+      },
+    },
+    async (req) => {
+      const t = await requireTenant(sql, req, "mandates:write", "customer");
+      const { id } = req.params as { id: string };
+      const m = await load(t.orgId, id);
+      await audit(sql, {
+        orgId: t.orgId,
+        actorId: t.principalId,
+        action: "mandate.revoke_prepared",
+        decision: "INFO",
+        subject: id,
+        correlationId: req.id,
+      });
+      return {
+        id,
+        signer: m.owner_address,
+        transactions: [chain.revokeMandateTx(m.vault, m.mandate_id)],
+        next: `sign from ${m.owner_address}, then POST /v1/mandates/${id}/sync`,
+      };
+    },
+  );
+}

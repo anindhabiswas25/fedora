@@ -1,0 +1,11 @@
+{
+  "name": "fedora-external-provider-example",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A Fedora provider written against the public HTTP API only (no @fedora packages).",
+  "type": "module",
+  "main": "provider.mjs",
+  "dependencies": {
+    "viem": "2.58.8"
+  }
+}
