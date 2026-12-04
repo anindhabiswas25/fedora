@@ -163,10 +163,13 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
       await deps.sql`DELETE FROM idempotency_keys
                       WHERE principal_id = ${idem.principalId} AND route = ${idem.route} AND key = ${idem.key}`;
     } else {
-      const body = typeof payload === "string" && payload.length > 0 ? JSON.parse(payload) : null;
+      const body =
+        typeof payload === "string" && payload.length > 0
+          ? redactSecrets(JSON.parse(payload))
+          : null;
       await deps.sql`UPDATE idempotency_keys
                         SET status = 'COMPLETED', response_status = ${reply.statusCode},
-                            response_body = ${deps.sql.json(body)}
+                            response_body = ${deps.sql.json(body as never)}
                       WHERE principal_id = ${idem.principalId} AND route = ${idem.route} AND key = ${idem.key}`;
     }
     return payload;
@@ -233,6 +236,27 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     ok: true,
   }));
   return app;
+}
+
+/** Response fields that are shown once and must never be persisted (e.g. a new client secret). */
+const SECRET_FIELDS = new Set(["clientSecret", "token", "secret", "privateKey"]);
+export const REDACTED = "[redacted: shown once; not stored]";
+
+/**
+ * Removes one-time secrets before a response body is cached for idempotent replay. A replay therefore
+ * returns the same resource IDs but not the secret; the client must have kept it from the first answer.
+ */
+export function redactSecrets(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(redactSecrets);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([k, v]) => [
+        k,
+        SECRET_FIELDS.has(k) ? REDACTED : redactSecrets(v),
+      ]),
+    );
+  }
+  return value;
 }
 
 /** Correlation ID for audit/outbox rows: the request ID. */

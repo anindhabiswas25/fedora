@@ -281,6 +281,7 @@ describe("provider onboarding (exit gate: register, prove endpoint, publish mani
       token: st.providerToken,
       body: { slug: "api-checker", capability: "api_validation" },
     });
+    const outsider = await signIn(s.accounts.ownerB);
     expect(svc.status).toBe(201);
     st.serviceId = svc.body.id;
     const base = {
@@ -305,6 +306,13 @@ describe("provider onboarding (exit gate: register, prove endpoint, publish mani
     expect(v1.body.status).toBe("ENDPOINT_VERIFIED");
     expect(v1.body.serviceVersionHash).toBe(serviceVersionHash(m1));
     st.svActive = v1.body.id;
+    // An unpublished version is invisible outside the provider org.
+    expect(
+      (await call("GET", `/v1/service-versions/${v1.body.id}`, { token: outsider })).status,
+    ).toBe(404);
+    expect(
+      (await call("GET", `/v1/service-versions/${v1.body.id}`, { token: st.providerToken })).status,
+    ).toBe(200);
 
     const again = manifest({ ...base, priceBaseUnits: "1" });
     const dup = await call("POST", `/v1/services/${st.serviceId}/versions`, {
@@ -452,6 +460,11 @@ describe("customer authority: target and on-chain mandate", () => {
     });
     expect(t.status).toBe(201);
     st.agentToken = t.body.token;
+    // The one-time secret is never persisted in the idempotency cache.
+    const [cached] = await s.sql<{ body: string }[]>`
+      SELECT response_body::text AS body FROM idempotency_keys WHERE response_body->>'principalId' = ${p.body.principalId}`;
+    expect(cached?.body).not.toContain(p.body.clientSecret);
+    expect(cached?.body).toContain("redacted");
     // An agent token cannot change authority.
     const r = await call("POST", "/v1/mandates/prepare", {
       token: st.agentToken,

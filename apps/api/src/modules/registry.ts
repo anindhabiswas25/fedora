@@ -7,6 +7,7 @@ import {
   type ProviderServiceState,
   ulid,
 } from "@fedora/domain";
+import { EndpointDenied, safeGet, validateEndpointUrl } from "../ssrf.ts";
 import { checkEligibility, type DataClass, rankCandidates } from "@fedora/policy";
 import { isCanonicalSignature, serviceVersionHash } from "@fedora/qday";
 import type { ServiceManifest } from "@fedora/schemas";
@@ -26,9 +27,10 @@ import {
   ref,
   signature65,
 } from "../schemas.ts";
-import { EndpointDenied, safeGet, validateEndpointUrl } from "../ssrf.ts";
 
 const CHALLENGE_TTL_SECONDS = 3600;
+/** States in which a version has been published and its manifest is public to authenticated callers. */
+const PUBLISHED_STATES = new Set(["ACTIVE", "SUSPENDED", "EXPIRED", "RETIRED"]);
 
 /** Provider registry (PRD §07): identity, endpoint proof, immutable manifests, qualification, publish. */
 export async function registryRoutes(app: FastifyInstance, ctx: AppContext) {
@@ -402,15 +404,27 @@ export async function registryRoutes(app: FastifyInstance, ctx: AppContext) {
       schema: {
         tags: ["registry"],
         summary: "Read a service version (manifest, status, qualification summary)",
+        description:
+          "Published versions (ACTIVE, and later states) are visible to any authenticated caller so buyers " +
+          "can inspect exact terms. Unpublished versions are visible only to the provider and the platform.",
         params: idParam("sv"),
         response: errors(401, 404),
       },
     },
     async (req) => {
-      requirePrincipal(req);
+      const p = requirePrincipal(req);
       const { id } = req.params as { id: string };
       const [row] = await loadCatalog(sql, { serviceVersionId: id });
       if (!row) throw new FedoraError("NOT_FOUND", "service version not found");
+      if (!PUBLISHED_STATES.has(row.status)) {
+        // Drafts and versions under qualification: only the owning provider org and the platform.
+        const [allowed] = await sql`
+          SELECT 1 FROM organizations o
+           WHERE (o.id = ${row.orgId} OR o.kind = 'platform')
+             AND (o.id = ${p.orgId ?? ""}
+                  OR EXISTS (SELECT 1 FROM memberships m WHERE m.org_id = o.id AND m.principal_id = ${p.id}))`;
+        if (!allowed) throw new FedoraError("NOT_FOUND", "service version not found");
+      }
       return { ...publicEntry(row), manifest: row.manifest };
     },
   );

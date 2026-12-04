@@ -932,6 +932,9 @@ paths:
       summary: Read a service version (manifest, status, qualification summary)
       tags:
         - registry
+      description: Published versions (ACTIVE, and later states) are visible to any
+        authenticated caller so buyers can inspect exact terms. Unpublished
+        versions are visible only to the provider and the platform.
       parameters:
         - schema:
             type: string
