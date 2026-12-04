@@ -11,7 +11,9 @@ contract TypedDataVectorsTest is Test {
     uint256 internal constant CHAIN_ID = 44005;
 
     function setUp() public {
-        json = vm.readFile(string.concat(vm.projectRoot(), "/../packages/test-fixtures/typed-data-vectors/vectors.json"));
+        json = vm.readFile(
+            string.concat(vm.projectRoot(), "/../packages/test-fixtures/typed-data-vectors/vectors.json")
+        );
     }
 
     function _b32(string memory key) internal view returns (bytes32) {
@@ -54,17 +56,23 @@ contract TypedDataVectorsTest is Test {
 
     function test_typeStringsMatch() public view {
         assertEq(FedoraTypes.QUOTE_TYPEHASH, keccak256(bytes(vm.parseJsonString(json, ".typeStrings.Quote"))));
-        assertEq(FedoraTypes.VERDICT_TYPEHASH, keccak256(bytes(vm.parseJsonString(json, ".typeStrings.Verdict"))));
-        assertEq(FedoraTypes.DELIVERY_TYPEHASH, keccak256(bytes(vm.parseJsonString(json, ".typeStrings.Delivery"))));
+        assertEq(
+            FedoraTypes.VERDICT_TYPEHASH, keccak256(bytes(vm.parseJsonString(json, ".typeStrings.Verdict")))
+        );
+        assertEq(
+            FedoraTypes.DELIVERY_TYPEHASH, keccak256(bytes(vm.parseJsonString(json, ".typeStrings.Delivery")))
+        );
         assertEq(vm.parseJsonUint(json, ".domain.chainId"), CHAIN_ID);
     }
 
     function test_domainSeparators() public view {
         assertEq(
-            FedoraTypes.domainSeparator(CHAIN_ID, _addr(".domain.vault")), _b32(".domain.vaultDomainSeparator")
+            FedoraTypes.domainSeparator(CHAIN_ID, _addr(".domain.vault")),
+            _b32(".domain.vaultDomainSeparator")
         );
         assertEq(
-            FedoraTypes.domainSeparator(CHAIN_ID, _addr(".domain.escrow")), _b32(".domain.escrowDomainSeparator")
+            FedoraTypes.domainSeparator(CHAIN_ID, _addr(".domain.escrow")),
+            _b32(".domain.escrowDomainSeparator")
         );
     }
 
@@ -84,7 +92,8 @@ contract TypedDataVectorsTest is Test {
         FedoraTypes.Verdict memory v = _verdict();
         bytes32 structHash = FedoraTypes.hashVerdict(v);
         assertEq(structHash, _b32(".verdict.structHash"));
-        bytes32 d = FedoraTypes.digest(FedoraTypes.domainSeparator(CHAIN_ID, _addr(".domain.escrow")), structHash);
+        bytes32 d =
+            FedoraTypes.digest(FedoraTypes.domainSeparator(CHAIN_ID, _addr(".domain.escrow")), structHash);
         assertEq(d, _b32(".verdict.digest"));
         assertEq(ECDSA.recover(d, vm.parseJsonBytes(json, ".verdict.signature")), _addr(".verdict.signer"));
         assertEq(v.decision, FedoraTypes.DECISION_ACCEPT);
@@ -98,7 +107,8 @@ contract TypedDataVectorsTest is Test {
         });
         bytes32 structHash = FedoraTypes.hashDelivery(dl);
         assertEq(structHash, _b32(".delivery.structHash"));
-        bytes32 d = FedoraTypes.digest(FedoraTypes.domainSeparator(CHAIN_ID, _addr(".domain.escrow")), structHash);
+        bytes32 d =
+            FedoraTypes.digest(FedoraTypes.domainSeparator(CHAIN_ID, _addr(".domain.escrow")), structHash);
         assertEq(d, _b32(".delivery.digest"));
         assertEq(ECDSA.recover(d, vm.parseJsonBytes(json, ".delivery.signature")), _addr(".delivery.signer"));
     }
@@ -106,7 +116,9 @@ contract TypedDataVectorsTest is Test {
     function test_allowedTupleHash() public view {
         assertEq(
             FedoraTypes.allowedTupleHash(
-                _b32(".allowedTuple.serviceHash"), _addr(".allowedTuple.provider"), _addr(".allowedTuple.evaluator")
+                _b32(".allowedTuple.serviceHash"),
+                _addr(".allowedTuple.provider"),
+                _addr(".allowedTuple.evaluator")
             ),
             _b32(".allowedTuple.tupleHash")
         );

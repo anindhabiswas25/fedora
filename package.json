@@ -15,7 +15,14 @@
     "vectors:check": "node packages/test-fixtures/src/generate-vectors.ts --check",
     "contracts:test": "cd contracts && forge test",
     "preflight": "bash scripts/chain-preflight.sh",
-    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm vectors:check && pnpm contracts:test"
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm vectors:check && pnpm contracts:test && pnpm contracts:opcodes && pnpm abi:check",
+    "abi:export": "cd contracts && forge build && cd .. && node scripts/export-abis.ts",
+    "abi:check": "node scripts/export-abis.ts --check",
+    "contracts:opcodes": "python3 -I scripts/check-evm-opcodes.py contracts/out",
+    "contracts:rehearse": "bash scripts/fork-rehearsal.sh",
+    "contracts:deploy": "bash scripts/deploy-contracts.sh",
+    "localnet": "bash scripts/localnet.sh",
+    "localnet:stop": "bash scripts/localnet.sh stop"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",

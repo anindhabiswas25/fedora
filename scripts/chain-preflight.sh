@@ -72,12 +72,12 @@ TRANSFER=0
 for arg in "$@"; do [[ "$arg" == "--transfer" ]] && TRANSFER=1; done
 if [[ "$TRANSFER" == "1" ]]; then
   WALLETS_FILE="${PREFLIGHT_WALLETS_FILE:-$(dirname "$0")/../.secrets/wallets.json}"
+  source "$(dirname "$0")/lib/wallets.sh"
   if [[ -n "${PREFLIGHT_ACCOUNT:-}" ]]; then
     : "${PREFLIGHT_RECIPIENT:?set PREFLIGHT_RECIPIENT to the recipient address}"
     SIGNER=(--account "$PREFLIGHT_ACCOUNT")
     sender=$(cast wallet address --account "$PREFLIGHT_ACCOUNT")
   elif [[ -f "$WALLETS_FILE" ]]; then
-    wallet_field() { python3 -I -c 'import json,sys;print(json.load(open(sys.argv[1]))["wallets"][sys.argv[2]][sys.argv[3]])' "$WALLETS_FILE" "$1" "$2"; }
     SIGNER=(--private-key "$(wallet_field owner privateKey)")
     sender=$(wallet_field owner address)
     PREFLIGHT_RECIPIENT="${PREFLIGHT_RECIPIENT:-$(wallet_field recipient address)}"

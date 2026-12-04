@@ -9,7 +9,8 @@
       "!contracts/cache",
       "!**/dist",
       "!packages/test-fixtures/typed-data-vectors",
-      "!**/*.md"
+      "!**/*.md",
+      "!packages/qday/src/abi.ts"
     ]
   },
   "formatter": {

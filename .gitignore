@@ -11,3 +11,10 @@ coverage/
 
 # Testnet wallets for local AI agents (never commit)
 .secrets/
+
+# Fork rehearsals (Anvil) are not real deployments
+contracts/deployments/fork-*/
+
+# Localnet (Anvil, chain 31337)
+.localnet/
+contracts/deployments/localnet/

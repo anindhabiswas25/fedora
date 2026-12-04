@@ -19,6 +19,13 @@ Fedora needs funds to move only under owner-approved limits, through a fixed job
 7. **Aevum-specific:** compile for `shanghai`. OpenZeppelin `ReentrancyGuardTransient` and any other TSTORE/MCOPY code are **forbidden**; use the storage-based `ReentrancyGuard`. `scripts/check-evm-opcodes.py` enforces this in CI.
 8. tUSD8 is behind a ZeppelinOS admin-upgradeable proxy (see ADR-005). Funding must check the escrow balance delta, and fee-on-transfer funding is rejected.
 
+## Implementation (Step 2)
+
+- `JobEscrow(token, platform)` → `VaultFactory(token, escrow)` → `escrow.bindFactory(factory)`. Only the deployer can bind, only once, and the factory's `escrow()` and `token()` must match.
+- `FedoraVault.fundJob` checks the full §09 ALLOW rule, then forces an exact allowance, calls `createFunded`, and requires the allowance to be fully consumed and the balance delta to equal the total. `JobEscrow.createFunded` independently checks the registered vault, token, platform, parties and deadlines, and its own received-balance delta.
+- P0 party rules are enforced in two places: `setAllowed` rejects provider == evaluator; the escrow rejects provider == evaluator and evaluator == platform. If provider == platform, the credits sum.
+- `totalLiabilities` equals open job totals plus unclaimed credits. Invariant tests prove `balance == totalLiabilities + donations`.
+
 ## Consequences
 
 - We describe the escrow as "ERC-8183-inspired" and never claim conformance. A standards adapter is a separate P2 decision.

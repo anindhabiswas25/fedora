@@ -23,5 +23,19 @@ runs = 10000
 [rpc_endpoints]
 aevum = "https://rpc-test.qday.info"
 
+[lint]
+# Deadlines are block timestamps by design (PRD §13). On Aevum the trusted sequencer sets them (ADR-005).
+exclude_lints = ["block-timestamp"]
+
 [fmt]
 line_length = 110
+
+[invariant]
+runs = 256
+depth = 128
+fail_on_revert = true
+
+[profile.ci.invariant]
+runs = 1024
+depth = 256
+fail_on_revert = true

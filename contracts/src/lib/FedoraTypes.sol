@@ -15,8 +15,9 @@ library FedoraTypes {
     bytes32 internal constant QUOTE_TYPEHASH = keccak256(
         "Quote(bytes32 jobId,address vault,bytes32 mandateId,address provider,address evaluator,address platform,address token,bytes32 serviceVersionHash,bytes32 termsHash,uint256 workerFee,uint256 evaluatorFee,uint256 platformFee,uint64 quoteExpiry,uint64 deliveryDeadline,uint64 reviewDeadline)"
     );
-    bytes32 internal constant VERDICT_TYPEHASH =
-        keccak256("Verdict(bytes32 jobId,bytes32 evidenceHash,uint8 decision,bytes32 reasonHash,uint64 validUntil)");
+    bytes32 internal constant VERDICT_TYPEHASH = keccak256(
+        "Verdict(bytes32 jobId,bytes32 evidenceHash,uint8 decision,bytes32 reasonHash,uint64 validUntil)"
+    );
     bytes32 internal constant DELIVERY_TYPEHASH =
         keccak256("Delivery(bytes32 jobId,bytes32 termsHash,bytes32 evidenceHash)");
 
@@ -57,7 +58,8 @@ library FedoraTypes {
     }
 
     function domainSeparator(uint256 chainId, address verifyingContract) internal pure returns (bytes32) {
-        return keccak256(abi.encode(EIP712_DOMAIN_TYPEHASH, NAME_HASH, VERSION_HASH, chainId, verifyingContract));
+        return
+            keccak256(abi.encode(EIP712_DOMAIN_TYPEHASH, NAME_HASH, VERSION_HASH, chainId, verifyingContract));
     }
 
     function hashQuote(Quote memory q) internal pure returns (bytes32) {
