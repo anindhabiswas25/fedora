@@ -18,7 +18,7 @@ import type { Address, Hex } from "viem";
 import type { AppContext } from "../app.ts";
 import { audit, recordDenial } from "../audit.ts";
 import { requirePrincipal, requireTenant, type Tenant } from "../auth.ts";
-import { loadCatalog } from "../catalog.ts";
+import { loadCatalog, SLOT_HELD } from "../catalog.ts";
 import type { Db } from "../db.ts";
 import {
   decodeCursor,
@@ -43,7 +43,7 @@ const BUDGET_REASONS = new Set<AuthorityReason>([
 ]);
 
 /** Disclosed with every quote (PRD §10, §19): what the assurance does and does not cover. */
-const ASSURANCE_LIMITATIONS = [
+export const ASSURANCE_LIMITATIONS = [
   "ACCEPT means the contracted inspection was delivered, not that the application under test passed.",
   "The P0 evaluator is operated by Fedora; worker and evaluator independence is a disclosed trust assumption.",
   "Off-chain scope controls cannot be enforced on the provider's own servers; only approved staging/fixture targets are allowed.",
@@ -302,11 +302,9 @@ export async function quoteRoutes(app: FastifyInstance, ctx: AppContext) {
         .begin(async (tx) => {
           // Capacity is re-checked under a per-version lock so concurrent requests cannot oversubscribe.
           await tx`SELECT pg_advisory_xact_lock(hashtext(${candidate.serviceVersionId}))`;
-          const [{ n }] = (await tx`SELECT count(*)::int AS n FROM quotes
-                                    WHERE service_version_id = ${candidate.serviceVersionId}
-                                      AND status IN ('PENDING_SIGNATURE', 'SIGNED') AND quote_expiry > now()`) as [
-            { n: number },
-          ];
+          const [{ n }] = (await tx`SELECT count(*)::int AS n FROM quotes qt
+                                    WHERE qt.service_version_id = ${candidate.serviceVersionId}
+                                      AND ${tx.unsafe(SLOT_HELD)}`) as [{ n: number }];
           if (n >= candidate.maxConcurrency) {
             throw new FedoraError("NO_ELIGIBLE_SERVICE", "no eligible service for this request", {
               reasons: ["AT_CAPACITY"],

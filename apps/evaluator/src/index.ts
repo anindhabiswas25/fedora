@@ -5,3 +5,4 @@ export * from "./qualification/passport.ts";
 export * from "./qualification/record.ts";
 export * from "./qualification/report.ts";
 export * from "./signer.ts";
+export * from "./worker.ts";

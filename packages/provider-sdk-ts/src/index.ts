@@ -1,0 +1,454 @@
+import { randomUUID } from "node:crypto";
+import { type Hex32, randomSalt, sha256Label } from "@fedora/domain";
+import { deliveryTypedData, evidenceHash, jobEscrowAbi, termsHash } from "@fedora/qday";
+import {
+  type Agreement,
+  type EvidenceManifest,
+  evidenceSemanticIssues,
+  validate,
+} from "@fedora/schemas";
+import {
+  type Address,
+  createPublicClient,
+  createWalletClient,
+  defineChain,
+  type Hex,
+  http,
+  type PublicClient,
+} from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+
+/**
+ * Fedora provider SDK (PRD §15, §16, §17). Outbound polling: the provider's process asks Fedora for work;
+ * Fedora never calls the provider and never sees its signing key.
+ *
+ * One job, end to end:
+ *   1 lease        POST /provider/jobs/lease → agreement, target, job-scoped lease token
+ *   2 verify       recompute termsHash; read JobEscrow.getJob ITSELF: FUNDED, our address, the agreed
+ *                  terms, fee and deadline. Anything else → refuse, never run.
+ *   3 ack          POST /provider/jobs/{id}/ack (also extends the lease while working)
+ *   4 run          the handler, bounded by the runtime limit and the delivery deadline
+ *   5 upload       declare files → presigned PUT of the exact bytes
+ *   6 manifest     canonical evidence manifest with a fresh commitment salt;
+ *                  evidenceHash = keccak256(UTF8(JCS(manifest)))
+ *   7 deliver      POST /provider/jobs/{id}/delivery with an EIP-712 Delivery signature
+ *   8 submit       JobEscrow.submit(jobId, evidenceHash) from the provider address (pays gas)
+ *   then           status() and claim() track settlement and pull the payout.
+ */
+export interface ArtifactFile {
+  bytes: Uint8Array;
+  mediaType: "application/json" | "text/plain";
+}
+
+export interface JobContext {
+  jobId: Hex;
+  attemptId: string;
+  agreement: Agreement;
+  target: { baseUrl: string | null; revision: string | null };
+  /** Unix seconds: the on-chain delivery deadline. */
+  deliveryDeadline: number;
+  /** Aborted when the runtime limit is reached. */
+  signal: AbortSignal;
+}
+
+export type HandlerResult =
+  | {
+      files: Record<string, ArtifactFile>;
+      summary: EvidenceManifest["summary"];
+      startedAt: string;
+      endedAt: string;
+    }
+  | { refuse: string[] };
+
+export type JobHandler = (job: JobContext) => Promise<HandlerResult>;
+
+export interface ProviderOptions {
+  apiUrl: string;
+  /** Service principal of the provider org with the `provider:jobs` scope. */
+  principalId: string;
+  clientSecret: string;
+  /** The payout/signing key named in the manifest. Stays in this process. */
+  privateKey: Hex;
+  rpcUrl: string;
+  handler: JobHandler;
+  /** Hard runtime limit for the handler (PRD §10: 120 s). */
+  runtimeLimitMs?: number;
+  /** Seconds kept free before the delivery deadline for upload and the submit transaction. */
+  submitMarginSeconds?: number;
+  pollIntervalMs?: number;
+  fetch?: typeof fetch;
+  log?: (msg: string, data?: Record<string, unknown>) => void;
+}
+
+export type PollOutcome =
+  | { kind: "idle" }
+  | { kind: "submitted"; jobId: Hex; attemptId: string; evidenceHash: Hex; txHash: Hex }
+  | { kind: "refused"; jobId: Hex; attemptId: string; reasons: string[] }
+  | { kind: "failed"; jobId: Hex; attemptId: string; error: string };
+
+interface Lease {
+  jobId: Hex;
+  attemptId: string;
+  attemptNo: number;
+  leaseToken: string;
+  leaseExpiresAt: string;
+  deliveryDeadline: number;
+  termsHash: Hex;
+  agreement: Agreement;
+  target: { baseUrl: string | null; revision: string | null };
+  chain: { chainId: number; escrow: Address };
+}
+
+export class FedoraApiError extends Error {
+  readonly status: number;
+  readonly body: unknown;
+  constructor(status: number, body: unknown) {
+    const code = (body as { code?: string } | null)?.code ?? "HTTP_ERROR";
+    super(`Fedora API ${status} ${code}`);
+    this.name = "FedoraApiError";
+    this.status = status;
+    this.body = body;
+  }
+}
+
+const STATUS = ["NONE", "FUNDED", "SUBMITTED", "COMPLETED", "REJECTED", "EXPIRED"] as const;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Builds the canonical evidence manifest (PRD §17) for a handler result. */
+export function buildManifest(input: {
+  agreement: Agreement;
+  attemptId: string;
+  files: Record<string, ArtifactFile>;
+  summary: EvidenceManifest["summary"];
+  startedAt: string;
+  endedAt: string;
+  commitmentSalt?: Hex32;
+}): EvidenceManifest {
+  const a = input.agreement;
+  const manifest: EvidenceManifest = {
+    type: "fedora.evidence-manifest",
+    schemaVersion: "1.0",
+    jobId: a.jobId,
+    termsHash: termsHash(a),
+    serviceVersionHash: a.serviceVersionHash,
+    attemptId: input.attemptId,
+    suiteHash: a.testSuiteHash,
+    revision: a.revision,
+    startedAt: input.startedAt,
+    endedAt: input.endedAt,
+    files: Object.entries(input.files)
+      .sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))
+      .map(([name, f]) => ({
+        name,
+        sha256: sha256Label(f.bytes),
+        bytes: f.bytes.length,
+        mediaType: f.mediaType,
+      })),
+    summary: input.summary,
+    commitmentSalt: input.commitmentSalt ?? randomSalt(),
+  };
+  const v = validate("evidence-manifest", manifest);
+  if (!v.ok) throw new Error(`manifest does not match the schema: ${JSON.stringify(v.issues)}`);
+  const semantic = evidenceSemanticIssues(manifest);
+  if (semantic.length > 0) throw new Error(`manifest is inconsistent: ${JSON.stringify(semantic)}`);
+  return manifest;
+}
+
+export function createProvider(opts: ProviderOptions) {
+  const doFetch = opts.fetch ?? fetch;
+  const account = privateKeyToAccount(opts.privateKey);
+  const base = opts.apiUrl.replace(/\/$/, "");
+  const log = opts.log ?? (() => {});
+  const runtimeLimit = opts.runtimeLimitMs ?? 120_000;
+  const margin = opts.submitMarginSeconds ?? 20;
+  let token: { value: string; expiresAt: number } | null = null;
+  let client: PublicClient | null = null;
+  let running = false;
+
+  const publicClient = () =>
+    (client ??= createPublicClient({
+      transport: http(opts.rpcUrl, { timeout: 10_000 }),
+    }) as PublicClient);
+
+  async function accessToken(): Promise<string> {
+    if (token && token.expiresAt - 30_000 > Date.now()) return token.value;
+    const r = await doFetch(`${base}/v1/auth/token`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ principalId: opts.principalId, clientSecret: opts.clientSecret }),
+    });
+    const body = (await r.json().catch(() => null)) as {
+      token?: string;
+      expiresAt?: string;
+    } | null;
+    if (r.status !== 201 || !body?.token) throw new FedoraApiError(r.status, body);
+    token = {
+      value: body.token,
+      expiresAt: Date.parse(body.expiresAt ?? "") || Date.now() + 60_000,
+    };
+    return token.value;
+  }
+
+  /** One logical API call; retried on network errors and 5xx with the SAME idempotency key. */
+  async function api<T>(
+    method: "GET" | "POST",
+    path: string,
+    body?: unknown,
+    headers: Record<string, string> = {},
+  ): Promise<{ status: number; body: T }> {
+    const key = randomUUID();
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const r = await doFetch(`${base}/v1${path}`, {
+          method,
+          headers: {
+            authorization: `Bearer ${await accessToken()}`,
+            ...(method === "POST"
+              ? { "idempotency-key": key, "content-type": "application/json" }
+              : {}),
+            ...headers,
+          },
+          ...(method === "POST" ? { body: JSON.stringify(body ?? {}) } : {}),
+        });
+        const text = await r.text();
+        const parsed = text ? JSON.parse(text) : null;
+        if (r.status >= 500 && attempt < 4) {
+          await sleep(250 * 2 ** attempt * Math.random());
+          continue;
+        }
+        if (r.status >= 400) throw new FedoraApiError(r.status, parsed);
+        return { status: r.status, body: parsed as T };
+      } catch (e) {
+        if (e instanceof FedoraApiError || attempt >= 4) throw e;
+        await sleep(250 * 2 ** attempt * Math.random());
+      }
+    }
+  }
+
+  /** Independent funding check (PRD §06 step 4): the provider trusts the chain, not the API. */
+  async function verifyFunding(lease: Lease): Promise<string[]> {
+    const a = lease.agreement;
+    const problems: string[] = [];
+    if (termsHash(a) !== lease.termsHash.toLowerCase()) problems.push("TERMS_HASH_MISMATCH");
+    if (a.provider.toLowerCase() !== account.address.toLowerCase()) problems.push("NOT_OUR_JOB");
+    if (a.chainId !== lease.chain.chainId) problems.push("CHAIN_MISMATCH");
+    if (problems.length > 0) return problems;
+    const pc = publicClient();
+    if ((await pc.getChainId()) !== a.chainId) return ["RPC_CHAIN_MISMATCH"];
+    for (let i = 0; i < 5; i++) {
+      const j = await pc.readContract({
+        address: lease.chain.escrow,
+        abi: jobEscrowAbi,
+        functionName: "getJob",
+        args: [a.jobId],
+      });
+      const status = STATUS[Number(j.status)] ?? "NONE";
+      if (status === "NONE") {
+        await sleep(1000); // our RPC may lag the indexer's
+        continue;
+      }
+      if (status !== "FUNDED") return [`ONCHAIN_${status}`];
+      if (j.termsHash.toLowerCase() !== lease.termsHash.toLowerCase())
+        problems.push("ONCHAIN_TERMS_MISMATCH");
+      if (j.provider.toLowerCase() !== account.address.toLowerCase())
+        problems.push("ONCHAIN_PROVIDER_MISMATCH");
+      if (j.workerFee !== BigInt(a.price.worker)) problems.push("ONCHAIN_FEE_MISMATCH");
+      if (BigInt(j.deliveryDeadline) !== BigInt(a.deliveryDeadline))
+        problems.push("ONCHAIN_DEADLINE_MISMATCH");
+      return problems;
+    }
+    return ["NOT_FUNDED_ONCHAIN"];
+  }
+
+  async function refuse(lease: Lease, reasons: string[]): Promise<PollOutcome> {
+    await api(
+      "POST",
+      `/provider/jobs/${lease.jobId}/refuse`,
+      { reasons },
+      { "fedora-lease": lease.leaseToken },
+    );
+    log("job refused", { jobId: lease.jobId, reasons });
+    return { kind: "refused", jobId: lease.jobId, attemptId: lease.attemptId, reasons };
+  }
+
+  /** Leases and completes at most one job. */
+  async function pollOnce(): Promise<PollOutcome> {
+    const leased = await api<Lease>("POST", "/provider/jobs/lease");
+    if (leased.status === 204 || !leased.body) return { kind: "idle" };
+    const lease = leased.body;
+    const lh = { "fedora-lease": lease.leaseToken };
+    log("job leased", { jobId: lease.jobId, attemptId: lease.attemptId });
+    try {
+      const problems = await verifyFunding(lease);
+      if (problems.length > 0) return await refuse(lease, problems);
+      await api("POST", `/provider/jobs/${lease.jobId}/ack`, {}, lh);
+
+      const nowS = Math.floor(Date.now() / 1000);
+      const budgetMs = Math.min(runtimeLimit, (lease.deliveryDeadline - margin - nowS) * 1000);
+      if (budgetMs <= 0) return await refuse(lease, ["INSUFFICIENT_TIME"]);
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), budgetMs);
+      const keepAlive = setInterval(() => {
+        api("POST", `/provider/jobs/${lease.jobId}/ack`, {}, lh).catch(() => {});
+      }, 30_000);
+      let result: HandlerResult;
+      try {
+        result = await Promise.race([
+          opts.handler({
+            jobId: lease.jobId,
+            attemptId: lease.attemptId,
+            agreement: lease.agreement,
+            target: lease.target,
+            deliveryDeadline: lease.deliveryDeadline,
+            signal: controller.signal,
+          }),
+          new Promise<never>((_, reject) =>
+            controller.signal.addEventListener("abort", () =>
+              reject(new Error("RUNTIME_LIMIT_EXCEEDED")),
+            ),
+          ),
+        ]);
+      } finally {
+        clearTimeout(timer);
+        clearInterval(keepAlive);
+      }
+      if ("refuse" in result) return await refuse(lease, result.refuse);
+
+      const manifest = buildManifest({
+        agreement: lease.agreement,
+        attemptId: lease.attemptId,
+        ...result,
+      });
+      const declared = await api<{ files: { name: string; uploadUrl: string }[] }>(
+        "POST",
+        `/provider/jobs/${lease.jobId}/artifacts`,
+        { files: manifest.files },
+        lh,
+      );
+      for (const f of declared.body.files) {
+        const file = result.files[f.name] as ArtifactFile;
+        const r = await doFetch(f.uploadUrl, {
+          method: "PUT",
+          headers: { "content-type": "application/octet-stream" },
+          body: file.bytes,
+        });
+        if (r.status !== 204) throw new FedoraApiError(r.status, await r.json().catch(() => null));
+      }
+      const eh = evidenceHash(manifest);
+      const deliverySignature = await account.signTypedData(
+        deliveryTypedData(lease.agreement.chainId, lease.chain.escrow, {
+          jobId: lease.jobId,
+          termsHash: lease.termsHash,
+          evidenceHash: eh,
+        }) as never,
+      );
+      const delivered = await api<{ evidenceHash: Hex }>(
+        "POST",
+        `/provider/jobs/${lease.jobId}/delivery`,
+        { manifest, deliverySignature },
+        lh,
+      );
+      if (delivered.body.evidenceHash !== eh)
+        throw new Error("platform computed a different evidenceHash");
+
+      const txHash = await submit(lease, eh);
+      log("evidence submitted", { jobId: lease.jobId, evidenceHash: eh, txHash });
+      return {
+        kind: "submitted",
+        jobId: lease.jobId,
+        attemptId: lease.attemptId,
+        evidenceHash: eh,
+        txHash,
+      };
+    } catch (e) {
+      log("job attempt failed", { jobId: lease.jobId, error: (e as Error).message });
+      return {
+        kind: "failed",
+        jobId: lease.jobId,
+        attemptId: lease.attemptId,
+        error: (e as Error).message,
+      };
+    }
+  }
+
+  async function submit(lease: Lease, eh: Hex): Promise<Hex> {
+    const pc = publicClient();
+    const chain = defineChain({
+      id: lease.agreement.chainId,
+      name: `chain-${lease.agreement.chainId}`,
+      nativeCurrency: { name: "native", symbol: "ETH", decimals: 18 },
+      rpcUrls: { default: { http: [opts.rpcUrl] } },
+    });
+    const wallet = createWalletClient({ account, chain, transport: http(opts.rpcUrl) });
+    const { request } = await pc.simulateContract({
+      address: lease.chain.escrow,
+      abi: jobEscrowAbi,
+      functionName: "submit",
+      args: [lease.jobId, eh],
+      account,
+    });
+    const hash = await wallet.writeContract(request);
+    const receipt = await pc.waitForTransactionReceipt({ hash });
+    if (receipt.status !== "success") throw new Error(`submit reverted in ${hash}`);
+    return hash;
+  }
+
+  /** Job status as Fedora's indexer sees it (confirmed chain state). */
+  async function status(jobId: Hex) {
+    return (await api<Record<string, unknown>>("GET", `/jobs/${jobId}`)).body;
+  }
+
+  /** Pulls this provider's payout for a settled job, if any is still claimable. */
+  async function claim(jobId: Hex, escrow: Address, chainId: number): Promise<Hex | null> {
+    const pc = publicClient();
+    const owed = await pc.readContract({
+      address: escrow,
+      abi: jobEscrowAbi,
+      functionName: "claimable",
+      args: [jobId, account.address],
+    });
+    if (owed === 0n) return null;
+    const chain = defineChain({
+      id: chainId,
+      name: `chain-${chainId}`,
+      nativeCurrency: { name: "native", symbol: "ETH", decimals: 18 },
+      rpcUrls: { default: { http: [opts.rpcUrl] } },
+    });
+    const wallet = createWalletClient({ account, chain, transport: http(opts.rpcUrl) });
+    const hash = await wallet.writeContract({
+      address: escrow,
+      abi: jobEscrowAbi,
+      functionName: "claim",
+      args: [jobId, account.address],
+    });
+    await pc.waitForTransactionReceipt({ hash });
+    return hash;
+  }
+
+  /** Polls until stop() is called. Errors are logged and polling continues with backoff. */
+  async function startPolling(): Promise<void> {
+    running = true;
+    let idle = 0;
+    while (running) {
+      try {
+        const r = await pollOnce();
+        idle = r.kind === "idle" ? Math.min(idle + 1, 5) : 0;
+      } catch (e) {
+        log("poll failed", { error: (e as Error).message });
+        idle = Math.min(idle + 1, 5);
+      }
+      if (running) await sleep((opts.pollIntervalMs ?? 2000) * (idle > 0 ? idle : 0.25));
+    }
+  }
+
+  return {
+    address: account.address,
+    pollOnce,
+    startPolling,
+    stop: () => {
+      running = false;
+    },
+    status,
+    claim,
+  };
+}

@@ -2,13 +2,16 @@ import { createHash } from "node:crypto";
 import swagger from "@fastify/swagger";
 import { canonicalize, FedoraError, ulid } from "@fedora/domain";
 import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
+import { ArtifactVault, fsBlobStore } from "./artifacts.ts";
 import { resolvePrincipal } from "./auth.ts";
 import type { Chain } from "./chain.ts";
 import type { Config } from "./config.ts";
 import type { Sql } from "./db.ts";
 import { auditRoutes } from "./modules/audit.ts";
 import { identityRoutes } from "./modules/identity.ts";
+import { jobRoutes } from "./modules/jobs.ts";
 import { mandateRoutes } from "./modules/mandates.ts";
+import { providerJobRoutes } from "./modules/provider-jobs.ts";
 import { quoteRoutes } from "./modules/quotes.ts";
 import { registryRoutes } from "./modules/registry.ts";
 import { targetRoutes } from "./modules/targets.ts";
@@ -20,6 +23,8 @@ export interface Deps {
   chain: Chain;
   /** Injectable clock (Unix seconds) for deterministic tests. */
   now?: () => number;
+  /** Encrypted evidence store; built from config when omitted. */
+  artifacts?: ArtifactVault;
 }
 
 export interface AppContext extends Required<Deps> {}
@@ -41,7 +46,14 @@ declare module "fastify" {
 const IN_PROGRESS_TAKEOVER_SECONDS = 60;
 
 export async function buildApp(deps: Deps): Promise<FastifyInstance> {
-  const ctx: AppContext = { now: () => Math.floor(Date.now() / 1000), ...deps };
+  const ctx: AppContext = {
+    now: () => Math.floor(Date.now() / 1000),
+    artifacts: new ArtifactVault(
+      deps.config.artifactMasterKey,
+      fsBlobStore(deps.config.artifactDir),
+    ),
+    ...deps,
+  };
   const app = Fastify({
     logger: {
       level: deps.config.logLevel,
@@ -50,6 +62,9 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     genReqId: () => `req_${ulid()}`,
     requestIdHeader: false,
     bodyLimit: 256 * 1024,
+    // Presigned artifact links carry a signed token as a path segment (/v1/artifacts/:token),
+    // well past Fastify's default of 100 characters.
+    routerOptions: { maxParamLength: 1024 },
   });
 
   // Strict JSON Schema 2020-12 validation for every route, sharing the frozen Step 1 schemas.
@@ -227,6 +242,8 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
       await targetRoutes(v1, ctx);
       await mandateRoutes(v1, ctx);
       await quoteRoutes(v1, ctx);
+      await jobRoutes(v1, ctx);
+      await providerJobRoutes(v1, ctx);
       await auditRoutes(v1, ctx);
     },
     { prefix: "/v1" },
@@ -239,7 +256,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
 }
 
 /** Response fields that are shown once and must never be persisted (e.g. a new client secret). */
-const SECRET_FIELDS = new Set(["clientSecret", "token", "secret", "privateKey"]);
+const SECRET_FIELDS = new Set(["clientSecret", "token", "secret", "privateKey", "leaseToken"]);
 export const REDACTED = "[redacted: shown once; not stored]";
 
 /**

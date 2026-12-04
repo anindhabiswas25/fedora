@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { isAddress } from "@fedora/domain";
 import type { Address } from "viem";
 
@@ -35,6 +36,17 @@ export interface Config {
    * without a public TLS certificate. Refused when chainId is a public chain.
    */
   devProviderRoutes: Record<string, string>;
+  /** Root directory of the encrypted artifact store (PRD §17). */
+  artifactDir: string;
+  /** 32-byte master key for artifact encryption and presigned URLs. */
+  artifactMasterKey: Buffer;
+  /** Externally reachable base URL of this API, used in presigned artifact URLs. */
+  publicBaseUrl: string;
+  presignTtlSeconds: number;
+  /** Provider execution lease length; an un-acked or silent attempt can be re-leased after it. */
+  leaseSeconds: number;
+  /** Bound on provider attempts per job (AI-T05 spirit: no unbounded retries). */
+  maxAttempts: number;
 }
 
 /** Chains on which dev-only shortcuts are refused. */
@@ -66,6 +78,22 @@ function baseUnits(env: NodeJS.ProcessEnv, key: string, fallback: bigint): bigin
   if (raw === undefined || raw === "") return fallback;
   if (!/^(0|[1-9][0-9]{0,77})$/.test(raw)) throw new Error(`env ${key} must be base units`);
   return BigInt(raw);
+}
+
+/**
+ * ARTIFACT_MASTER_KEY (64 hex chars) is required on public chains. On a development chain a missing key
+ * gets a random per-process key: artifacts then become unreadable after a restart, which is acceptable
+ * only for throwaway local runs.
+ */
+function artifactKey(env: NodeJS.ProcessEnv, chainId: number): Buffer {
+  const raw = env.ARTIFACT_MASTER_KEY;
+  if (raw === undefined || raw === "") {
+    if (PUBLIC_CHAIN_IDS.has(chainId)) throw new Error("missing required env ARTIFACT_MASTER_KEY");
+    return randomBytes(32);
+  }
+  if (!/^(0x)?[0-9a-fA-F]{64}$/.test(raw))
+    throw new Error("ARTIFACT_MASTER_KEY must be 32 bytes hex");
+  return Buffer.from(raw.replace(/^0x/, ""), "hex");
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -103,7 +131,22 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       .map((h) => h.trim().toLowerCase())
       .filter(Boolean),
     devProviderRoutes,
+    artifactDir: env.ARTIFACT_DIR ?? ".data/artifacts",
+    artifactMasterKey: artifactKey(env, chainId),
+    publicBaseUrl: (env.PUBLIC_BASE_URL ?? `http://127.0.0.1:${int(env, "PORT", 8080)}`).replace(
+      /\/$/,
+      "",
+    ),
+    presignTtlSeconds: int(env, "PRESIGN_TTL_SECONDS", 300),
+    leaseSeconds: int(env, "LEASE_SECONDS", 120),
+    maxAttempts: int(env, "MAX_ATTEMPTS", 3),
   };
+  if (config.presignTtlSeconds < 10 || config.presignTtlSeconds > 3600) {
+    throw new Error("PRESIGN_TTL_SECONDS must be between 10 and 3600");
+  }
+  if (config.maxAttempts < 1 || config.maxAttempts > 10) {
+    throw new Error("MAX_ATTEMPTS must be between 1 and 10");
+  }
   if (config.serviceTokenTtlSeconds > 15 * 60) {
     throw new Error("SERVICE_TOKEN_TTL_SECONDS may not exceed 900 (ADR-002)");
   }

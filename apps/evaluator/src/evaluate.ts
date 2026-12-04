@@ -243,7 +243,13 @@ export async function evaluate(input: EvaluationInput): Promise<Evaluation> {
       else if (o.outcome === "FAIL") counted.failed++;
       else counted.errors++;
     }
-    if (JSON.stringify(counted) !== JSON.stringify(m.summary))
+    // Field by field: a manifest read back from jsonb does not keep its key order.
+    const summary = m.summary as Record<string, unknown> | undefined;
+    if (
+      !summary ||
+      Object.keys(summary).length !== 4 ||
+      (Object.keys(counted) as (keyof typeof counted)[]).some((k) => summary[k] !== counted[k])
+    )
       problems.push("summary counts do not match the observations");
     if (problems.length > 0)
       fail("completeness", problems.join("; "), "REJECT", "MISSING_REQUIRED_WORK");

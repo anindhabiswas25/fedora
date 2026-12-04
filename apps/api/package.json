@@ -3,6 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./src/app.ts",
+    "./app": "./src/app.ts",
+    "./audit": "./src/audit.ts",
+    "./chain": "./src/chain.ts",
+    "./config": "./src/config.ts",
+    "./db": "./src/db.ts",
+    "./jobs": "./src/jobs/index.ts",
+    "./artifacts": "./src/artifacts.ts"
+  },
   "scripts": {
     "start": "node src/main.ts",
     "migrate": "node src/cli/migrate.ts",

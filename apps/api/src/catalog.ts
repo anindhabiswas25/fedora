@@ -3,8 +3,8 @@ import type { ServiceManifest } from "@fedora/schemas";
 import type { Db } from "./db.ts";
 
 /**
- * Loads registry rows as policy candidates. Capacity counts quotes that still hold a slot (pending or
- * signed and unexpired); Step 5 adds funded, unfinished jobs.
+ * Loads registry rows as policy candidates. Capacity counts quotes that hold a slot: pending or signed
+ * and unexpired, or funded into a job that is not finished yet (FUNDED or SUBMITTED).
  */
 export interface CatalogRow extends Candidate {
   orgId: string;
@@ -17,6 +17,10 @@ export interface CatalogRow extends Candidate {
   endpoint: string;
   qualificationId: string | null;
 }
+
+/** SQL condition on a quote row `qt`: does it hold one of the version's concurrency slots? */
+export const SLOT_HELD = `((qt.status IN ('PENDING_SIGNATURE', 'SIGNED') AND qt.quote_expiry > now())
+  OR EXISTS (SELECT 1 FROM jobs j WHERE j.quote_id = qt.id AND j.status IN ('FUNDED', 'SUBMITTED')))`;
 
 interface Row {
   id: string;
@@ -48,8 +52,7 @@ export async function loadCatalog(
            p.id AS provider_id, p.display_name, p.first_party,
            q.id AS qualification_id, q.expires_at AS qualification_expires_at, q.report,
            (SELECT count(*) FROM quotes qt
-             WHERE qt.service_version_id = sv.id AND qt.status IN ('PENDING_SIGNATURE', 'SIGNED')
-               AND qt.quote_expiry > now())::text AS in_flight
+             WHERE qt.service_version_id = sv.id AND ${db.unsafe(SLOT_HELD)})::text AS in_flight
       FROM service_versions sv
       JOIN services s ON s.id = sv.service_id
       JOIN providers p ON p.id = s.provider_id

@@ -26,6 +26,8 @@ const config = loadConfig({
   ESCROW_ADDRESS: zero,
   PLATFORM_FEE_ADDRESS: zero,
   EVALUATOR_ADDRESS: zero,
+  // Placeholder only: nothing is encrypted while exporting the spec.
+  ARTIFACT_MASTER_KEY: "00".repeat(32),
   LOG_LEVEL: "silent",
 });
 const sql = connect(config.databaseUrl, { max: 1 });

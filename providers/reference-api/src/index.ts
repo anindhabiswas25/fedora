@@ -93,3 +93,4 @@ export async function executeJob(opts: ExecuteOptions): Promise<JobResult> {
     }),
   };
 }
+export * from "./worker.ts";

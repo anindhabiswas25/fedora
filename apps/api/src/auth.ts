@@ -22,9 +22,18 @@ export const SCOPES = {
     "quotes:create",
     "quotes:read",
     "jobs:prepare",
+    "jobs:fund",
+    "jobs:read",
     "audit:read",
   ],
-  provider: ["registry:write", "registry:read", "provider:quotes:sign", "audit:read"],
+  provider: [
+    "registry:write",
+    "registry:read",
+    "provider:quotes:sign",
+    "provider:jobs",
+    "jobs:read",
+    "audit:read",
+  ],
   platform: ["qualifications:record", "audit:read"],
 } as const satisfies Record<OrgKind, readonly string[]>;
 export type Scope = (typeof SCOPES)[OrgKind][number] | "principals:write";
@@ -34,6 +43,7 @@ const MEMBER_SCOPES = new Set<Scope>([
   "quotes:create",
   "quotes:read",
   "registry:read",
+  "jobs:read",
   "audit:read",
 ]);
 

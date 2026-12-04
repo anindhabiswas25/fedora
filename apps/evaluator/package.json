@@ -7,16 +7,21 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "qualify": "node src/cli/qualify.ts"
+    "qualify": "node src/cli/qualify.ts",
+    "worker": "node src/cli/worker.ts"
   },
   "dependencies": {
+    "@fedora/api": "workspace:*",
     "@fedora/domain": "workspace:*",
     "@fedora/netguard": "workspace:*",
+    "@fedora/orchestrator": "workspace:*",
     "@fedora/profiles": "workspace:*",
     "@fedora/qday": "workspace:*",
     "@fedora/reference-api": "workspace:*",
     "@fedora/schemas": "workspace:*",
     "@fedora/staging-app": "workspace:*",
+    "bullmq": "6.7.10",
+    "ioredis": "6.1.1",
     "viem": "2.58.8"
   }
 }

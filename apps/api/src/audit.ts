@@ -28,7 +28,11 @@ export async function audit(db: Db, e: AuditEntry): Promise<string> {
 }
 
 /** Outbox event types: the PRD §22 public events plus internal work items. */
-export type OutboxType = EventType | "qualification.requested";
+export type OutboxType =
+  | EventType
+  | "qualification.requested"
+  /** Canonical funding disappeared (reorg): dispatch stopped. Internal; not a public event type. */
+  | "job.funding_reverted";
 
 export async function outbox(
   db: Db,
