@@ -9,6 +9,7 @@ import {
   DLQ_QUEUE,
   deadLetter,
   EVALUATIONS_QUEUE,
+  isFinalFailure,
   MAX_ATTEMPTS,
   type QueueConfig,
   queueOpts,
@@ -230,7 +231,7 @@ export function createEvaluatorWorker(opts: EvaluatorWorkerOptions) {
       { ...queueOpts(qc), concurrency: 1, ...workerSettings() },
     );
     worker.on("failed", async (job, err) => {
-      if (job && job.attemptsMade >= (job.opts.attempts ?? 1)) {
+      if (job && isFinalFailure(job, err)) {
         await deadLetter(sql, dlq, EVALUATIONS_QUEUE, job, err.message).catch(() => {});
       }
     });

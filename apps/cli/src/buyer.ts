@@ -1,7 +1,8 @@
 import { resolveTarget } from "@fedora/agent";
 import type { JobStatus, Quote, Receipt } from "@fedora/buyer-sdk";
 import { parseTokenAmount, TUSD8_DECIMALS } from "@fedora/domain";
-import { jobEscrowAbi } from "@fedora/qday";
+import { jobEscrowAbi, termsHash } from "@fedora/qday";
+import type { Agreement } from "@fedora/schemas";
 import { createScopedSigner, type FundingSigner, httpFundingSigner } from "@fedora/signer";
 import {
   type Address,
@@ -155,9 +156,24 @@ export async function fund(ctx: Ctx) {
   const c = await client(ctx);
   const quoteId = need(ctx, "quote");
   const mandateId = need(ctx, "mandate", "FEDORA_MANDATE_ID") as Hex;
+  // Bind the funding call to the signed agreement of THIS quote: the terms hash is recomputed here, and the
+  // signer refuses a prepared transaction for any other job or terms.
+  const q = await c.getQuote(quoteId);
+  const ag = q.agreement as unknown as Agreement;
+  const terms = termsHash(ag);
+  if (
+    terms.toLowerCase() !== q.termsHash.toLowerCase() ||
+    ag.jobId.toLowerCase() !== q.jobId.toLowerCase()
+  ) {
+    ctx.io.err("error: the quote's terms hash or job does not match its agreement; not funding");
+    return 3;
+  }
   const prep = await c.prepareJob(quoteId, mandateId);
   const signer = fundingSigner(ctx, mandateId);
-  const sent = await signer.fund(prep.transaction);
+  const sent = await signer.fund({
+    ...prep.transaction,
+    expect: { jobId: ag.jobId as Hex, termsHash: terms },
+  });
   if (!sent.ok) {
     ctx.io.err("error: the scoped signer refused to fund this job");
     for (const r of sent.reasons) ctx.io.err(`  - ${explain(r)}`);

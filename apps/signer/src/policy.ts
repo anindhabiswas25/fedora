@@ -29,6 +29,12 @@ export interface FundRequest {
   to: Address;
   data: Hex;
   value: string;
+  /**
+   * Optional binding to what the caller validated (the agent's agreement check). When present, the call
+   * must fund exactly this job under exactly these terms, so a substituted prepared transaction is refused
+   * even if it is otherwise a valid, provider-signed quote under the same mandate.
+   */
+  expect?: { jobId: Hex; termsHash: Hex };
 }
 
 export type RefusalReason =
@@ -41,7 +47,8 @@ export type RefusalReason =
   | "MANDATE_NOT_ALLOWED"
   | "QUOTE_EXPIRED"
   | "LOCAL_CAP_EXCEEDED"
-  | "PROVIDER_SIGNATURE_INVALID";
+  | "PROVIDER_SIGNATURE_INVALID"
+  | "EXPECTED_TERMS_MISMATCH";
 
 export type Decision =
   | { allow: true; quote: QuoteMessage; providerSig: Hex; total: bigint }
@@ -84,6 +91,17 @@ export async function decide(
     reasons.push("MANDATE_NOT_ALLOWED");
   }
   if (quote.quoteExpiry <= BigInt(nowSeconds)) reasons.push("QUOTE_EXPIRED");
+  if (req.expect !== undefined) {
+    const e = req.expect as { jobId?: unknown; termsHash?: unknown };
+    if (
+      typeof e.jobId !== "string" ||
+      typeof e.termsHash !== "string" ||
+      lower(e.jobId) !== lower(quote.jobId) ||
+      lower(e.termsHash) !== lower(quote.termsHash)
+    ) {
+      reasons.push("EXPECTED_TERMS_MISMATCH");
+    }
+  }
   const total = quote.workerFee + quote.evaluatorFee + quote.platformFee;
   if (policy.maxTotalBaseUnits !== undefined && total > policy.maxTotalBaseUnits) {
     reasons.push("LOCAL_CAP_EXCEEDED");

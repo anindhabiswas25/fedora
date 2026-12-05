@@ -190,6 +190,8 @@ export async function quoteRoutes(app: FastifyInstance, ctx: AppContext) {
     async (req, reply) => {
       const t = await requireTenant(sql, req, "quotes:create", "customer");
       const body = req.body as QuoteRequest;
+      if (config.pauseNewJobs)
+        await deny(req, t, "NO_ELIGIBLE_SERVICE", ["PLATFORM_PAUSED"], body.serviceVersionId);
       // Deadlines are enforced on-chain against block time, so measure them from the same clock the
       // authority check uses: if the chain runs ahead of this server, the windows still hold in full.
       const now = Math.max(Number(await chain.blockTimestamp()), ctx.now());
@@ -533,12 +535,29 @@ export async function quoteRoutes(app: FastifyInstance, ctx: AppContext) {
             mandateId: ref.bytes32,
           },
         },
-        response: errors(400, 401, 403, 404, 409, 503),
+        response: errors(400, 401, 403, 404, 409, 422, 503),
       },
     },
     async (req) => {
       const t = await requireTenant(sql, req, "jobs:prepare", "customer");
       const { quoteId, mandateId } = req.body as { quoteId: string; mandateId: Hex };
+      if (config.pauseNewJobs) {
+        await recordDenial(sql, {
+          orgId: t.orgId,
+          actorId: t.principalId,
+          action: "job.prepare",
+          reason: "PLATFORM_PAUSED",
+          subject: quoteId,
+          correlationId: req.id,
+        });
+        throw new FedoraError(
+          "NO_ELIGIBLE_SERVICE",
+          "new jobs are paused by the platform operator",
+          {
+            reasons: ["PLATFORM_PAUSED"],
+          },
+        );
+      }
       const [q] = await sql<QuoteRow[]>`SELECT ${sql.unsafe(QUOTE_COLUMNS)} FROM quotes
                                          WHERE id = ${quoteId} AND org_id = ${t.orgId}`;
       if (!q) throw new FedoraError("NOT_FOUND", "quote not found");

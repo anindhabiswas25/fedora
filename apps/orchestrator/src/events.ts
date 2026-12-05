@@ -87,6 +87,7 @@ export const queueOpts = (q: QueueConfig) => ({
 export function createDispatcher(opts: {
   sql: Sql;
   queue: QueueConfig;
+  /** How long a publish batch is leased; a dispatcher that dies mid-batch is replaced after this. */
   leaseSeconds?: number;
   batch?: number;
 }) {
@@ -204,13 +205,35 @@ export async function replayDeadLetter(
   });
 }
 
-/** Worker options shared by every consumer: jittered backoff and dead-lettering. */
-export function workerSettings() {
+/**
+ * Worker options shared by every consumer: jittered backoff, and crash recovery (T-OP01). A worker that
+ * dies mid-job holds its lock until `QUEUE_LOCK_MS` (default 30 s) passes; another worker then takes the
+ * job back. Handlers are idempotent (inbox dedupe, chain re-reads), so running a job again is safe, and a
+ * job may stall several times before it is given up and dead-lettered.
+ */
+export const MAX_STALLS = 10;
+export function workerSettings(env: Record<string, string | undefined> = process.env) {
+  const lockMs = Number(env.QUEUE_LOCK_MS ?? 30_000);
+  if (!Number.isInteger(lockMs) || lockMs < 1_000) throw new Error("QUEUE_LOCK_MS must be >= 1000");
   return {
+    lockDuration: lockMs,
+    stalledInterval: lockMs,
+    maxStalledCount: MAX_STALLS,
     settings: {
       backoffStrategy: (attemptsMade: number) => backoffDelay(attemptsMade),
     },
   };
+}
+
+/** True when BullMQ will not run this job again: retries exhausted, or stalled too often. */
+export function isFinalFailure(
+  job: { attemptsMade: number; opts: { attempts?: number } },
+  err: Error,
+) {
+  return (
+    job.attemptsMade >= (job.opts.attempts ?? 1) ||
+    /stalled more than allowable limit/i.test(err.message)
+  );
 }
 
 export function createEventConsumer(opts: {
@@ -231,7 +254,7 @@ export function createEventConsumer(opts: {
     { ...queueOpts(opts.queue), concurrency: opts.concurrency ?? 4, ...workerSettings() },
   );
   worker.on("failed", async (job, err) => {
-    if (job && job.attemptsMade >= (job.opts.attempts ?? 1)) {
+    if (job && isFinalFailure(job, err)) {
       await deadLetter(opts.sql, dlq, EVENTS_QUEUE, job, err.message).catch(() => {});
     }
   });

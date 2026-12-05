@@ -18,8 +18,14 @@ export interface CatalogRow extends Candidate {
   qualificationId: string | null;
 }
 
-/** SQL condition on a quote row `qt`: does it hold one of the version's concurrency slots? */
-export const SLOT_HELD = `((qt.status IN ('PENDING_SIGNATURE', 'SIGNED') AND qt.quote_expiry > now())
+/**
+ * SQL condition on a quote row `qt`: does it hold one of the version's concurrency slots? An open quote
+ * holds one until it expires; a funded job holds one until it is final. A quote whose job is already final
+ * holds none, even while the quote itself has not expired (a quote keeps its SIGNED status for life).
+ */
+export const SLOT_HELD = `((qt.status IN ('PENDING_SIGNATURE', 'SIGNED') AND qt.quote_expiry > now()
+    AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.quote_id = qt.id
+                     AND j.status IN ('COMPLETED', 'REJECTED', 'EXPIRED')))
   OR EXISTS (SELECT 1 FROM jobs j WHERE j.quote_id = qt.id AND j.status IN ('FUNDED', 'SUBMITTED')))`;
 
 interface Row {

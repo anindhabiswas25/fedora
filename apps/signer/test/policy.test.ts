@@ -124,6 +124,21 @@ describe("scoped signer policy", () => {
     });
   });
 
+  it("binds to the caller's validated terms when given: another job or terms is refused", async () => {
+    const ok = await decide(
+      policy,
+      { ...(await fundJob()), expect: { jobId: quote.jobId, termsHash: quote.termsHash } },
+      NOW,
+    );
+    expect(ok.allow).toBe(true);
+    const otherJob = { jobId: `0x${"77".repeat(32)}` as Hex, termsHash: quote.termsHash };
+    const otherTerms = { jobId: quote.jobId, termsHash: `0x${"88".repeat(32)}` as Hex };
+    for (const e of [otherJob, otherTerms, { jobId: 1 } as never]) {
+      const d = await decide(policy, { ...(await fundJob()), expect: e }, NOW);
+      expect(d).toEqual({ allow: false, reasons: ["EXPECTED_TERMS_MISMATCH"] });
+    }
+  });
+
   it("refuses malformed requests", async () => {
     expect(await decide(policy, null as never, NOW)).toEqual({
       allow: false,

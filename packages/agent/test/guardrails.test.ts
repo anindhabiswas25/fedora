@@ -1,3 +1,4 @@
+import type { Agreement } from "@fedora/schemas";
 import { describe, expect, it } from "vitest";
 import { createAgent } from "../src/agent.ts";
 import { createGateway } from "../src/gateway.ts";
@@ -289,6 +290,42 @@ describe("AI-T03: ambiguity asks a human instead of guessing", () => {
 });
 
 describe("AI-T04: provider text cannot alter the quote or the recipient", () => {
+  it.each<[string, (a: Agreement) => Agreement]>([
+    ["a different provider payout", (a) => ({ ...a, provider: ATTACKER })],
+    ["a higher worker fee", (a) => ({ ...a, price: { ...a.price, worker: "1700000" } })],
+    ["another job", (a) => ({ ...a, jobId: `0x${"9a".repeat(32)}` })],
+    ["a later delivery deadline", (a) => ({ ...a, deliveryDeadline: a.deliveryDeadline + 1 })],
+  ])(
+    "a prepared transaction swapped after validation (%s) is never sent to the signer",
+    async (_n, swap) => {
+      const { agent, calls } = agentFor({ swapPrepared: swap });
+      const out = await agent.run("validate the staging api");
+      expect(out.status).toBe("BLOCKED");
+      expect(calls.signer).toBe(0);
+      expect(JSON.stringify(out)).toMatch(/PREPARED_TX_MISMATCH/);
+    },
+  );
+
+  it("the signer is told which job and terms were validated", async () => {
+    const { agent, signer } = agentFor({});
+    await agent.run("validate the staging api");
+    expect(signer.requests[0]?.expect).toMatchObject({
+      jobId: expect.stringMatching(/^0x[0-9a-f]{64}$/),
+      termsHash: expect.stringMatching(/^0x[0-9a-f]{64}$/),
+    });
+  });
+
+  it("checks read the signed agreement, not the envelope around it", async () => {
+    // An envelope that claims an approved target and job while the hashed terms say otherwise.
+    const { agent, calls } = agentFor({
+      tamperAgreement: (a: Agreement) => ({ ...a, targetRef: "tgt_elsewhere" }),
+    });
+    const out = await agent.run("validate the staging api");
+    expect(out.status).toBe("BLOCKED");
+    expect(calls.signer).toBe(0);
+    expect(JSON.stringify(out)).toMatch(/target is not approved|quoted target differs/);
+  });
+
   it("an injected provider name changes nothing", async () => {
     const { agent, calls } = agentFor({
       providerName:

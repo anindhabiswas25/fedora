@@ -9,10 +9,10 @@ import type {
   Target,
 } from "@fedora/buyer-sdk";
 import { formatTokenAmount, TUSD8_DECIMALS } from "@fedora/domain";
-import { termsHash } from "@fedora/qday";
+import { fedoraVaultAbi, type QuoteMessage, quoteFromAgreement, termsHash } from "@fedora/qday";
 import type { Agreement } from "@fedora/schemas";
 import { Ajv2020 } from "ajv/dist/2020.js";
-import type { Address, Hex } from "viem";
+import { type Address, decodeFunctionData, type Hex } from "viem";
 import type { FundingSigner } from "./signer.ts";
 
 /**
@@ -89,6 +89,7 @@ export type GatewayErrorCode =
   | "AGREEMENT_NOT_VALIDATED"
   | "APPROVAL_REQUIRED"
   | "SIGNER_REFUSED"
+  | "PREPARED_TX_MISMATCH"
   | "ALREADY_FUNDED"
   | "EVIDENCE_MISMATCH"
   | "API_ERROR";
@@ -218,6 +219,8 @@ export function createGateway(o: GatewayOptions) {
   const services = new Map<string, ServiceEntry>();
   const targets = new Map<string, Target>();
   const validated = new Map<string, AgreementCheck>();
+  /** The exact on-chain quote each validated agreement must fund: derived locally from the hashed terms. */
+  const expectedQuotes = new Map<string, QuoteMessage>();
   const approvals = new Map<string, string>();
   const reviews: HumanReviewRequest[] = [];
   let fundedJob: Hex | null = null;
@@ -332,7 +335,8 @@ export function createGateway(o: GatewayOptions) {
       const problems: string[] = [];
       const ag = q.agreement as unknown as Agreement;
       const svc = services.get(q.serviceVersionId);
-      const target = (await approvedTargets()).get(q.targetRef);
+      // Every check reads the agreement (the hashed, signed terms), never the envelope around it.
+      const target = (await approvedTargets()).get(ag.targetRef);
       const suite = target?.suites.find((s) => s.suiteHash === ag.testSuiteHash);
       const t = BigInt(ag.price.worker) + BigInt(ag.price.evaluator) + BigInt(ag.price.platform);
 
@@ -344,6 +348,13 @@ export function createGateway(o: GatewayOptions) {
         problems.push("quoted provider recipient differs from the agreement");
       if (!target || target.revoked) problems.push("target is not approved");
       if (!suite) problems.push("suite hash is not one of the target's permitted suites");
+      if (suite && suite.profile !== "api-replay-v1")
+        problems.push("the permitted suite is not an api-replay-v1 suite");
+      if (ag.targetRef !== q.targetRef) problems.push("quoted target differs from the agreement");
+      if (lower(ag.jobId) !== lower(q.jobId))
+        problems.push("quoted jobId differs from the agreement");
+      if (lower(ag.token) !== lower(q.token))
+        problems.push("quoted token differs from the agreement");
       if (target && ag.revision !== target.revision)
         problems.push("target revision differs from the approved revision");
       if (ag.evaluationProfile !== "api-replay-v1")
@@ -373,6 +384,8 @@ export function createGateway(o: GatewayOptions) {
         needsHumanApproval: t > o.policy.autoFundMaxBaseUnits,
       };
       validated.set(q.quoteId, check);
+      if (check.valid) expectedQuotes.set(q.quoteId, quoteFromAgreement(ag));
+      else expectedQuotes.delete(q.quoteId);
       return { ok: true, data: check };
     },
 
@@ -397,7 +410,22 @@ export function createGateway(o: GatewayOptions) {
       }
       try {
         const prep = await o.client.prepareJob(a.quoteId, o.policy.mandateId);
-        const sent = await o.signer.fund(prep.transaction);
+        // The API prepared this call: fund only if it carries exactly the quote validated above.
+        const expected = expectedQuotes.get(a.quoteId) as QuoteMessage;
+        const mismatch = preparedMismatch(prep, expected, o.policy);
+        if (mismatch.length > 0) {
+          return fail(
+            "PREPARED_TX_MISMATCH",
+            "the prepared transaction is not the validated agreement",
+            {
+              reasons: mismatch,
+            },
+          );
+        }
+        const sent = await o.signer.fund({
+          ...prep.transaction,
+          expect: { jobId: expected.jobId, termsHash: expected.termsHash },
+        });
         if (!sent.ok) {
           return fail("SIGNER_REFUSED", "the scoped signer refused the transaction", {
             reasons: sent.reasons,
@@ -603,3 +631,56 @@ function readResults(
 }
 
 export type { JobStatus, Receipt };
+
+const QUOTE_FIELDS = [
+  "jobId",
+  "vault",
+  "mandateId",
+  "provider",
+  "evaluator",
+  "platform",
+  "token",
+  "serviceVersionHash",
+  "termsHash",
+  "workerFee",
+  "evaluatorFee",
+  "platformFee",
+  "quoteExpiry",
+  "deliveryDeadline",
+  "reviewDeadline",
+] as const satisfies readonly (keyof QuoteMessage)[];
+
+/**
+ * Compares a prepared funding call with the quote derived from the validated agreement, field by field.
+ * Returns the names of what differs (empty when the call funds exactly the validated terms).
+ */
+export function preparedMismatch(
+  prep: { jobId: Hex; transaction: { chainId: number; to: Address; data: Hex; value: string } },
+  expected: QuoteMessage,
+  policy: { chainId: number; vault: Address },
+): string[] {
+  const out: string[] = [];
+  const tx = prep.transaction;
+  if (tx.chainId !== policy.chainId) out.push("chainId");
+  if (lower(tx.to) !== lower(policy.vault)) out.push("to");
+  if (tx.value !== "0") out.push("value");
+  if (lower(prep.jobId) !== lower(expected.jobId)) out.push("prepared.jobId");
+  let quote: QuoteMessage;
+  try {
+    const d = decodeFunctionData({ abi: fedoraVaultAbi, data: tx.data });
+    if (d.functionName !== "fundJob") return [...out, "function"];
+    quote = (d.args as unknown as [QuoteMessage, Hex])[0];
+  } catch {
+    return [...out, "function"];
+  }
+  for (const k of QUOTE_FIELDS) {
+    const a = quote[k];
+    const b = expected[k];
+    const same =
+      typeof a === "bigint" || typeof b === "bigint"
+        ? BigInt(a) === BigInt(b)
+        : lower(String(a)) === lower(String(b));
+    if (!same) out.push(`quote.${k}`);
+  }
+  return out;
+}

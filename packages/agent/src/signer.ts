@@ -9,6 +9,8 @@ export interface FundRequest {
   to: Address;
   data: Hex;
   value: string;
+  /** What the caller validated; a signer that receives it refuses any other job or terms. */
+  expect?: { jobId: Hex; termsHash: Hex };
 }
 
 export type FundResult =

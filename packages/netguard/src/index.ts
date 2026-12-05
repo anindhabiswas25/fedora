@@ -74,11 +74,16 @@ export class EndpointDenied extends Error {
   }
 }
 
+/** Host resolution: every address a name resolves to. Injectable for tests; defaults to the system. */
+export type Resolver = (host: string) => Promise<{ address: string; family: number }[]>;
+const systemResolver: Resolver = (host) => lookup(host, { all: true, verbatim: true });
+
 export interface SafeFetchOptions {
   allowedHosts: string[];
   devRoutes: Record<string, string>;
   timeoutMs?: number;
   maxBytes?: number;
+  resolve?: Resolver;
 }
 
 /**
@@ -125,7 +130,7 @@ export async function safeGet(
   } else {
     let addrs: { address: string; family: number }[];
     try {
-      addrs = await lookup(url.hostname, { all: true, verbatim: true });
+      addrs = await (opts.resolve ?? systemResolver)(url.hostname);
     } catch {
       throw new EndpointDenied("DNS_RESOLUTION_FAILED");
     }
@@ -218,6 +223,7 @@ export async function guardedGet(
     maxBytes: number;
     allowPrivate?: boolean;
     headers?: Record<string, string>;
+    resolve?: Resolver;
   },
 ): Promise<GuardedResponse> {
   let url: URL;
@@ -237,7 +243,7 @@ export async function guardedGet(
     try {
       addrs = isIP(host)
         ? [{ address: host, family: isIP(host) }]
-        : await lookup(host, { all: true, verbatim: true });
+        : await (opts.resolve ?? systemResolver)(host);
     } catch {
       return { ok: false, error: "DNS_RESOLUTION_FAILED" };
     }

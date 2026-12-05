@@ -3,6 +3,7 @@ import swagger from "@fastify/swagger";
 import { canonicalize, FedoraError, ulid } from "@fedora/domain";
 import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import { ArtifactVault, fsBlobStore } from "./artifacts.ts";
+import { audit } from "./audit.ts";
 import { resolvePrincipal } from "./auth.ts";
 import type { Chain } from "./chain.ts";
 import type { Config } from "./config.ts";
@@ -107,6 +108,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   });
 
   app.decorateRequest("principal", null);
+  app.decorateRequest("tenant", null);
   app.decorateRequest("idempotency", null);
 
   app.addHook("onRequest", async (req, reply) => {
@@ -190,8 +192,9 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     return payload;
   });
 
-  app.setErrorHandler((err, req, reply) => {
+  app.setErrorHandler(async (err, req, reply) => {
     if (err instanceof FedoraError) {
+      if (err.code === "NOT_FOUND" && req.tenant) await auditNotVisible(deps.sql, req);
       return reply.code(err.status).send(err.toErrorObject(req.id));
     }
     const e = err as {
@@ -217,7 +220,9 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
           : e.statusCode === 404
             ? "NOT_FOUND"
             : "VALIDATION_FAILED";
-      const status = code === "VALIDATION_FAILED" ? 400 : e.statusCode;
+      // A body over the route's limit keeps its own status (413, as documented), not a generic 400.
+      const status =
+        code === "VALIDATION_FAILED" ? (e.statusCode === 413 ? 413 : 400) : e.statusCode;
       // Framework error codes (e.g. FST_ERR_CTP_INVALID_MEDIA_TYPE) are constants, safe to return.
       const details =
         typeof e.code === "string" && /^FST_[A-Z_]+$/.test(e.code) ? { reason: e.code } : undefined;
@@ -274,6 +279,38 @@ export function redactSecrets(value: unknown): unknown {
     );
   }
   return value;
+}
+
+/**
+ * T-SEC01: an authenticated tenant asked for something it cannot see. The answer stays a plain 404 (no
+ * existence oracle), and the attempt is recorded in the caller's own audit trail. Only route parameters
+ * that are identifiers are kept: a presigned artifact token in the path is a secret and is never logged.
+ */
+async function auditNotVisible(sql: Sql, req: FastifyRequest): Promise<void> {
+  const t = req.tenant;
+  if (!t) return;
+  const params = Object.entries((req.params ?? {}) as Record<string, unknown>)
+    .filter(([k, v]) => /Id$/.test(k) && typeof v === "string")
+    .map(([k, v]) => [k, String(v).slice(0, 128)]);
+  try {
+    await audit(sql, {
+      orgId: t.orgId,
+      actorId: t.principalId,
+      action: "resource.access",
+      decision: "DENY",
+      reason: "NOT_VISIBLE",
+      subject: (params[0]?.[1] as string | undefined) ?? req.routeOptions.url ?? "unknown",
+      correlationId: req.id,
+      metadata: {
+        method: req.method,
+        route: req.routeOptions.url ?? null,
+        params: Object.fromEntries(params),
+      },
+    });
+  } catch (e) {
+    // The denial itself must still be answered; a failed audit write is an operational alert.
+    req.log.error({ err: e }, "audit write failed for a denied access");
+  }
 }
 
 /** Correlation ID for audit/outbox rows: the request ID. */

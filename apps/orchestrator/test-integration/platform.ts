@@ -44,6 +44,12 @@ export interface PlatformOptions {
   origin?: string;
   /** Where the origin really is; defaults to the harness challenge server. */
   route?: string;
+  /**
+   * "in-process" (default): dispatcher, consumers, evaluator and keeper run inside the test and advance
+   * with `turn()`. "external": only the chain and the indexer run here; the test starts the orchestrator
+   * and evaluator as real processes (`processEnv`), e.g. to kill them (T-OP01).
+   */
+  workers?: "in-process" | "external";
 }
 
 async function freePort(): Promise<number> {
@@ -141,11 +147,10 @@ export async function startPlatform(o: PlatformOptions = {}) {
   });
   const dispatcher = createDispatcher({ sql: s.sql, queue: queueCfg });
   const handlers = createHandlers({ queue: queueCfg });
-  const consumer = createEventConsumer({
-    sql: s.sql,
-    queue: queueCfg,
-    handlers: handlers.handlers,
-  });
+  const inProcess = (o.workers ?? "in-process") === "in-process";
+  const consumer = inProcess
+    ? createEventConsumer({ sql: s.sql, queue: queueCfg, handlers: handlers.handlers })
+    : null;
   const evaluator = createEvaluatorWorker({
     sql: s.sql,
     client: s.publicClient,
@@ -155,7 +160,17 @@ export async function startPlatform(o: PlatformOptions = {}) {
     privateKey: s.accounts.evaluator.privateKey,
     allowPrivateTargets: true,
   });
-  const evaluatorRun = evaluator.start(queueCfg);
+  let evaluatorRun: ReturnType<typeof evaluator.start> | null = inProcess
+    ? evaluator.start(queueCfg)
+    : null;
+  /** Takes the evaluator down (T-OP03); jobs then wait in the queue. */
+  async function stopEvaluator() {
+    await evaluatorRun?.close();
+    evaluatorRun = null;
+  }
+  function startEvaluator() {
+    evaluatorRun ??= evaluator.start(queueCfg);
+  }
   const keeper = createKeeper({
     sql: s.sql,
     client: s.publicClient,
@@ -178,6 +193,13 @@ export async function startPlatform(o: PlatformOptions = {}) {
     throw new Error(`timed out waiting for ${what}`);
   }
 
+  async function drainedEvents() {
+    await until(async () => {
+      const c = await (queues[0] as Queue).getJobCounts("waiting", "active", "prioritized");
+      return Object.values(c).every((n) => n === 0);
+    }, "events queue to drain");
+  }
+
   async function drained() {
     await until(async () => {
       for (const q of queues) {
@@ -195,8 +217,10 @@ export async function startPlatform(o: PlatformOptions = {}) {
     const next = turning.then(async () => {
       await mine();
       await indexer.catchUp();
+      if (!inProcess) return;
       while ((await dispatcher.publishOnce()) > 0) {}
-      await drained();
+      if (evaluatorRun) await drained();
+      else await drainedEvents();
       await keeper.tick();
     });
     turning = next.catch(() => {});
@@ -258,9 +282,27 @@ export async function startPlatform(o: PlatformOptions = {}) {
     await rm(artifactDir, { recursive: true, force: true });
   }
 
+  /** Environment for the real orchestrator and evaluator processes on this platform. */
+  const processEnv: Record<string, string> = {
+    DATABASE_URL: s.config.databaseUrl,
+    REDIS_URL: process.env.REDIS_URL ?? "redis://127.0.0.1:56379",
+    QUEUE_PREFIX: queueCfg.prefix as string,
+    QDAY_RPC_URL: s.rpcUrl,
+    CHAIN_ID: "31337",
+    ESCROW_ADDRESS: s.escrow,
+    KEEPER_PRIVATE_KEY: s.accounts.deployer.privateKey,
+    EVALUATOR_PRIVATE_KEY: s.accounts.evaluator.privateKey,
+    ARTIFACT_DIR: artifactDir,
+    ARTIFACT_MASTER_KEY: masterKey,
+    ALLOW_PRIVATE_TARGETS: "1",
+  };
+
   return {
     s,
     origin,
+    processEnv,
+    stopEvaluator,
+    startEvaluator,
     fixture,
     endpoint,
     artifactDir,
@@ -454,6 +496,7 @@ export async function setupCustomer(
     ownerToken,
     targetId: tgt.body.id as string,
     mandateId: prep.body.mandateId as Hex,
+    mandateRowId: prep.body.id as string,
     vault,
     agent,
   };
@@ -500,3 +543,58 @@ export async function recordPendingQualifications(p: Platform): Promise<number> 
   for (const q of waiting) await recordQualification(p, q.id);
   return waiting.length;
 }
+
+export interface Parties {
+  agentToken: string;
+  providerToken: string;
+  svId: string;
+  targetId: string;
+  mandateId: Hex;
+}
+
+/** Quote → provider signature → prepared fundJob (not sent). */
+export async function preparedJob(p: Platform, w: Parties, maxTotal = "2000000") {
+  const q = await p.call("POST", "/v1/quotes", {
+    token: w.agentToken,
+    body: {
+      serviceVersionId: w.svId,
+      targetRef: w.targetId,
+      suiteId: API_SUITE_V1.suiteId,
+      mandateId: w.mandateId,
+      maxTotalBaseUnits: maxTotal,
+      requiredEvaluation: "api-replay-v1",
+    },
+  });
+  expect(q.status, JSON.stringify(q.body)).toBe(202);
+  const signed = await p.call("POST", `/v1/quotes/${q.body.quoteId}/signature`, {
+    token: w.providerToken,
+    body: { signature: await signQuoteAs(p, q.body) },
+  });
+  expect(signed.status, JSON.stringify(signed.body)).toBe(200);
+  const prep = await p.call("POST", "/v1/jobs/prepare", {
+    token: w.agentToken,
+    body: { quoteId: q.body.quoteId, mandateId: w.mandateId },
+  });
+  expect(prep.status, JSON.stringify(prep.body)).toBe(200);
+  return {
+    quote: q.body,
+    quoteId: q.body.quoteId as string,
+    jobId: q.body.jobId as Hex,
+    tx: prep.body.transaction as { to: Address; data: Hex; value: string; chainId: number },
+  };
+}
+
+/** A prepared job funded by the agent key and reported to the API. */
+export async function fundedJob(p: Platform, w: Parties) {
+  const j = await preparedJob(p, w);
+  const txHash = await p.s.send("agentA", j.tx as never);
+  const r = await p.call("POST", `/v1/jobs/${j.jobId}/fund`, {
+    token: w.agentToken,
+    body: { txHash },
+  });
+  expect(r.status, JSON.stringify(r.body)).toBe(202);
+  return { ...j, txHash };
+}
+
+export const jobView = async (p: Platform, token: string, jobId: Hex) =>
+  (await p.call("GET", `/v1/jobs/${jobId}`, { token })).body;

@@ -7,3 +7,7 @@ packages:
 allowBuilds:
   # Optional native accelerator pulled in by bullmq; the pure-JS fallback is used. No install scripts run.
   msgpackr-extract: false
+overrides:
+  # GHSA-37g9-w4hg-h9qr (high): ws < 8.23.0, reached only through viem's WebSocket transport, which Fedora
+  # does not use. Pinned to the patched release so `pnpm audit` is clean (Step 7 release gate).
+  ws: 8.23.1

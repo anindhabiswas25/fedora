@@ -9,7 +9,9 @@ import { redisConnection } from "../redis.ts";
 /**
  * Orchestrator process: outbox dispatcher, event consumers and the deadline keeper.
  * Env: DATABASE_URL, REDIS_URL, QDAY_RPC_URL, CHAIN_ID, ESCROW_ADDRESS, KEEPER_PRIVATE_KEY (pays gas for
- * relayed settle/expire/claim calls; it has no special rights), POLL_MS (default 1000).
+ * relayed settle/expire/claim calls; it has no special rights), POLL_MS (default 1000), QUEUE_LOCK_MS
+ * (crash recovery: a dead consumer's job is retaken after this; default 30000) and OUTBOX_LEASE_S
+ * (a dead dispatcher's batch is republished after this; default 30).
  */
 const env = process.env;
 const need = (k: string) => {
@@ -29,7 +31,11 @@ const client = createPublicClient({ transport: http(rpcUrl, { timeout: 10_000 })
 const log = (msg: string, data?: Record<string, unknown>) =>
   console.log(JSON.stringify({ msg, ...data }));
 
-const dispatcher = createDispatcher({ sql, queue });
+const dispatcher = createDispatcher({
+  sql,
+  queue,
+  ...(env.OUTBOX_LEASE_S ? { leaseSeconds: Number(env.OUTBOX_LEASE_S) } : {}),
+});
 const { handlers, close: closeHandlers } = createHandlers({ queue });
 const consumer = createEventConsumer({ sql, queue, handlers });
 const keeper = createKeeper({

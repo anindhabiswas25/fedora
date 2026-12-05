@@ -1826,6 +1826,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "422":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
         "503":
           description: Error object
           content:

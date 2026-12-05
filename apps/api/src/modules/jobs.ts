@@ -166,7 +166,7 @@ export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
          ORDER BY id DESC LIMIT ${q.limit + 1}`;
       const page = rows.slice(0, q.limit);
       return {
-        items: await Promise.all(page.map(view)),
+        data: await Promise.all(page.map(view)),
         nextCursor: rows.length > q.limit ? encodeCursor(page[page.length - 1]!.id) : null,
       };
     },

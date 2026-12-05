@@ -42,6 +42,11 @@ export interface Config {
   artifactMasterKey: Buffer;
   /** Externally reachable base URL of this API, used in presigned artifact URLs. */
   publicBaseUrl: string;
+  /**
+   * Operator switch (incident response, e.g. evaluator key compromise): refuse new quotes and funding
+   * preparation. Jobs already funded continue to settle or expire; nothing on-chain is paused.
+   */
+  pauseNewJobs: boolean;
   presignTtlSeconds: number;
   /** Provider execution lease length; an un-acked or silent attempt can be re-leased after it. */
   leaseSeconds: number;
@@ -137,6 +142,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       /\/$/,
       "",
     ),
+    pauseNewJobs: env.PAUSE_NEW_JOBS === "1",
     presignTtlSeconds: int(env, "PRESIGN_TTL_SECONDS", 300),
     leaseSeconds: int(env, "LEASE_SECONDS", 120),
     maxAttempts: int(env, "MAX_ATTEMPTS", 3),

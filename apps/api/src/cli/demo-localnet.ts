@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -13,8 +14,8 @@ import { bootstrapPlatform } from "./bootstrap.ts";
  * Step 3 localnet demo: the customer side of the exit gate. Run it while the API is up on the localnet
  * and the external provider (providers/external-example, run from a copy outside this repo) is polling.
  *
- *   1. platform runner records the provider's qualification (PLACEHOLDER until Step 4: zero trials,
- *      reported as unmeasured, never as a pass rate)
+ *   1. the platform qualification runner (apps/evaluator, Step 4) qualifies the provider: real gold-case
+ *      trials, recorded counts and a signed Agent Passport
  *   2. owner signs in, registers a target, prepares a mandate and signs it on-chain; the API syncs it
  *   3. a scoped agent principal requests a quote; the external provider signs it
  *   4. the agent sends fundJob and the escrow shows the job FUNDED
@@ -75,7 +76,7 @@ async function send(account: typeof owner, tx: { to: Hex; data: Hex; description
   return hash;
 }
 
-// 1. Qualification (placeholder until Step 4).
+// 1. Qualification: the real Step 4 runner, as its own process (the evaluator app depends on this one).
 const sql = connect(
   process.env.DATABASE_URL ?? "postgres://fedora:fedora-local-only@127.0.0.1:55432/fedora",
   { max: 1 },
@@ -95,18 +96,17 @@ for (let i = 0; i < 120 && pending.length === 0; i++) {
   if (pending.length === 0) await sleep(1000);
 }
 if (pending.length === 0) throw new Error("no qualification request arrived");
-for (const q of pending) {
-  await api("POST", `/qualifications/${q.id}/result`, platformToken, {
-    status: "QUALIFIED",
-    suiteHash: sha256Label("api-suite-v1"),
-    report: {
-      trials: 0,
-      validDeliveries: 0,
-      source: "localnet placeholder; Step 4 runs the real benchmark",
-    },
-  });
-  log("qualification recorded (placeholder, 0 trials, shown as unmeasured)", q.id);
-}
+const run = spawnSync(process.execPath, [path.join(ROOT, "apps/evaluator/src/cli/qualify.ts")], {
+  env: {
+    ...process.env,
+    FEDORA_API_URL: API,
+    PLATFORM_TOKEN: platformToken,
+    ASSESSOR_PRIVATE_KEY: wallets.platform.privateKey,
+  },
+  stdio: "inherit",
+});
+if (run.status !== 0) throw new Error("qualification runner failed");
+log("qualification run by the platform runner", pending.map((q) => q.id).join(", "));
 
 // 2. Customer authority.
 const ownerToken = await signIn(owner);

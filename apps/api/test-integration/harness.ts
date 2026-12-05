@@ -63,6 +63,8 @@ export interface Stack {
   send(from: Role, tx: TxRequest): Promise<Hex>;
   /** Builds a second API instance on the same DB and chain with a shifted clock. */
   appWithClockOffset(seconds: number): Promise<FastifyInstance>;
+  /** Builds a second API instance on the same DB and chain with changed configuration. */
+  appWithConfig(patch: Partial<Config>): Promise<FastifyInstance>;
   stop(): Promise<void>;
 }
 
@@ -194,6 +196,11 @@ export async function startStack(env: Record<string, string> = {}): Promise<Stac
         chain,
         now: () => Math.floor(Date.now() / 1000) + seconds,
       });
+      extraApps.push(a);
+      return a;
+    },
+    async appWithConfig(patch) {
+      const a = await buildApp({ config: { ...config, ...patch }, sql, chain });
       extraApps.push(a);
       return a;
     },

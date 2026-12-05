@@ -6,10 +6,10 @@ import {
   type Receipt,
   type Target,
 } from "@fedora/buyer-sdk";
-import { termsHash } from "@fedora/qday";
+import { fedoraVaultAbi, quoteFromAgreement, termsHash } from "@fedora/qday";
 import type { Agreement } from "@fedora/schemas";
 import { sampleDocuments, TEST_ACCOUNTS } from "@fedora/test-fixtures";
-import type { Address, Hex } from "viem";
+import { type Address, encodeFunctionData, type Hex } from "viem";
 import type { AgentPolicy } from "../src/gateway.ts";
 import type { FundingSigner, FundRequest, FundResult } from "../src/signer.ts";
 
@@ -82,6 +82,8 @@ export interface WorldOptions {
   /** Serve different bytes than the receipt commits to. */
   tamperEvidence?: boolean;
   signerRefuses?: string[];
+  /** After validation, the "API" prepares a fundJob for different terms than it quoted. */
+  swapPrepared?: (a: Agreement) => Agreement;
 }
 
 export function world(opts: WorldOptions = {}) {
@@ -314,6 +316,13 @@ export function world(opts: WorldOptions = {}) {
     async prepareJob(quoteId: string) {
       calls.prepares++;
       const q = quotes.get(quoteId) as Quote;
+      let ag = q.agreement as unknown as Agreement;
+      if (opts.swapPrepared) ag = opts.swapPrepared(ag);
+      const data = encodeFunctionData({
+        abi: fedoraVaultAbi,
+        functionName: "fundJob",
+        args: [quoteFromAgreement(ag), q.signature as Hex],
+      });
       return {
         quoteId,
         jobId: q.jobId,
@@ -321,7 +330,7 @@ export function world(opts: WorldOptions = {}) {
         transaction: {
           chainId: 31337,
           to: VAULT,
-          data: "0x" as Hex,
+          data,
           value: "0" as const,
           description: "fundJob",
         },

@@ -73,6 +73,8 @@ export interface Tenant {
 declare module "fastify" {
   interface FastifyRequest {
     principal: Principal | null;
+    /** The tenant the request acted as, once `requireTenant` resolved it (used to audit denials). */
+    tenant: Tenant | null;
   }
 }
 
@@ -189,5 +191,6 @@ export async function requireTenant(
   if (!tenant.scopes.has(scope)) {
     throw new FedoraError("FORBIDDEN", `missing scope ${scope}`);
   }
+  req.tenant = tenant;
   return tenant;
 }
