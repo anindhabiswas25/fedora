@@ -16,6 +16,7 @@
     "@fedora/agent": "workspace:*",
     "@fedora/buyer-sdk": "workspace:*",
     "@fedora/domain": "workspace:*",
+    "@fedora/profiles": "workspace:*",
     "@fedora/qday": "workspace:*",
     "@fedora/schemas": "workspace:*",
     "@fedora/signer": "workspace:*",

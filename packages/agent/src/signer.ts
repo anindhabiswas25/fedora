@@ -1,3 +1,4 @@
+import type { QuoteWire } from "@fedora/qday";
 import type { Address, Hex } from "viem";
 
 /**
@@ -9,8 +10,8 @@ export interface FundRequest {
   to: Address;
   data: Hex;
   value: string;
-  /** What the caller validated; a signer that receives it refuses any other job or terms. */
-  expect?: { jobId: Hex; termsHash: Hex };
+  /** The Quote the caller validated; a signer that receives it refuses a call funding anything else. */
+  expect?: QuoteWire;
 }
 
 export type FundResult =

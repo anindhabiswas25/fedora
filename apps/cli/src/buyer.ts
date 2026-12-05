@@ -1,7 +1,7 @@
-import { resolveTarget } from "@fedora/agent";
+import { preparedMismatch, resolveTarget } from "@fedora/agent";
 import type { JobStatus, Quote, Receipt } from "@fedora/buyer-sdk";
 import { parseTokenAmount, TUSD8_DECIMALS } from "@fedora/domain";
-import { jobEscrowAbi, termsHash } from "@fedora/qday";
+import { jobEscrowAbi, quoteFromAgreement, quoteToWire, termsHash } from "@fedora/qday";
 import type { Agreement } from "@fedora/schemas";
 import { createScopedSigner, type FundingSigner, httpFundingSigner } from "@fedora/signer";
 import {
@@ -15,17 +15,7 @@ import {
   http,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import {
-  type Ctx,
-  client,
-  explain,
-  explorerTx,
-  flag,
-  need,
-  sleep,
-  tusd8,
-  UsageError,
-} from "./support.ts";
+import { type Ctx, client, explain, explorerTx, flag, need, tusd8, UsageError } from "./support.ts";
 
 const JOB_ID = /^0x[0-9a-fA-F]{64}$/;
 const jobArg = (ctx: Ctx): Hex => {
@@ -156,8 +146,9 @@ export async function fund(ctx: Ctx) {
   const c = await client(ctx);
   const quoteId = need(ctx, "quote");
   const mandateId = need(ctx, "mandate", "FEDORA_MANDATE_ID") as Hex;
-  // Bind the funding call to the signed agreement of THIS quote: the terms hash is recomputed here, and the
-  // signer refuses a prepared transaction for any other job or terms.
+  // Bind the funding call to the signed agreement of THIS quote. The terms hash is recomputed here, the
+  // prepared transaction must carry exactly the Quote derived from the agreement (every party, fee and
+  // deadline) on the user's own chain and vault, and the signer gets that Quote to check again.
   const q = await c.getQuote(quoteId);
   const ag = q.agreement as unknown as Agreement;
   const terms = termsHash(ag);
@@ -168,12 +159,24 @@ export async function fund(ctx: Ctx) {
     ctx.io.err("error: the quote's terms hash or job does not match its agreement; not funding");
     return 3;
   }
+  const own = {
+    chainId: ctx.env.CHAIN_ID ? Number(ctx.env.CHAIN_ID) : ag.chainId,
+    vault: (ctx.env.VAULT_ADDRESS ?? ag.vault) as Address,
+  };
+  const expected = quoteFromAgreement(ag);
   const prep = await c.prepareJob(quoteId, mandateId);
+  const mismatch = [
+    ...(ag.chainId !== own.chainId ? ["agreement.chainId"] : []),
+    ...(ag.vault.toLowerCase() !== own.vault.toLowerCase() ? ["agreement.vault"] : []),
+    ...preparedMismatch(prep, expected, own),
+  ];
+  if (mismatch.length > 0) {
+    ctx.io.err(`error: ${explain("PREPARED_TX_MISMATCH")}; not funding`);
+    ctx.io.err(`  differs: ${mismatch.join(", ")}`);
+    return 3;
+  }
   const signer = fundingSigner(ctx, mandateId);
-  const sent = await signer.fund({
-    ...prep.transaction,
-    expect: { jobId: ag.jobId as Hex, termsHash: terms },
-  });
+  const sent = await signer.fund({ ...prep.transaction, expect: quoteToWire(expected) });
   if (!sent.ok) {
     ctx.io.err("error: the scoped signer refused to fund this job");
     for (const r of sent.reasons) ctx.io.err(`  - ${explain(r)}`);

@@ -1,0 +1,15 @@
+# Build context for the Fedora image. Never send secrets, local state or host builds.
+.git
+.secrets
+.localnet
+.data
+.env
+.env.*
+**/node_modules
+contracts/out
+contracts/cache
+contracts/broadcast
+contracts/deployments/localnet
+contracts/deployments/fork-*
+coverage
+Fedora_PRD.docx

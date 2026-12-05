@@ -8,6 +8,7 @@ import argparse
 import datetime
 import hashlib
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -51,7 +52,15 @@ def main() -> None:
         else:
             calls.append({"function": tx.get("function"), "to": tx.get("contractAddress"), **entry})
 
-    status = sh("git", "-C", str(ROOT), "status", "--porcelain", "--", "contracts/src")
+    # Provenance. A local chain built in a container has no git checkout: the commit is then recorded as
+    # unknown (FEDORA_GIT_COMMIT if the builder passed one), never guessed. A live deployment needs git.
+    if (ROOT / ".git").exists():
+        commit = sh("git", "-C", str(ROOT), "rev-parse", "HEAD")
+        dirty = bool(sh("git", "-C", str(ROOT), "status", "--porcelain", "--", "contracts/src"))
+    elif a.explorer == "none":
+        commit, dirty = os.environ.get("FEDORA_GIT_COMMIT") or None, None
+    else:
+        raise SystemExit("a live deployment manifest must be written from a git checkout")
     manifest = {
         "schemaVersion": "1.0",
         "label": a.label,
@@ -68,8 +77,8 @@ def main() -> None:
             "evmVersion": setting("evm_version"),
             "optimizerRuns": int(setting("optimizer_runs")),
         },
-        "gitCommit": sh("git", "-C", str(ROOT), "rev-parse", "HEAD"),
-        "contractsSourceDirty": bool(status),
+        "gitCommit": commit,
+        "contractsSourceDirty": dirty,
         "createdAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
     out = CONTRACTS / "deployments" / a.label

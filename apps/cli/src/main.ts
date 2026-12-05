@@ -1,7 +1,8 @@
 import { parseArgs } from "node:util";
 import { agent } from "./agent.ts";
 import { discover, expire, fund, quote, receipt, status, targets } from "./buyer.ts";
-import { qualify, register } from "./provider.ts";
+import { mandate, org, target } from "./owner.ts";
+import { principal, qualify, register } from "./provider.ts";
 import { type Ctx, type Io, reportError, UsageError } from "./support.ts";
 
 export const HELP = `fedora: the Fedora command line (PRD §21). Humans, CI and agents use the same policy-controlled API.
@@ -11,6 +12,21 @@ Provider
             Wallet sign-in (FEDORA_WALLET_KEY), provider org and profile, endpoint proof, service and a
             signed manifest version. Resumable through the state file.
   qualify   --version <sv_…> [--wait] [--publish]
+
+Any organization
+  principal --name <name> --scopes <a,b,…> [--out <file>]
+            A service principal with only these scopes, for a worker, agent or CI job. The secret is
+            shown once; --out writes it to a new owner-only file as FEDORA_PRINCIPAL_ID/FEDORA_CLIENT_SECRET.
+
+Owner (customer organization)
+  org       --name <name> [--kind customer|provider]    an organization; you become its owner
+  target    --name <name> --url <base url> --suite <id>[,…] [--revision <sha256:…>]
+            an approved staging target and the pinned suites it may be tested with
+  mandate   --agent <0x…> --service <sv_…>[,…] --total <tUSD8> --per-job <tUSD8>
+            [--daily <tUSD8>] [--deposit <tUSD8>] [--days 7] [--max-job-seconds 900]
+            Vault, deposit and capped mandate, signed with your wallet (FEDORA_WALLET_KEY) after every
+            prepared transaction is checked against these flags and the chain (QDAY_RPC_URL, CHAIN_ID,
+            VAULT_FACTORY_ADDRESS, ESCROW_ADDRESS; EVALUATOR_ADDRESS pins the evaluator).
 
 Buyer
   targets                         approved targets and their suites
@@ -41,6 +57,10 @@ Exit codes: 0 ok, 1 error, 2 not yet (deadline), 3 refused by policy, 4 agent li
 const COMMANDS: Record<string, (ctx: Ctx) => Promise<number | undefined | void>> = {
   register,
   qualify,
+  principal,
+  org,
+  target,
+  mandate,
   targets,
   discover,
   quote,
@@ -82,6 +102,19 @@ const STRING_OPTIONS = [
   "max-per-job",
   "auto-fund-max",
   "poll-ms",
+  "scopes",
+  "out",
+  "kind",
+  "url",
+  "revision",
+  "agent",
+  "total",
+  "per-job",
+  "daily",
+  "deposit",
+  "days",
+  "max-job-seconds",
+  "factory",
 ];
 const BOOLEAN_OPTIONS = ["json", "wait", "publish", "no-wait", "claim", "help"];
 const OPTIONS: Record<string, { type: "string" | "boolean" }> = Object.fromEntries([

@@ -80,3 +80,15 @@ The keeper and the orchestrator hold no special rights: every call they make is 
 simulated first. If they stop, deadlines still pass on-chain, and anyone can expire and claim (T-OP04).
 The API's switches (`PAUSE_NEW_JOBS`, `ALLOW_PRIVATE_TARGETS`, `DEV_PROVIDER_ROUTES`) are operator-controlled.
 Private-target and dev-route settings are refused on chain 44005.
+
+## 10. A passport measures behaviour on a public gold set, through the provider's own worker
+
+Third-party versions are qualified on their own worker through unfunded trials (ADR-009). Fedora sees what
+the worker delivered and replays it; it cannot see how the worker produced it, and the gold set is public
+and fixed in P0, so a provider can tune its worker to it. The passport says who executed the cases
+(`observed.executedBy`), states this limitation and carries raw counts only.
+
+If it fails: a worker that passes the gold set can still behave differently on customer jobs. Every paid
+job is replayed independently regardless of the passport, so a fabricated report is still rejected and
+refunded; the passport only decides eligibility. P1 adds hidden, rotated cases and randomized challenge
+jobs.

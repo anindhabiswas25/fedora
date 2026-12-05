@@ -1,28 +1,25 @@
 import { randomBytes } from "node:crypto";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import type { Server } from "node:http";
 import { createServer as netServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { sha256Label } from "@fedora/domain";
 import type { Hex } from "viem";
+import { generatePrivateKey } from "viem/accounts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createProvider } from "../../../packages/provider-sdk-ts/src/index.ts";
 import { referenceHandler } from "../../../providers/reference-api/src/index.ts";
-import {
-  type Platform,
-  recordPendingQualifications,
-  setupCustomer,
-  signPendingQuotes,
-  startPlatform,
-} from "../../orchestrator/test-integration/platform.ts";
+import { GOLD_CASES, qualifyPending } from "../../evaluator/src/index.ts";
+import { type Platform, startPlatform } from "../../orchestrator/test-integration/platform.ts";
 import { createScopedSigner, signerServer } from "../../signer/src/index.ts";
 import { runCli } from "../src/main.ts";
 
 /**
  * Step 6 exit gate: the full demo flow from the CLI, on a private Anvil chain with the whole platform
  * running (API, indexer, orchestrator, evaluator, keeper, the SDK reference provider and a scoped signer):
- *   register → qualify → targets/discover → quote → fund (scoped signer) → receipt
+ *   register → worker credentials → qualify (the real runner, on the provider's own worker) →
+ *   targets/discover → quote → fund (scoped signer) → receipt
  *   agent: request → human approval → funded, evaluated, paid → report
  *   readable denials (agent budget, signer ceiling) and a permissionless `expire --claim` refund.
  */
@@ -31,9 +28,12 @@ let P: Platform;
 let dir: string;
 let servePort: number;
 let env: Record<string, string>;
-let providerToken: string;
 let svId: string;
-let customer: Awaited<ReturnType<typeof setupCustomer>>;
+let customer: {
+  mandateId: Hex;
+  vault: Hex;
+  agent: { principalId: string; clientSecret: string; token: string };
+};
 let signerHttp: Server;
 let tightSignerHttp: Server;
 let pump: ReturnType<Platform["runInBackground"]>;
@@ -129,41 +129,188 @@ describe("Step 6 exit gate: the demo flow runs from the CLI", () => {
     const again = await cli(args, providerEnv);
     expect(again.code, again.err).toBe(0);
     expect(JSON.parse(await readFile(state, "utf8"))).toEqual(saved);
-    providerToken = await P.signIn(P.s.accounts.providerP);
   });
 
-  it("fedora qualify --wait --publish: waits for the platform's result and publishes", async () => {
-    const pending = cli(["qualify", "--version", svId, "--wait", "--publish"], {
-      FEDORA_WALLET_KEY: P.s.accounts.providerP.privateKey,
-    });
-    await P.until(
-      async () => (await recordPendingQualifications(P)) > 0,
-      "a qualification to record",
+  it("fedora principal: the worker's own credentials; the worker starts", async () => {
+    // Quotes are signed by the SDK for the registered version and price only (no test helper signs
+    // anything), and the same worker runs qualification trials and paid jobs.
+    const creds = path.join(dir, "worker.env");
+    const made = await cli(
+      [
+        "principal",
+        "--name",
+        "reference worker",
+        "--scopes",
+        "provider:jobs,provider:quotes:sign,jobs:read",
+        "--out",
+        creds,
+      ],
+      { FEDORA_WALLET_KEY: P.s.accounts.providerP.privateKey },
     );
-    const r = await pending;
-    expect(r.code, r.err).toBe(0);
-    expect(r.out).toMatch(/QUALIFIED/);
-    expect(r.out).toMatch(/is ACTIVE and discoverable/);
-  });
-
-  it("platform, provider worker and scoped signer come up", async () => {
-    customer = await setupCustomer(P, svId);
-    const providerSp = await P.servicePrincipal(providerToken, ["provider:jobs", "jobs:read"]);
+    expect(made.code, made.err).toBe(0);
+    expect((await stat(creds)).mode & 0o777).toBe(0o600);
+    const sp = Object.fromEntries(
+      (await readFile(creds, "utf8"))
+        .trim()
+        .split("\n")
+        .map((l) => l.split("=") as [string, string]),
+    );
+    const state = JSON.parse(await readFile(path.join(dir, "provider.json"), "utf8"));
+    expect(state.priceBaseUnits).toBe("1600000");
     const provider = createProvider({
       apiUrl: P.baseUrl,
-      principalId: providerSp.principalId,
-      clientSecret: providerSp.clientSecret,
+      principalId: sp.FEDORA_PRINCIPAL_ID as string,
+      clientSecret: sp.FEDORA_CLIENT_SECRET as string,
       privateKey: P.s.accounts.providerP.privateKey,
       rpcUrl: P.s.rpcUrl,
       chainId: 31337,
       escrow: P.s.escrow,
       handler: referenceHandler({ allowPrivate: true }),
+      quotes: { serviceVersions: { [state.serviceVersionHash]: state.priceBaseUnits } },
     });
     pump = P.runInBackground(async () => {
-      await signPendingQuotes(P, providerToken);
-      if (!providerPaused) await provider.pollOnce();
+      await provider.signPendingQuotes();
+      if (providerPaused) return;
+      if ((await provider.pollOnce()).kind === "idle") await provider.pollTrialOnce();
     });
+  });
 
+  it("fedora qualify --wait --publish: the platform measures the provider's own worker", async () => {
+    const pending = cli(["qualify", "--version", svId, "--wait", "--publish"], {
+      FEDORA_WALLET_KEY: P.s.accounts.providerP.privateKey,
+    });
+    // The real platform runner: every worker case is a trial the provider's worker leases and runs.
+    const runner = {
+      get: (url: string) => P.call("GET", url, { token: P.platformToken }),
+      post: (url: string, body: unknown) => P.call("POST", url, { token: P.platformToken, body }),
+    };
+    await P.until(
+      async () => (await runner.get("/v1/qualifications")).body.data.length > 0,
+      "a qualification request",
+    );
+    const done = await qualifyPending(runner, {
+      assessorKey: generatePrivateKey(),
+      assessorOrganization: "Fedora platform (first-party assessor)",
+      cases: GOLD_CASES,
+      chainId: 31337,
+      trialPollMs: 100,
+    });
+    expect(done).toEqual([
+      expect.objectContaining({ serviceVersionId: svId, recorded: "QUALIFIED" }),
+    ]);
+    const r = await pending;
+    expect(r.code, r.err).toBe(0);
+    expect(r.out).toMatch(/Passport \(cases run by your worker, through unfunded trials\)/);
+    expect(r.out).toMatch(/valid deliveries\s+(\d+)\/\1/);
+    expect(r.out).toMatch(/known defects\s+(\d+)\/\1 reported, 0 false reports/);
+    expect(r.out).toMatch(/QUALIFIED/);
+    expect(r.out).toMatch(/is ACTIVE and discoverable/);
+  }, 300_000);
+
+  it("owner: fedora org, target and mandate (prepared transactions checked before signing)", async () => {
+    const owner = {
+      FEDORA_WALLET_KEY: P.s.accounts.ownerA.privateKey,
+      VAULT_FACTORY_ADDRESS: P.s.factory,
+    };
+    const o = await cli(["org", "--name", "Customer"], owner);
+    expect(o.code, o.err).toBe(0);
+    expect(o.out).toMatch(/organization org_\w+ \(customer\)/);
+
+    const t = await cli(
+      [
+        "target",
+        "--name",
+        "staging fixture",
+        "--url",
+        P.fixture.baseUrl,
+        "--suite",
+        "api-suite-v1",
+      ],
+      owner,
+    );
+    expect(t.code, t.err).toBe(0);
+    expect(t.out).toContain(`revision ${P.fixture.revision} (reported by the target)`);
+
+    const args = [
+      "mandate",
+      "--agent",
+      P.s.accounts.agentA.address,
+      "--service",
+      svId,
+      "--total",
+      "20",
+      "--per-job",
+      "2",
+      "--json",
+    ];
+    // A hostile API: the prepared createMandate names another agent. Nothing is signed.
+    const swapped = P.s.accounts.agentA.address.slice(2).toLowerCase();
+    const evil = P.s.accounts.platform.address.slice(2).toLowerCase();
+    const tamper = (async (url: string, init?: RequestInit) => {
+      const r = await fetch(url, init);
+      if (!String(url).endsWith("/v1/mandates/prepare")) return r;
+      const body = (await r.text()).replaceAll(swapped, evil);
+      return new Response(body, { status: r.status, headers: r.headers });
+    }) as typeof fetch;
+    const nonce = await P.s.publicClient.getTransactionCount({
+      address: P.s.accounts.ownerA.address,
+    });
+    const errs: string[] = [];
+    const refused = await runCli(
+      args,
+      { ...env, ...owner },
+      { out: () => {}, err: (l) => errs.push(l) },
+      tamper,
+    );
+    expect(refused).toBe(64);
+    expect(errs.join("\n")).toMatch(/refused: transaction \d+: agent 0x/i);
+    expect(errs.join("\n")).toMatch(/nothing was signed/);
+    expect(
+      await P.s.publicClient.getTransactionCount({ address: P.s.accounts.ownerA.address }),
+    ).toBe(nonce);
+
+    const m = await cli(args, owner);
+    expect(m.code, m.err).toBe(0);
+    const made = json(m);
+    expect(made.status).toBe("ACTIVE");
+    expect(made.evaluators).toEqual([P.s.accounts.evaluator.address.toLowerCase()]);
+
+    // The agent's own credentials: buyer scopes only.
+    const creds = path.join(dir, "agent.env");
+    const a = await cli(
+      [
+        "principal",
+        "--name",
+        "buyer agent",
+        "--scopes",
+        "quotes:create,quotes:read,jobs:prepare,jobs:fund,jobs:read",
+        "--out",
+        creds,
+      ],
+      owner,
+    );
+    expect(a.code, a.err).toBe(0);
+    const sp = Object.fromEntries(
+      (await readFile(creds, "utf8"))
+        .trim()
+        .split("\n")
+        .map((l) => l.split("=") as [string, string]),
+    ) as Record<string, string>;
+    const token = await P.call("POST", "/v1/auth/token", {
+      body: { principalId: sp.FEDORA_PRINCIPAL_ID, clientSecret: sp.FEDORA_CLIENT_SECRET },
+    });
+    customer = {
+      mandateId: made.mandateId,
+      vault: made.vault,
+      agent: {
+        principalId: sp.FEDORA_PRINCIPAL_ID as string,
+        clientSecret: sp.FEDORA_CLIENT_SECRET as string,
+        token: token.body.token,
+      },
+    };
+  }, 120_000);
+
+  it("the scoped signer comes up", async () => {
     const signerToken = randomBytes(24).toString("hex");
     const policy = { chainId: 31337, vault: customer.vault, mandateIds: [customer.mandateId] };
     const listen = async (srv: Server) => {

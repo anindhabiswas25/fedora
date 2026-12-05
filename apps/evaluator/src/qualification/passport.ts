@@ -25,6 +25,11 @@ export interface AgentPassport {
   };
   /** Produced by the platform's qualification runs. */
   observed: {
+    /**
+     * Who ran the worker cases: the platform's in-process reference runner (first-party versions) or the
+     * provider's own worker through unfunded qualification trials (third-party versions).
+     */
+    executedBy: "platform-reference-runner" | "provider-worker";
     profile: "api-replay-v1";
     suites: Sha256Label[];
     environment: { target: "fedora-staging-fixture"; revisions: Sha256Label[] };
@@ -62,7 +67,9 @@ export async function issuePassport(input: {
   assessorKey: Hex;
   assessorOrganization: string;
   now: number;
+  executedBy?: AgentPassport["observed"]["executedBy"];
 }): Promise<SignedPassport> {
+  const executedBy = input.executedBy ?? "platform-reference-runner";
   const account = privateKeyToAccount(input.assessorKey);
   const passport: AgentPassport = {
     type: "fedora.agent-passport",
@@ -70,6 +77,7 @@ export async function issuePassport(input: {
     subject: input.subject,
     selfDeclared: input.selfDeclared,
     observed: {
+      executedBy,
       profile: "api-replay-v1",
       suites: PINNED_SUITES.map(suiteHash),
       environment: { target: "fedora-staging-fixture", revisions: input.revisions },
@@ -85,6 +93,12 @@ export async function issuePassport(input: {
       "Small sample; repeated trials of one case are correlated and are not pooled into a rate.",
       "Gold set is public and fixed in P0; a provider could overfit to it (P1: hidden, rotated cases).",
       "Runtime, model and deployment configuration are self-declared, not attested.",
+      ...(executedBy === "provider-worker"
+        ? [
+            "Worker cases ran on the provider's own infrastructure as unfunded trials; the platform cannot see " +
+              "how they were produced, only whether the evidence replays.",
+          ]
+        : []),
     ],
     assessor: {
       address: account.address,

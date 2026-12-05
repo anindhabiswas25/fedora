@@ -1,6 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { type Hex32, randomSalt, sha256Label } from "@fedora/domain";
-import { deliveryTypedData, evidenceHash, jobEscrowAbi, termsHash } from "@fedora/qday";
+import {
+  deliveryTypedData,
+  evidenceHash,
+  jobEscrowAbi,
+  quoteFromAgreement,
+  quoteTypedData,
+  termsHash,
+} from "@fedora/qday";
 import {
   type Agreement,
   type EvidenceManifest,
@@ -34,6 +41,15 @@ import { privateKeyToAccount } from "viem/accounts";
  *   7 deliver      POST /provider/jobs/{id}/delivery with an EIP-712 Delivery signature
  *   8 submit       JobEscrow.submit(jobId, evidenceHash) from the provider address (pays gas)
  *   then           status() and claim() track settlement and pull the payout.
+ *
+ * Quoting (optional, `quotes`): signPendingQuotes() signs the EIP-712 Quote for each quote waiting on this
+ * provider, but only for a service version and worker price the provider configured itself, its own
+ * address, its own chain, an unexpired agreement and a terms hash it recomputed. The typed data is built
+ * here from the agreement; the API's copy is never signed. Anything else is declined with its reasons.
+ *
+ * Qualification trials: pollTrialOnce() runs the platform's gold-case trials through the SAME handler as
+ * paid work. A trial is unfunded: it is not checked or submitted on chain; the evidence goes inline with a
+ * Delivery signature, and the platform's evaluator replays it to measure this worker for its passport.
  */
 export interface ArtifactFile {
   bytes: Uint8Array;
@@ -78,6 +94,11 @@ export interface ProviderOptions {
   chainId: number;
   escrow: Address;
   handler: JobHandler;
+  /**
+   * Terms this provider signs quotes for: service version hash → worker price in base units. Omit to
+   * leave quoting to another process. The principal then also needs the `provider:quotes:sign` scope.
+   */
+  quotes?: { serviceVersions: Record<string, string> };
   /** Hard runtime limit for the handler (PRD §10: 120 s). */
   runtimeLimitMs?: number;
   /** Seconds kept free before the delivery deadline for upload and the submit transaction. */
@@ -92,6 +113,35 @@ export type PollOutcome =
   | { kind: "submitted"; jobId: Hex; attemptId: string; evidenceHash: Hex; txHash: Hex }
   | { kind: "refused"; jobId: Hex; attemptId: string; reasons: string[] }
   | { kind: "failed"; jobId: Hex; attemptId: string; error: string };
+
+export type TrialOutcome =
+  | { kind: "idle" }
+  | { kind: "delivered"; trialId: string; evidenceHash: Hex }
+  | { kind: "refused"; trialId: string; reasons: string[] }
+  | { kind: "failed"; trialId: string; error: string };
+
+interface TrialLease {
+  trialId: string;
+  qualificationId: string;
+  attemptId: string;
+  leaseToken: string;
+  deliveryDeadline: number;
+  termsHash: Hex;
+  agreement: Agreement;
+  target: { baseUrl: string | null; revision: string | null };
+  chain: { chainId: number; escrow: Address };
+}
+
+export interface QuoteOutcome {
+  signed: string[];
+  declined: { quoteId: string; reasons: string[] }[];
+}
+
+interface PendingQuote {
+  quoteId: string;
+  termsHash: Hex;
+  agreement: Agreement;
+}
 
 interface Lease {
   jobId: Hex;
@@ -289,6 +339,153 @@ export function createProvider(opts: ProviderOptions) {
     return { kind: "refused", jobId: lease.jobId, attemptId: lease.attemptId, reasons };
   }
 
+  /** Why this provider must not sign a quote for this agreement (empty: sign it). */
+  function quoteProblems(q: PendingQuote, now: number): string[] {
+    const a = q.agreement;
+    const problems: string[] = [];
+    const priced = Object.entries(opts.quotes?.serviceVersions ?? {}).find(
+      ([svh]) => svh.toLowerCase() === a.serviceVersionHash.toLowerCase(),
+    );
+    if (!priced) problems.push("UNKNOWN_SERVICE_VERSION");
+    else if (a.price.worker !== priced[1]) problems.push("PRICE_MISMATCH");
+    if (a.provider.toLowerCase() !== account.address.toLowerCase()) problems.push("NOT_MY_ADDRESS");
+    if (a.chainId !== opts.chainId) problems.push("CHAIN_MISMATCH");
+    if (!(a.quoteExpiry > now)) problems.push("QUOTE_EXPIRED");
+    if (!(a.quoteExpiry < a.deliveryDeadline && a.deliveryDeadline < a.reviewDeadline))
+      problems.push("DEADLINES_OUT_OF_ORDER");
+    try {
+      if (termsHash(a) !== q.termsHash.toLowerCase()) problems.push("TERMS_HASH_MISMATCH");
+    } catch {
+      problems.push("AGREEMENT_INVALID");
+    }
+    return problems;
+  }
+
+  /** Signs (or declines) every quote waiting for this provider. Needs the `quotes` option. */
+  async function signPendingQuotes(): Promise<QuoteOutcome> {
+    if (!opts.quotes) throw new Error("quoting is not configured (the quotes option)");
+    const out: QuoteOutcome = { signed: [], declined: [] };
+    const r = await api<{ data: PendingQuote[] }>("GET", "/provider/quotes?limit=20");
+    for (const q of r.body?.data ?? []) {
+      const reasons = quoteProblems(q, Math.floor(Date.now() / 1000));
+      try {
+        if (reasons.length > 0) {
+          await api("POST", `/quotes/${q.quoteId}/decline`);
+          out.declined.push({ quoteId: q.quoteId, reasons });
+          log("quote declined", { quoteId: q.quoteId, reasons });
+          continue;
+        }
+        const signature = await account.signTypedData(
+          quoteTypedData(opts.chainId, quoteFromAgreement(q.agreement)),
+        );
+        await api("POST", `/quotes/${q.quoteId}/signature`, { signature });
+        out.signed.push(q.quoteId);
+        log("quote signed", { quoteId: q.quoteId, jobId: q.agreement.jobId });
+      } catch (e) {
+        // Expired or withdrawn meanwhile: the API refuses; the next round will not list it again.
+        log("quote not answered", { quoteId: q.quoteId, error: (e as Error).message });
+      }
+    }
+    return out;
+  }
+
+  /** Time the handler may use: the runtime limit, and enough left before the deadline to deliver. */
+  const handlerBudgetMs = (deliveryDeadline: number) =>
+    Math.min(runtimeLimit, (deliveryDeadline - margin - Math.floor(Date.now() / 1000)) * 1000);
+
+  /** Runs the handler for a job or trial, aborting it at the budget. */
+  async function runHandler(
+    lease: {
+      jobId: Hex;
+      agreement: Agreement;
+      attemptId: string;
+      target: JobContext["target"];
+      deliveryDeadline: number;
+    },
+    budgetMs: number,
+  ): Promise<HandlerResult> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), budgetMs);
+    try {
+      return await Promise.race([
+        opts.handler({
+          jobId: lease.jobId,
+          attemptId: lease.attemptId,
+          agreement: lease.agreement,
+          target: lease.target,
+          deliveryDeadline: lease.deliveryDeadline,
+          signal: controller.signal,
+        }),
+        new Promise<never>((_, reject) =>
+          controller.signal.addEventListener("abort", () =>
+            reject(new Error("RUNTIME_LIMIT_EXCEEDED")),
+          ),
+        ),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
+   * Leases and runs at most one qualification trial. The same checks as a paid job apply, except the
+   * on-chain funding check: a trial is never funded, and it is never submitted.
+   */
+  async function pollTrialOnce(): Promise<TrialOutcome> {
+    const leased = await api<TrialLease>("POST", "/provider/trials/lease");
+    if (leased.status === 204 || !leased.body) return { kind: "idle" };
+    const t = leased.body;
+    const lh = { "fedora-lease": t.leaseToken };
+    const refuseTrial = async (reasons: string[]): Promise<TrialOutcome> => {
+      await api("POST", `/provider/trials/${t.trialId}/refuse`, { reasons }, lh);
+      log("trial refused", { trialId: t.trialId, reasons });
+      return { kind: "refused", trialId: t.trialId, reasons };
+    };
+    log("trial leased", { trialId: t.trialId, qualificationId: t.qualificationId });
+    try {
+      const a = t.agreement;
+      const problems: string[] = [];
+      if (termsHash(a) !== t.termsHash.toLowerCase()) problems.push("TERMS_HASH_MISMATCH");
+      if (a.provider.toLowerCase() !== account.address.toLowerCase()) problems.push("NOT_OUR_JOB");
+      if (a.chainId !== opts.chainId || t.chain.chainId !== opts.chainId)
+        problems.push("CHAIN_MISMATCH");
+      if (t.chain.escrow.toLowerCase() !== escrow.toLowerCase()) problems.push("ESCROW_MISMATCH");
+      if (problems.length > 0) return await refuseTrial(problems);
+      const budgetMs = handlerBudgetMs(t.deliveryDeadline);
+      if (budgetMs <= 0) return await refuseTrial(["INSUFFICIENT_TIME"]);
+      const result = await runHandler({ ...t, jobId: a.jobId }, budgetMs);
+      if ("refuse" in result) return await refuseTrial(result.refuse);
+      const manifest = buildManifest({ agreement: a, attemptId: t.attemptId, ...result });
+      const eh = evidenceHash(manifest);
+      const deliverySignature = await account.signTypedData(
+        deliveryTypedData(opts.chainId, escrow, {
+          jobId: a.jobId,
+          termsHash: t.termsHash,
+          evidenceHash: eh,
+        }) as never,
+      );
+      const files = Object.fromEntries(
+        Object.entries(result.files).map(([name, f]) => [
+          name,
+          Buffer.from(f.bytes).toString("base64"),
+        ]),
+      );
+      const delivered = await api<{ evidenceHash: Hex }>(
+        "POST",
+        `/provider/trials/${t.trialId}/delivery`,
+        { manifest, files, deliverySignature },
+        lh,
+      );
+      if (delivered.body.evidenceHash !== eh)
+        throw new Error("platform computed a different evidenceHash");
+      log("trial delivered", { trialId: t.trialId, evidenceHash: eh });
+      return { kind: "delivered", trialId: t.trialId, evidenceHash: eh };
+    } catch (e) {
+      log("trial failed", { trialId: t.trialId, error: (e as Error).message });
+      return { kind: "failed", trialId: t.trialId, error: (e as Error).message };
+    }
+  }
+
   /** Leases and completes at most one job. */
   async function pollOnce(): Promise<PollOutcome> {
     const leased = await api<Lease>("POST", "/provider/jobs/lease");
@@ -301,33 +498,15 @@ export function createProvider(opts: ProviderOptions) {
       if (problems.length > 0) return await refuse(lease, problems);
       await api("POST", `/provider/jobs/${lease.jobId}/ack`, {}, lh);
 
-      const nowS = Math.floor(Date.now() / 1000);
-      const budgetMs = Math.min(runtimeLimit, (lease.deliveryDeadline - margin - nowS) * 1000);
+      const budgetMs = handlerBudgetMs(lease.deliveryDeadline);
       if (budgetMs <= 0) return await refuse(lease, ["INSUFFICIENT_TIME"]);
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), budgetMs);
       const keepAlive = setInterval(() => {
         api("POST", `/provider/jobs/${lease.jobId}/ack`, {}, lh).catch(() => {});
       }, 30_000);
       let result: HandlerResult;
       try {
-        result = await Promise.race([
-          opts.handler({
-            jobId: lease.jobId,
-            attemptId: lease.attemptId,
-            agreement: lease.agreement,
-            target: lease.target,
-            deliveryDeadline: lease.deliveryDeadline,
-            signal: controller.signal,
-          }),
-          new Promise<never>((_, reject) =>
-            controller.signal.addEventListener("abort", () =>
-              reject(new Error("RUNTIME_LIMIT_EXCEEDED")),
-            ),
-          ),
-        ]);
+        result = await runHandler(lease, budgetMs);
       } finally {
-        clearTimeout(timer);
         clearInterval(keepAlive);
       }
       if ("refuse" in result) return await refuse(lease, result.refuse);
@@ -436,8 +615,13 @@ export function createProvider(opts: ProviderOptions) {
     let idle = 0;
     while (running) {
       try {
+        const q = opts.quotes ? await signPendingQuotes() : { signed: [], declined: [] };
         const r = await pollOnce();
-        idle = r.kind === "idle" ? Math.min(idle + 1, 5) : 0;
+        // Paid work first; a trial only when no funded job was waiting.
+        const t = r.kind === "idle" ? await pollTrialOnce() : { kind: "idle" as const };
+        const busy =
+          r.kind !== "idle" || t.kind !== "idle" || q.signed.length + q.declined.length > 0;
+        idle = busy ? 0 : Math.min(idle + 1, 5);
       } catch (e) {
         log("poll failed", { error: (e as Error).message });
         idle = Math.min(idle + 1, 5);
@@ -449,6 +633,8 @@ export function createProvider(opts: ProviderOptions) {
   return {
     address: account.address,
     pollOnce,
+    pollTrialOnce,
+    signPendingQuotes,
     startPolling,
     stop: () => {
       running = false;

@@ -1,0 +1,173 @@
+# Fedora devnet: the whole platform on a local chain (31337, never Aevum) with one command.
+#   docker compose up -d --wait                     # build, deploy contracts, start every service
+#   docker compose run --rm --use-aliases demo      # the end-to-end demo from the CLI (~3 min)
+#   docker compose down -v                          # stop and forget everything
+# Keys are Anvil's PUBLIC development keys, derived at start-up (infra/devnet/chain-init.sh): they hold
+# nothing of value and nothing they sign is valid on another chain. Only the API (8080) and the chain
+# (8545) are published, on localhost.
+name: fedora-devnet
+
+x-app: &app
+  image: fedora:devnet
+  build: .
+  restart: unless-stopped
+  volumes:
+    - devnet:/devnet
+  environment: &env
+    DATABASE_URL: postgres://fedora:fedora-local-only@postgres:5432/fedora
+    REDIS_URL: redis://redis:6379
+    LOG_LEVEL: info
+
+x-after-init: &after-init
+  postgres: { condition: service_healthy }
+  redis: { condition: service_healthy }
+  chain-init: { condition: service_completed_successfully }
+  platform-init: { condition: service_completed_successfully }
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: fedora
+      POSTGRES_PASSWORD: fedora-local-only
+      POSTGRES_DB: fedora
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fedora"]
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 30
+
+  # One-second blocks so confirmations and deadlines advance; state survives restarts.
+  anvil:
+    <<: *app
+    command: >-
+      anvil --host 0.0.0.0 --chain-id 31337 --hardfork shanghai --block-time 1 --accounts 11
+      --state /chain/state.json --state-interval 5
+    volumes: [chain:/chain]
+    ports: ["127.0.0.1:8545:8545"]
+    healthcheck:
+      test: ["CMD", "cast", "chain-id", "--rpc-url", "http://127.0.0.1:8545"]
+      interval: 2s
+      retries: 30
+
+  chain-init:
+    <<: *app
+    restart: "no"
+    command: bash infra/devnet/chain-init.sh
+    environment:
+      QDAY_RPC_URL: http://anvil:8545
+    depends_on:
+      anvil: { condition: service_healthy }
+
+  platform-init:
+    <<: *app
+    restart: "no"
+    command: bash infra/devnet/run.sh -- bash -c "node apps/api/src/cli/migrate.ts && bash infra/devnet/platform-init.sh"
+    depends_on:
+      postgres: { condition: service_healthy }
+      chain-init: { condition: service_completed_successfully }
+
+  # The approved staging target (deterministic fixture with known defects).
+  fixture:
+    <<: *app
+    command: node fixtures/staging-app/src/cli.ts
+    environment:
+      HOST: 0.0.0.0
+      PORT: "48080"
+
+  api:
+    <<: *app
+    command: bash infra/devnet/run.sh -- node apps/api/src/main.ts
+    environment:
+      <<: *env
+      HOST: 0.0.0.0
+      PORT: "8080"
+      PUBLIC_BASE_URL: http://api:8080
+      ARTIFACT_DIR: /data/artifacts
+      # Endpoint proof for the demo provider: its public origin is served by the demo container.
+      DEV_PROVIDER_ROUTES: '{"https://reference.provider.example":"http://demo:7070"}'
+      # Short windows so the demo's timeout refund does not take minutes (chain time still decides).
+      DELIVERY_WINDOW_SECONDS: "240"
+      REVIEW_WINDOW_SECONDS: "300"
+    volumes: [devnet:/devnet, artifacts:/data/artifacts]
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on: *after-init
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 3s
+      retries: 40
+
+  indexer:
+    <<: *app
+    command: bash infra/devnet/run.sh -- node apps/indexer/src/cli/run.ts
+    environment:
+      <<: *env
+      CONFIRMATIONS: "2"
+    depends_on: *after-init
+
+  orchestrator:
+    <<: *app
+    command: bash infra/devnet/run.sh keeper:KEEPER_PRIVATE_KEY -- node apps/orchestrator/src/cli/run.ts
+    depends_on: *after-init
+
+  evaluator:
+    <<: *app
+    command: bash infra/devnet/run.sh evaluator:EVALUATOR_PRIVATE_KEY -- node apps/evaluator/src/cli/worker.ts
+    environment:
+      <<: *env
+      ARTIFACT_DIR: /data/artifacts
+      ALLOW_PRIVATE_TARGETS: "1" # the fixture is on the private compose network
+    volumes: [devnet:/devnet, artifacts:/data/artifacts]
+    depends_on: *after-init
+
+  # Platform qualification runner: gold cases, run on each provider's own worker through trials.
+  qualifier:
+    <<: *app
+    command: >-
+      bash infra/devnet/run.sh assessor:ASSESSOR_PRIVATE_KEY file:/devnet/runner.env --
+      node apps/evaluator/src/cli/qualify.ts --watch
+    environment:
+      <<: *env
+      FEDORA_API_URL: http://api:8080
+      QUALIFICATION_FIXTURE_HOST: 0.0.0.0
+      QUALIFICATION_FIXTURE_PUBLIC_HOST: qualifier
+    depends_on:
+      api: { condition: service_healthy }
+
+  # The demo: provider, owner and buyer, all through the `fedora` CLI (scripts/demo.sh).
+  demo:
+    <<: *app
+    restart: "no"
+    profiles: [demo]
+    command: bash scripts/demo.sh
+    environment:
+      FEDORA_API_URL: http://api:8080
+      FIXTURE_URL: http://fixture:48080
+      PROVIDER_ORIGIN: https://reference.provider.example
+      SERVE_PORT: "7070"
+    depends_on:
+      api: { condition: service_healthy }
+      qualifier: { condition: service_started }
+      indexer: { condition: service_started }
+      orchestrator: { condition: service_started }
+      evaluator: { condition: service_started }
+      fixture: { condition: service_started }
+
+volumes:
+  pgdata:
+  chain:
+  devnet:
+  artifacts:

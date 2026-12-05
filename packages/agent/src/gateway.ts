@@ -9,7 +9,14 @@ import type {
   Target,
 } from "@fedora/buyer-sdk";
 import { formatTokenAmount, TUSD8_DECIMALS } from "@fedora/domain";
-import { fedoraVaultAbi, type QuoteMessage, quoteFromAgreement, termsHash } from "@fedora/qday";
+import {
+  fedoraVaultAbi,
+  type QuoteMessage,
+  quoteDifferences,
+  quoteFromAgreement,
+  quoteToWire,
+  termsHash,
+} from "@fedora/qday";
 import type { Agreement } from "@fedora/schemas";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { type Address, decodeFunctionData, type Hex } from "viem";
@@ -424,7 +431,7 @@ export function createGateway(o: GatewayOptions) {
         }
         const sent = await o.signer.fund({
           ...prep.transaction,
-          expect: { jobId: expected.jobId, termsHash: expected.termsHash },
+          expect: quoteToWire(expected),
         });
         if (!sent.ok) {
           return fail("SIGNER_REFUSED", "the scoped signer refused the transaction", {
@@ -632,24 +639,6 @@ function readResults(
 
 export type { JobStatus, Receipt };
 
-const QUOTE_FIELDS = [
-  "jobId",
-  "vault",
-  "mandateId",
-  "provider",
-  "evaluator",
-  "platform",
-  "token",
-  "serviceVersionHash",
-  "termsHash",
-  "workerFee",
-  "evaluatorFee",
-  "platformFee",
-  "quoteExpiry",
-  "deliveryDeadline",
-  "reviewDeadline",
-] as const satisfies readonly (keyof QuoteMessage)[];
-
 /**
  * Compares a prepared funding call with the quote derived from the validated agreement, field by field.
  * Returns the names of what differs (empty when the call funds exactly the validated terms).
@@ -673,14 +662,6 @@ export function preparedMismatch(
   } catch {
     return [...out, "function"];
   }
-  for (const k of QUOTE_FIELDS) {
-    const a = quote[k];
-    const b = expected[k];
-    const same =
-      typeof a === "bigint" || typeof b === "bigint"
-        ? BigInt(a) === BigInt(b)
-        : lower(String(a)) === lower(String(b));
-    if (!same) out.push(`quote.${k}`);
-  }
+  for (const k of quoteDifferences(quote, expected)) out.push(`quote.${k}`);
   return out;
 }

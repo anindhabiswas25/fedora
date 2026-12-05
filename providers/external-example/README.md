@@ -10,7 +10,11 @@ What it does:
 2. Proves endpoint ownership: serves the challenge token at
    `<origin>/.well-known/fedora-challenge/<id>` and asks Fedora to verify it.
 3. Creates a service and publishes a signed manifest (`personal_sign` over `serviceVersionHash`).
-4. Requests qualification, waits for the result, and publishes the version.
+4. Requests qualification, waits for the result, and publishes the version. The platform measures the
+   provider's **own worker**: its gold cases arrive as unfunded trials on `POST /v1/provider/trials/lease`.
+   This example has no worker, so run one for the same organization (for example the reference worker
+   with a principal from `fedora principal`, see `docs/provider-guide.md`). Without one, the trials
+   expire and the qualification is recorded as FAILED.
 5. Polls for quotes, checks each agreement (its own address and price, unexpired, `termsHash`
    recomputed from the agreement), and signs the EIP-712 Quote.
 

@@ -136,6 +136,42 @@ export function quoteFromAgreement(agreement: Agreement): QuoteMessage {
   };
 }
 
+/** The Quote's fields, in struct order. */
+export const QUOTE_FIELDS = fedoraTypes.Quote.map((f) => f.name) as (keyof QuoteMessage)[];
+
+/** A Quote as JSON: every field a string (integers in decimal). Used to bind a signing request to it. */
+export type QuoteWire = Record<keyof QuoteMessage, string>;
+
+export function quoteToWire(q: QuoteMessage): QuoteWire {
+  return Object.fromEntries(QUOTE_FIELDS.map((k) => [k, String(q[k])])) as QuoteWire;
+}
+
+/** The fields where `actual` differs from `expected` (addresses and hashes compared case-insensitively). */
+export function quoteDifferences(
+  actual: QuoteMessage,
+  expected: QuoteMessage | QuoteWire,
+): string[] {
+  const out: string[] = [];
+  for (const k of QUOTE_FIELDS) {
+    const a = actual[k];
+    const b = (expected as Record<string, unknown>)[k];
+    let same: boolean;
+    if (typeof a === "bigint") {
+      try {
+        same =
+          (typeof b === "bigint" || (typeof b === "string" && /^[0-9]+$/.test(b))) &&
+          a === BigInt(b);
+      } catch {
+        same = false;
+      }
+    } else {
+      same = typeof b === "string" && a.toLowerCase() === b.toLowerCase();
+    }
+    if (!same) out.push(k);
+  }
+  return out;
+}
+
 export function quoteTypedData(chainId: number, quote: QuoteMessage) {
   return {
     domain: fedoraDomain(chainId, quote.vault),

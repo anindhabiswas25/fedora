@@ -54,6 +54,7 @@ export type IdPrefix =
   | "svc"
   | "sv"
   | "qual"
+  | "trial"
   | "tgt"
   | "quote"
   | "exec"

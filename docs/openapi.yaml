@@ -2441,6 +2441,286 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/urn_fedora_schema_error_1"
+  /v1/qualifications/{id}/trials:
+    post:
+      summary: Create a qualification trial for a third-party worker (platform runner
+        only)
+      tags:
+        - registry
+      description: The agreement must name the service version's own payout address
+        and hash and this chain. It is never funded; the provider leases it with
+        POST /provider/trials/lease.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - caseId
+                - trialNo
+                - agreement
+                - targetBaseUrl
+              properties:
+                caseId:
+                  type: string
+                  pattern: ^[a-z0-9][a-z0-9-]{0,63}$
+                trialNo:
+                  type: integer
+                  minimum: 1
+                  maximum: 10
+                agreement:
+                  type: object
+                targetBaseUrl:
+                  type: string
+                  pattern: ^https?://
+                  maxLength: 300
+      parameters:
+        - schema:
+            type: string
+            pattern: ^qual_[0-9A-HJKMNP-TV-Z]{26}$
+          in: path
+          name: id
+          required: true
+      responses:
+        "400":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "401":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "403":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "404":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "409":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "422":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+  /v1/qualification-trials/{id}:
+    get:
+      summary: A trial's outcome and inline evidence (platform runner only)
+      tags:
+        - registry
+      parameters:
+        - schema:
+            type: string
+            pattern: ^trial_[0-9A-HJKMNP-TV-Z]{26}$
+          in: path
+          name: id
+          required: true
+      responses:
+        "401":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "403":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "404":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+  /v1/provider/trials/lease:
+    post:
+      summary: Lease the next qualification trial (unfunded; run it exactly like a job)
+      tags:
+        - execution
+      description: "Returns 204 when none is waiting. A trial is leased once, until
+        its delivery deadline. Its agreement is never funded: do not look for it
+        on chain and do not submit it. Deliver the evidence inline."
+      responses:
+        "401":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "403":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+  /v1/provider/trials/{id}/refuse:
+    post:
+      summary: Refuse a leased qualification trial (no work done)
+      tags:
+        - execution
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - reasons
+              properties:
+                reasons:
+                  type: array
+                  minItems: 1
+                  maxItems: 10
+                  items:
+                    type: string
+                    pattern: ^[A-Z][A-Z0-9_]{1,63}$
+      parameters:
+        - schema:
+            type: string
+            pattern: ^trial_[0-9A-HJKMNP-TV-Z]{26}$
+          in: path
+          name: id
+          required: true
+        - schema:
+            type: string
+            minLength: 20
+            maxLength: 100
+          in: header
+          name: fedora-lease
+          required: true
+      responses:
+        "400":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "401":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "403":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "404":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "409":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+  /v1/provider/trials/{id}/delivery:
+    post:
+      summary: Deliver a trial's evidence inline, with an EIP-712 Delivery signature
+      tags:
+        - execution
+      description: Files are base64, 163840 bytes in all at most, and must be exactly
+        the files the manifest lists. The signature must recover to the
+        agreement's provider address.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - manifest
+                - files
+                - deliverySignature
+              properties:
+                manifest:
+                  type: object
+                files:
+                  type: object
+                  maxProperties: 16
+                  additionalProperties:
+                    type: string
+                    maxLength: 220000
+                deliverySignature:
+                  type: string
+                  pattern: ^0x[0-9a-fA-F]{130}$
+      parameters:
+        - schema:
+            type: string
+            pattern: ^trial_[0-9A-HJKMNP-TV-Z]{26}$
+          in: path
+          name: id
+          required: true
+        - schema:
+            type: string
+            minLength: 20
+            maxLength: 100
+          in: header
+          name: fedora-lease
+          required: true
+      responses:
+        "400":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "401":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "403":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "404":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "409":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "422":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
   /v1/audit/events:
     get:
       summary: This organization's audit events, oldest first (policy denials carry a

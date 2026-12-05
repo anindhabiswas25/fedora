@@ -2,6 +2,8 @@ import { canonicalize, type Sha256Label, sha256Label } from "@fedora/domain";
 import type { VerdictRecord } from "@fedora/schemas";
 import {
   type Actual,
+  type CaseWorker,
+  type FixtureHosting,
   GOLD_CASES,
   type GoldCase,
   KNOWN_DEFECT_TEST_IDS,
@@ -51,7 +53,7 @@ export interface QualificationReport {
     wrongReason: number;
   };
   provider: {
-    /** Reference-provider attempts the gold set says should be delivered (timeouts included). */
+    /** Attempts by the worker under qualification that the gold set says should be delivered. */
     eligibleAttempts: number;
     validDeliveries: number;
     refusalCases: number;
@@ -94,6 +96,9 @@ export async function runQualification(
     cases?: readonly GoldCase[];
     now?: () => number;
     onTrial?: (id: string, i: number, ok: boolean) => void;
+    /** The worker under qualification (default: the in-process reference runner). */
+    worker?: CaseWorker;
+    hosting?: FixtureHosting;
   } = {},
 ): Promise<QualificationReport> {
   const cases = opts.cases ?? GOLD_CASES;
@@ -126,7 +131,12 @@ export async function runQualification(
   for (const c of cases) {
     const trials: CaseRecord["trials"] = [];
     for (let i = 0; i < c.repeat; i++) {
-      const r = await runCase(c, { now: now() });
+      const r = await runCase(c, {
+        now: now(),
+        trialNo: i + 1,
+        ...(opts.worker ? { worker: opts.worker } : {}),
+        ...(opts.hosting ? { hosting: opts.hosting } : {}),
+      });
       const correct = matches(c.expected, r.actual);
       opts.onTrial?.(c.id, i, correct);
       const failed = r.evaluation?.record.checks.find((x) => x.result !== "pass");

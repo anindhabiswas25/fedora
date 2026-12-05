@@ -77,6 +77,9 @@ importers:
       '@fedora/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@fedora/profiles':
+        specifier: workspace:*
+        version: link:../../packages/profiles
       '@fedora/qday':
         specifier: workspace:*
         version: link:../../packages/qday
@@ -277,6 +280,10 @@ importers:
       viem:
         specifier: 2.58.8
         version: 2.58.8(typescript@7.0.2)
+    devDependencies:
+      '@fedora/test-fixtures':
+        specifier: workspace:*
+        version: link:../test-fixtures
 
   packages/qday:
     dependencies:

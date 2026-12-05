@@ -2,7 +2,7 @@
 
 **Assurance and commerce infrastructure for enterprise AI services.** Developers supply capabilities. Businesses retain authority. Fedora establishes evidence-based commercial accountability. QDay settles value.
 
-> Status: **Steps 1–6 (Foundations, Money layer, Control plane, Trust engine, Execution loop, Buyer surface) complete on a local chain; live Aevum deployment pending faucet funding; testnet only; unaudited.** See `docs/step-1-foundations.md` to `docs/step-6-buyer-surface.md`.
+> Status: **Steps 1–8 complete on a local chain (the whole platform runs with one `docker compose up`); live Aevum deployment pending faucet funding; testnet only; unaudited.** Release notes per step: `docs/step-1-foundations.md` to `docs/step-8-launch.md`.
 > "Fedora" is a working name and is not affiliated with Red Hat or the Fedora Project (see NOTICE).
 
 ## What is here
@@ -11,11 +11,12 @@
 apps/
   api/             control plane: Fastify /v1 API (identity, registry, targets, mandates, quotes, audit)
   evaluator/       verdicts (integrity, scope, completeness, drift, replay), signing, gold-case
-                   qualification and Agent Passport; queue worker
+                   qualification on the provider's own worker (trials) and Agent Passport; queue worker
   indexer/         confirmed-depth JobEscrow event indexer with reorg rollback
   orchestrator/    transactional outbox → BullMQ, inbox dedupe, dead letters, deadline keeper
   signer/          scoped signer: holds only the agent key, sends only checked fundJob calls
-  cli/             `fedora` command line: register, qualify, quote, fund, receipt, expire, agent
+  cli/             `fedora` command line: register, qualify, principal, org, target, mandate, quote,
+                   fund, receipt, expire, agent
 providers/
   external-example/  a provider built only on the public API and viem (no @fedora packages)
   reference-api/     first-party api-replay-v1 worker (pinned suites, constrained client)
@@ -24,7 +25,8 @@ fixtures/
 packages/
   agent/           buyer agent: templates, strict proposals, 8-tool gateway, limits, reports
   buyer-sdk-ts/    typed buyer client; retries reuse the idempotency key
-  provider-sdk-ts/ provider SDK: lease, independent on-chain check, upload, deliver, submit
+  provider-sdk-ts/ provider SDK: quotes, qualification trials, lease, independent on-chain check, upload,
+                   deliver, submit
   profiles/        api-replay-v1: suite format and scope rules, runner, evidence bundle
   netguard/        SSRF guard and bounded GET (public IPs pinned, no redirects, size/time caps)
   policy/          eligibility filter, deterministic ranking, off-chain mirror of the vault ALLOW rule
@@ -48,16 +50,47 @@ scripts/
   fund-roles.sh                  gas for signing roles, sent from owner
   localnet.sh                    local Anvil chain with everything deployed and smoke-tested
 database/migrations/             PostgreSQL schema (PRD §23)
-infra/compose.yaml               local Postgres and Redis
+compose.yaml                     the devnet: chain, contracts, every service, the demo (Dockerfile)
+infra/compose.yaml               local Postgres and Redis for development
+infra/devnet/                    devnet chain set-up, per-process key loading, runner bootstrap
+scripts/demo.sh                  the end-to-end demo (PRD §30)
 docs/
   openapi.yaml                   generated OpenAPI 3.1 for the /v1 API
   adr/                           001 escrow, 002 identity, 003 canonicalization,
-                                 004 evaluation thresholds, 005 finality
+                                 004 evaluation thresholds, 005 finality, 009 qualification trials
+                                 (006–008 are reserved by the PRD for later gates)
+  provider-guide.md              register, qualify on your own worker, quote, run jobs, get paid
+  test-report.md                 every suite, what it proves, and the latest results
+  threat-model.md, trust-assumptions.md, runbooks.md
   chain-preflight-report.md      measured Aevum behavior
   key-inventory.md               one key per role
 ```
 
-## Quick start
+## Run it: the whole platform and the demo
+
+Needs Docker with Compose v2. Nothing else.
+
+```bash
+docker compose up -d --wait                  # build, deploy the contracts, start every service (~3 min first time)
+docker compose run --rm --use-aliases demo   # the end-to-end demo, all through the `fedora` CLI (~3 min)
+docker compose down -v                       # stop and forget everything
+```
+
+The demo (`scripts/demo.sh`, PRD §30): a provider registers and starts its worker → the platform
+qualifies that worker on unfunded gold-case trials (an Agent Passport with raw counts) → a customer owner
+approves a staging target and signs a capped mandate → the buyer hires through the CLI and funds in
+(mock) tUSD8 through a scoped signer → the provider reports the fixture's real defects, the evaluator
+replays them: ACCEPT + DEFECT_FOUND, every claim paid → unauthorized attempts are refused with a reason →
+a job nobody delivers is refunded in full by a permissionless timeout.
+
+The devnet is chain 31337 with a mock 6-decimal stablecoin and Anvil's public development keys (derived at
+start-up, never stored in the repository). Nothing signed there is valid on Aevum. The API is on
+`http://127.0.0.1:8080` (contract: `docs/openapi.yaml`), the chain on `http://127.0.0.1:8545`. To use the CLI
+against it from the host: `docker compose exec api node apps/cli/bin/fedora.ts help`.
+
+Building a provider: `docs/provider-guide.md`.
+
+## Develop
 
 Needs Node 24+, pnpm 11 and Foundry 1.8+.
 

@@ -1,6 +1,8 @@
 import {
   fedoraVaultAbi,
   type QuoteMessage,
+  type QuoteWire,
+  quoteDifferences,
   quoteTypedData,
   recoverTypedDataSigner,
 } from "@fedora/qday";
@@ -30,11 +32,13 @@ export interface FundRequest {
   data: Hex;
   value: string;
   /**
-   * Optional binding to what the caller validated (the agent's agreement check). When present, the call
-   * must fund exactly this job under exactly these terms, so a substituted prepared transaction is refused
-   * even if it is otherwise a valid, provider-signed quote under the same mandate.
+   * Optional binding to what the caller validated (the agent's agreement check): the whole Quote it
+   * derived from the agreement (`quoteToWire(quoteFromAgreement(agreement))`). When present, every field
+   * of the Quote being funded must equal it: job, terms, parties, token, fees and deadlines. A substituted
+   * prepared transaction is refused even if it is otherwise a valid, provider-signed quote under the same
+   * mandate.
    */
-  expect?: { jobId: Hex; termsHash: Hex };
+  expect?: QuoteWire;
 }
 
 export type RefusalReason =
@@ -92,13 +96,8 @@ export async function decide(
   }
   if (quote.quoteExpiry <= BigInt(nowSeconds)) reasons.push("QUOTE_EXPIRED");
   if (req.expect !== undefined) {
-    const e = req.expect as { jobId?: unknown; termsHash?: unknown };
-    if (
-      typeof e.jobId !== "string" ||
-      typeof e.termsHash !== "string" ||
-      lower(e.jobId) !== lower(quote.jobId) ||
-      lower(e.termsHash) !== lower(quote.termsHash)
-    ) {
+    const e = req.expect as unknown;
+    if (e === null || typeof e !== "object" || quoteDifferences(quote, e as QuoteWire).length > 0) {
       reasons.push("EXPECTED_TERMS_MISMATCH");
     }
   }

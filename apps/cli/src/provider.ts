@@ -23,6 +23,8 @@ interface ProviderState {
   serviceId?: string;
   serviceVersionId?: string;
   serviceVersionHash?: string;
+  /** The worker price of that version, so a quoting worker signs only this price. */
+  priceBaseUnits?: string;
 }
 
 /**
@@ -147,11 +149,53 @@ export async function register(ctx: Ctx) {
       );
     state.serviceVersionId = v.id;
     state.serviceVersionHash = hash;
+    state.priceBaseUnits = manifest.priceBaseUnits;
     await save();
     say(`service version ${v.id} (${hash}); signed by ${account.address}`);
   }
   if (ctx.json) ctx.io.out(JSON.stringify(state, null, 2));
   else say(`Next: fedora qualify --version ${state.serviceVersionId}`);
+}
+
+interface QualificationView {
+  id: string;
+  status: string;
+  expiresAt?: string | null;
+  report?: {
+    trials?: number;
+    validDeliveries?: number;
+    passportHash?: string;
+    passport?: { observed?: { executedBy?: string } };
+    provider?: {
+      knownDefects: number;
+      defectsDetected: number;
+      falseDefectReports: number;
+      refusalCases: number;
+      correctRefusals: number;
+    };
+    repeated?: { caseId: string; k: number; allSucceeded: boolean }[];
+  } | null;
+}
+
+/** The passport's raw counts, as recorded (no score, no percentage: PRD §19). */
+function passportLines(q: QualificationView): string[] {
+  const r = q.report;
+  if (!r?.provider) return [];
+  const p = r.provider;
+  const by =
+    r.passport?.observed?.executedBy === "provider-worker"
+      ? "your worker, through unfunded trials"
+      : "the platform's reference runner";
+  const repeated = r.repeated ?? [];
+  return [
+    `Passport (cases run by ${by}):`,
+    `  valid deliveries   ${r.validDeliveries}/${r.trials}`,
+    `  known defects      ${p.defectsDetected}/${p.knownDefects} reported, ${p.falseDefectReports} false reports`,
+    `  correct refusals   ${p.correctRefusals}/${p.refusalCases}`,
+    `  repeated cases     ${repeated.filter((x) => x.allSucceeded).length}/${repeated.length} succeeded every time`,
+    ...(r.passportHash ? [`  passport           ${r.passportHash}`] : []),
+    ...(q.expiresAt ? [`  expires            ${q.expiresAt}`] : []),
+  ];
 }
 
 /** `fedora qualify`: request qualification for a version, optionally wait and publish when qualified. */
@@ -166,12 +210,13 @@ export async function qualify(ctx: Ctx) {
   if (!ctx.json) ctx.io.out(`qualification ${q.id} ${q.status}`);
   if (!ctx.flags.wait) return ctx.json ? ctx.io.out(JSON.stringify(q)) : undefined;
   const end = Date.now() + Number(flag(ctx, "timeout") ?? 600) * 1000;
-  let cur = q;
+  let cur: QualificationView = q;
   while (cur.status !== "QUALIFIED" && cur.status !== "FAILED") {
     if (Date.now() > end) throw new Error(`still ${cur.status} after the timeout`);
     await sleep(2_000);
-    cur = await c.call<{ id: string; status: string }>("GET", `/qualifications/${q.id}`);
+    cur = await c.call<QualificationView>("GET", `/qualifications/${q.id}`);
   }
+  if (!ctx.json) for (const line of passportLines(cur)) ctx.io.out(line);
   if (cur.status === "FAILED") {
     ctx.io.err(`qualification ${q.id} FAILED; see GET /v1/qualifications/${q.id} for the report`);
     return 3;
@@ -182,4 +227,36 @@ export async function qualify(ctx: Ctx) {
     if (!ctx.json) ctx.io.out(`service version ${sv} is ACTIVE and discoverable`);
   }
   if (ctx.json) ctx.io.out(JSON.stringify(cur));
+}
+
+/**
+ * `fedora principal`: a service principal for a process (provider worker, buyer agent, CI) with only the
+ * scopes it needs. The secret is shown once: with --out it goes to a new file readable only by the owner
+ * (never overwritten), as FEDORA_PRINCIPAL_ID / FEDORA_CLIENT_SECRET lines; otherwise to stdout.
+ */
+export async function principal(ctx: Ctx) {
+  const name = need(ctx, "name");
+  const scopes = need(ctx, "scopes")
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean);
+  const c = await client(ctx);
+  const p = await c.call<{ principalId: string; clientSecret: string; scopes: string[] }>(
+    "POST",
+    "/principals",
+    { name, scopes },
+  );
+  const lines = `FEDORA_PRINCIPAL_ID=${p.principalId}\nFEDORA_CLIENT_SECRET=${p.clientSecret}\n`;
+  const out = flag(ctx, "out");
+  if (out) {
+    await writeFile(out, lines, { mode: 0o600, flag: "wx" });
+    if (ctx.json) ctx.io.out(JSON.stringify({ principalId: p.principalId, scopes: p.scopes, out }));
+    else ctx.io.out(`principal ${p.principalId} (${p.scopes.join(", ")}); credentials in ${out}`);
+    return;
+  }
+  if (ctx.json) ctx.io.out(JSON.stringify(p));
+  else {
+    ctx.io.out(lines.trimEnd());
+    ctx.io.err("Store the client secret now; it is not shown again.");
+  }
 }

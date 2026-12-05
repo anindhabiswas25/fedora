@@ -21,3 +21,4 @@ contracts/deployments/localnet/
 
 # External provider example state (IDs from a local run)
 providers/external-example/provider-state.json
+__pycache__/

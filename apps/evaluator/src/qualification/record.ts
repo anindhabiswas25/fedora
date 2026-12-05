@@ -1,9 +1,11 @@
 import type { Hex32 } from "@fedora/domain";
-import { API_SUITE_V1, suiteHash } from "@fedora/profiles";
+import { API_SUITE_V1, type Observation, RESULTS_FILE, suiteHash } from "@fedora/profiles";
+import { evidenceHash } from "@fedora/qday";
 import { RUNNER } from "@fedora/reference-api";
+import type { Agreement } from "@fedora/schemas";
 import { fixtureRevision } from "@fedora/staging-app";
 import type { Address, Hex } from "viem";
-import type { GoldCase } from "./cases.ts";
+import type { CaseWorker, FixtureHosting, GoldCase, WorkerRun } from "./cases.ts";
 import { issuePassport, type SignedPassport } from "./passport.ts";
 import { type QualificationReport, runQualification } from "./report.ts";
 
@@ -11,10 +13,13 @@ import { type QualificationReport, runQualification } from "./report.ts";
  * Platform qualification runner (PRD §07, §19). Pulls QUALIFYING requests from the API, runs the gold set,
  * applies the ADR-004 threshold, signs an Agent Passport and records the result.
  *
- * Honesty boundary: in P0 the gold set drives the reference runner in-process. That is a measurement of
- * the reference implementation, so it may only be recorded for FIRST-PARTY versions that run it. A
- * third-party version is left QUALIFYING with an explanation: its own worker can only be exercised
- * through the job channel (Step 5). Nothing is ever recorded about a runner that was not run.
+ * Honesty boundary: a passport describes the worker that actually ran the cases.
+ *   - FIRST-PARTY versions run the reference implementation, so the gold set drives it in-process.
+ *   - THIRD-PARTY versions are measured on their own worker: each worker case becomes an unfunded
+ *     qualification trial that the provider leases on its normal channel and delivers inline. The
+ *     evaluator replays every delivery here. A trial that is refused, fails or misses its deadline is
+ *     recorded as exactly that; nothing is retried into a better result.
+ * Nothing is ever recorded about a runner that was not run.
  */
 export interface ApiClient {
   get(path: string): Promise<{ status: number; body: any }>;
@@ -31,8 +36,86 @@ export type QualifyOutcome =
   | {
       qualificationId: string;
       serviceVersionId: string;
-      skipped: "UNSUPPORTED_PROFILE" | "THIRD_PARTY_RUNNER" | "VERSION_UNREADABLE";
+      skipped: "UNSUPPORTED_PROFILE" | "VERSION_UNREADABLE";
     };
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * The provider's own worker, reached through qualification trials. Each run creates a trial for the
+ * agreement and waits until it is delivered, refused or expired (its delivery deadline).
+ */
+export function remoteWorker(
+  api: ApiClient,
+  opts: {
+    qualificationId: string;
+    subject: NonNullable<CaseWorker["subject"]>;
+    pollMs?: number;
+    log?: (msg: string) => void;
+  },
+): CaseWorker {
+  const pollMs = opts.pollMs ?? 500;
+  return {
+    kind: "remote",
+    subject: opts.subject,
+    async run(agreement: Agreement, ctx): Promise<WorkerRun> {
+      const created = await api.post(`/v1/qualifications/${opts.qualificationId}/trials`, {
+        caseId: ctx.caseId,
+        trialNo: ctx.trialNo,
+        agreement,
+        targetBaseUrl: ctx.targetUrl,
+      });
+      if (created.status !== 201)
+        throw new Error(
+          `creating trial ${ctx.caseId}#${ctx.trialNo} failed: HTTP ${created.status} ${JSON.stringify(created.body)}`,
+        );
+      const trialId = created.body.id as string;
+      for (;;) {
+        const r = await api.get(`/v1/qualification-trials/${trialId}`);
+        if (r.status !== 200) throw new Error(`reading ${trialId} failed: HTTP ${r.status}`);
+        const t = r.body as {
+          status: string;
+          refusal: string[] | null;
+          manifest: unknown;
+          files: Record<string, string> | null;
+        };
+        if (t.status === "REFUSED") return { kind: "refused", reasons: t.refusal ?? [] };
+        if (t.status === "EXPIRED") return { kind: "no-delivery", reason: "DEADLINE_MISSED" };
+        if (t.status === "DELIVERED") {
+          opts.log?.(`${trialId} (${ctx.caseId} #${ctx.trialNo}) delivered`);
+          const files = Object.fromEntries(
+            Object.entries(t.files ?? {}).map(([n, b64]) => [
+              n,
+              new Uint8Array(Buffer.from(b64, "base64")),
+            ]),
+          );
+          return {
+            kind: "delivered",
+            // Recomputed here, not taken from the API: the evaluator checks the files against it.
+            delivery: {
+              manifest: t.manifest,
+              files,
+              onChainEvidenceHash: evidenceHash(t.manifest as never),
+            },
+            observations: observationsOf(files[RESULTS_FILE]),
+          };
+        }
+        await sleep(pollMs);
+      }
+    },
+  };
+}
+
+/** The worker's own reported observations (used only to count reported defects). */
+function observationsOf(bytes: Uint8Array | undefined): Observation[] {
+  if (!bytes) return [];
+  try {
+    const r = JSON.parse(Buffer.from(bytes).toString("utf8")) as { observations?: unknown };
+    return Array.isArray(r.observations) ? (r.observations as Observation[]) : [];
+  } catch {
+    return [];
+  }
+}
 
 /**
  * ADR-004, P0: a version qualifies only if EVERY gold trial matched its label. That implies zero false
@@ -55,6 +138,11 @@ export async function qualifyPending(
     now?: () => number;
     cases?: readonly GoldCase[];
     log?: (msg: string) => void;
+    /** Chain the qualification agreements name (the provider's worker refuses any other). */
+    chainId: number;
+    /** Where third-party workers reach the per-case fixtures. */
+    hosting?: FixtureHosting;
+    trialPollMs?: number;
   },
 ): Promise<QualifyOutcome[]> {
   const now = opts.now ?? (() => Math.floor(Date.now() / 1000));
@@ -77,15 +165,29 @@ export async function qualifyPending(
         out.push({ ...base, skipped: "VERSION_UNREADABLE" });
         continue;
       }
-      if (!sv.body.provider?.firstParty) {
-        log(
-          `${q.id}: third-party version ${q.serviceVersionId} left QUALIFYING (its worker is reached in Step 5)`,
-        );
-        out.push({ ...base, skipped: "THIRD_PARTY_RUNNER" });
-        continue;
-      }
-      log(`${q.id}: running ${opts.cases?.length ?? "all"} gold cases for ${q.serviceVersionId}`);
-      const report = await runQualification({ ...(opts.cases ? { cases: opts.cases } : {}), now });
+      const firstParty = sv.body.provider?.firstParty === true;
+      const worker = firstParty
+        ? undefined
+        : remoteWorker(api, {
+            qualificationId: q.id,
+            subject: {
+              provider: sv.body.payoutAddress as Address,
+              serviceVersionHash: sv.body.serviceVersionHash as Hex,
+              chainId: opts.chainId,
+            },
+            ...(opts.trialPollMs ? { pollMs: opts.trialPollMs } : {}),
+            log,
+          });
+      log(
+        `${q.id}: running ${opts.cases?.length ?? "all"} gold cases for ${q.serviceVersionId} ` +
+          `(${firstParty ? "first-party: reference runner in-process" : "third-party: the provider's worker, via trials"})`,
+      );
+      const report = await runQualification({
+        ...(opts.cases ? { cases: opts.cases } : {}),
+        ...(worker ? { worker } : {}),
+        ...(opts.hosting ? { hosting: opts.hosting } : {}),
+        now,
+      });
       const status = meetsThreshold(report) ? "QUALIFIED" : "FAILED";
       const sp: SignedPassport = await issuePassport({
         report,
@@ -94,8 +196,14 @@ export async function qualifyPending(
           serviceVersionId: q.serviceVersionId,
           serviceVersionHash: sv.body.serviceVersionHash as Hex32,
         },
+        executedBy: firstParty ? "platform-reference-runner" : "provider-worker",
         selfDeclared: {
-          runner: RUNNER,
+          runner: firstParty
+            ? RUNNER
+            : {
+                name: String(sv.body.service?.slug ?? sv.body.serviceId ?? "provider-worker"),
+                version: String(sv.body.version),
+              },
           runtimeTier: sv.body.runtimeTier,
           modelConfig: sv.body.manifest?.modelConfigDeclared ?? null,
         },

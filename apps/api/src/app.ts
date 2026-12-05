@@ -13,6 +13,7 @@ import { identityRoutes } from "./modules/identity.ts";
 import { jobRoutes } from "./modules/jobs.ts";
 import { mandateRoutes } from "./modules/mandates.ts";
 import { providerJobRoutes } from "./modules/provider-jobs.ts";
+import { qualificationTrialRoutes } from "./modules/qualification-trials.ts";
 import { quoteRoutes } from "./modules/quotes.ts";
 import { registryRoutes } from "./modules/registry.ts";
 import { targetRoutes } from "./modules/targets.ts";
@@ -249,6 +250,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
       await quoteRoutes(v1, ctx);
       await jobRoutes(v1, ctx);
       await providerJobRoutes(v1, ctx);
+      await qualificationTrialRoutes(v1, ctx);
       await auditRoutes(v1, ctx);
     },
     { prefix: "/v1" },

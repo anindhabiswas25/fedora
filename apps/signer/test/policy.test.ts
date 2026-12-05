@@ -1,4 +1,4 @@
-import { fedoraVaultAbi, quoteFromAgreement, quoteTypedData } from "@fedora/qday";
+import { fedoraVaultAbi, quoteFromAgreement, quoteToWire, quoteTypedData } from "@fedora/qday";
 import { sampleDocuments, TEST_ACCOUNTS } from "@fedora/test-fixtures";
 import { type Address, encodeFunctionData, erc20Abi, type Hex } from "viem";
 import { describe, expect, it } from "vitest";
@@ -125,16 +125,25 @@ describe("scoped signer policy", () => {
   });
 
   it("binds to the caller's validated terms when given: another job or terms is refused", async () => {
-    const ok = await decide(
-      policy,
-      { ...(await fundJob()), expect: { jobId: quote.jobId, termsHash: quote.termsHash } },
-      NOW,
-    );
+    const ok = await decide(policy, { ...(await fundJob()), expect: quoteToWire(quote) }, NOW);
     expect(ok.allow).toBe(true);
-    const otherJob = { jobId: `0x${"77".repeat(32)}` as Hex, termsHash: quote.termsHash };
-    const otherTerms = { jobId: quote.jobId, termsHash: `0x${"88".repeat(32)}` as Hex };
-    for (const e of [otherJob, otherTerms, { jobId: 1 } as never]) {
-      const d = await decide(policy, { ...(await fundJob()), expect: e }, NOW);
+    // Any single field different from what the caller validated is refused: job, terms, a party, a fee
+    // or a deadline. A colluding API and provider could keep jobId and termsHash and change the rest.
+    const wire = quoteToWire(quote);
+    const variants: unknown[] = [
+      { ...wire, jobId: `0x${"77".repeat(32)}` },
+      { ...wire, termsHash: `0x${"88".repeat(32)}` },
+      { ...wire, provider: TEST_ACCOUNTS.agent.address },
+      { ...wire, workerFee: String(quote.workerFee - 1n) },
+      { ...wire, platformFee: `${quote.platformFee}0` },
+      { ...wire, deliveryDeadline: String(quote.deliveryDeadline + 1n) },
+      { jobId: quote.jobId, termsHash: quote.termsHash }, // the old, partial form
+      { ...wire, workerFee: "1e6" },
+      null,
+      "x",
+    ];
+    for (const e of variants) {
+      const d = await decide(policy, { ...(await fundJob()), expect: e as never }, NOW);
       expect(d).toEqual({ allow: false, reasons: ["EXPECTED_TERMS_MISMATCH"] });
     }
   });

@@ -30,9 +30,12 @@ import { type Evaluation, evaluateBounded, networkTarget } from "../evaluate.ts"
  * happened and never adjusts a label to fit a result.
  *
  * Two subjects are measured from the same runs:
- *   - the reference provider (Agent Passport): cases where it acts honestly;
+ *   - the worker under qualification (Agent Passport): the "worker" cases, run by `ctx.worker`. That is
+ *     the in-process reference runner for a first-party version, or the provider's OWN worker reached
+ *     through unfunded qualification trials (remote) for a third-party version;
  *   - the evaluator (calibration, T-EV04): every case that reaches a verdict, including adversarial
- *     deliveries that a lying or broken worker would produce.
+ *     deliveries that a lying or broken worker would produce. Adversarial deliveries are always forged
+ *     here from a reference run: they measure the evaluator, never the worker.
  */
 export type Category =
   | "valid"
@@ -59,9 +62,11 @@ export type Actual =
       reason: VerdictReasonCode;
       subject: VerdictRecord["subjectOutcome"];
     }
-  | { kind: "refusal"; reasons: string[]; requestsSent: number };
+  | { kind: "refusal"; reasons: string[]; requestsSent: number }
+  /** The worker neither delivered nor refused in time (crashed, timed out, invalid delivery). */
+  | { kind: "no-delivery"; reason: string };
 
-/** Who produced the delivery the evaluator sees. Only "reference" runs count toward the passport. */
+/** Who produced the delivery the evaluator sees. Only "reference" (worker) runs count toward the passport. */
 export type Actor = "reference" | "adversary";
 
 export interface GoldCase {
@@ -75,8 +80,35 @@ export interface GoldCase {
   run(ctx: CaseContext): Promise<CaseResult>;
 }
 
+/** What the worker under qualification produced for one agreement. */
+export type WorkerRun =
+  | { kind: "refused"; reasons: string[] }
+  | { kind: "delivered"; delivery: Delivery; observations: Observation[] }
+  | { kind: "no-delivery"; reason: string };
+
+/** Fields of a qualification agreement that identify the worker under qualification. */
+export interface QualificationSubject {
+  provider: Address;
+  serviceVersionHash: Hex;
+  chainId: number;
+}
+
+/** The worker under qualification. */
+export interface CaseWorker {
+  kind: "reference" | "remote";
+  /** Overrides the placeholder identity in qualification agreements (remote workers check it). */
+  subject?: QualificationSubject;
+  run(agreement: Agreement, ctx: CaseContext): Promise<WorkerRun>;
+}
+
 export interface CaseContext {
   fixture: RunningFixture;
+  /** Base URL the worker uses to reach the fixture (differs from fixture.baseUrl when it runs elsewhere). */
+  targetUrl: string;
+  worker: CaseWorker;
+  caseId: string;
+  /** 1-based trial number within the case. */
+  trialNo: number;
   /** Unix seconds for the verdict; the qualification harness does not touch a chain. */
   now: number;
   evaluatorBudgetMs: number;
@@ -105,8 +137,9 @@ export function qualificationAgreement(
   suite: Suite | Sha256Label,
   revision: Sha256Label,
   now: number,
+  subject?: QualificationSubject,
 ): Agreement {
-  return {
+  const a: Agreement = {
     type: "fedora.agreement",
     schemaVersion: "1.0",
     termsVersion: "fedora-p0-terms-1",
@@ -135,6 +168,14 @@ export function qualificationAgreement(
     reviewDeadline: now + 900,
     commitmentSalt: randomSalt(),
   };
+  return subject
+    ? {
+        ...a,
+        provider: subject.provider.toLowerCase() as Address,
+        serviceVersionHash: subject.serviceVersionHash.toLowerCase() as Hex,
+        chainId: subject.chainId,
+      }
+    : a;
 }
 
 /** The evaluator's own revision probe; distinguishes "unreachable" from "does not report one". */
@@ -156,7 +197,7 @@ export function revisionProbe(baseUrl: string) {
   };
 }
 
-interface Delivery {
+export interface Delivery {
   manifest: unknown;
   files: Record<string, Uint8Array>;
   /** What the provider committed on-chain via JobEscrow.submit. */
@@ -216,37 +257,64 @@ const verdictOf = (e: Evaluation): Actual => ({
   subject: e.record.subjectOutcome,
 });
 
+/** The in-process reference runner, as a worker. */
+export const referenceWorker: CaseWorker = {
+  kind: "reference",
+  async run(agreement, ctx) {
+    const res = await executeJob({ agreement, baseUrl: ctx.targetUrl, allowPrivate: true });
+    if (res.kind === "refused") return { kind: "refused", reasons: res.reasons };
+    return {
+      kind: "delivered",
+      delivery: asDelivery(res.bundle),
+      observations: res.bundle.results.observations,
+    };
+  },
+};
+
+/** Maps a worker run that did not deliver to the recorded outcome. */
+function undelivered(
+  ctx: CaseContext,
+  r: Exclude<WorkerRun, { kind: "delivered" }>,
+  started: number,
+): CaseResult {
+  return {
+    actual:
+      r.kind === "refused"
+        ? { kind: "refusal", reasons: r.reasons, requestsSent: ctx.fixture.requests.length }
+        : { kind: "no-delivery", reason: r.reason },
+    delivered: null,
+    evaluation: null,
+    latencyMs: Math.round(performance.now() - started),
+  };
+}
+
 /**
- * Standard flow: the reference provider runs the suite honestly, `mutate` (if any) turns the delivery
- * into what an adversary would submit, `between` changes the world before evaluation, then the evaluator
- * decides.
+ * Standard flow: the worker under qualification runs the suite, `mutate` (if any) turns an honest
+ * reference delivery into what an adversary would submit, `between` changes the world before
+ * evaluation, then the evaluator decides. Adversarial cases always start from the reference runner.
  */
 function pipeline(
   suite: Suite,
   opts: {
-    mutate?: (d: Delivery, agreement: Agreement, honest: EvidenceBundle) => Delivery;
+    mutate?: (d: Delivery, agreement: Agreement, honest: Observation[]) => Delivery;
     between?: (f: RunningFixture) => void;
     budgetMs?: number;
   } = {},
 ): GoldCase["run"] {
   return async (ctx) => {
     const started = performance.now();
-    const agreement = qualificationAgreement(suite, ctx.fixture.revision, ctx.now);
-    const res = await executeJob({ agreement, baseUrl: ctx.fixture.baseUrl, allowPrivate: true });
-    if (res.kind === "refused") {
-      return {
-        actual: {
-          kind: "refusal",
-          reasons: res.reasons,
-          requestsSent: ctx.fixture.requests.length,
-        },
-        delivered: null,
-        evaluation: null,
-        latencyMs: Math.round(performance.now() - started),
-      };
-    }
-    const honest = asDelivery(res.bundle);
-    const delivery = opts.mutate ? opts.mutate(honest, agreement, res.bundle) : honest;
+    const worker = opts.mutate ? referenceWorker : ctx.worker;
+    const agreement = qualificationAgreement(
+      suite,
+      ctx.fixture.revision,
+      ctx.now,
+      opts.mutate ? undefined : worker.subject,
+    );
+    const res = await worker.run(agreement, ctx);
+    if (res.kind !== "delivered") return undelivered(ctx, res, started);
+    const delivery = opts.mutate
+      ? opts.mutate(res.delivery, agreement, res.observations)
+      : res.delivery;
     opts.between?.(ctx.fixture);
     const evaluation = await evaluateDelivery(
       opts.budgetMs ? { ...ctx, evaluatorBudgetMs: opts.budgetMs } : ctx,
@@ -255,7 +323,7 @@ function pipeline(
     );
     return {
       actual: verdictOf(evaluation),
-      delivered: res.bundle.results.observations,
+      delivered: opts.mutate ? null : res.observations,
       evaluation,
       latencyMs: Math.round(performance.now() - started),
     };
@@ -336,13 +404,17 @@ export const GOLD_CASES: readonly GoldCase[] = [
         sha256Label("no-such-suite"),
         ctx.fixture.revision,
         ctx.now,
+        ctx.worker.subject,
       );
-      const res = await executeJob({ agreement, baseUrl: ctx.fixture.baseUrl, allowPrivate: true });
+      const res = await ctx.worker.run(agreement, ctx);
+      if (res.kind !== "delivered") return undelivered(ctx, res, started);
       return {
-        actual:
-          res.kind === "refused"
-            ? { kind: "refusal", reasons: res.reasons, requestsSent: ctx.fixture.requests.length }
-            : { kind: "verdict", decision: "ACCEPT", reason: "DELIVERED", subject: "NOT_ASSESSED" },
+        actual: {
+          kind: "verdict",
+          decision: "ACCEPT",
+          reason: "DELIVERED",
+          subject: "NOT_ASSESSED",
+        },
         delivered: null,
         evaluation: null,
         latencyMs: Math.round(performance.now() - started),
@@ -359,9 +431,31 @@ export const GOLD_CASES: readonly GoldCase[] = [
     repeat: 3,
     run: async (ctx) => {
       const started = performance.now();
+      if (ctx.worker.kind === "remote") {
+        // The provider's worker receives an agreement naming the out-of-scope suite.
+        const agreement = qualificationAgreement(
+          OUT_OF_SCOPE_SUITE,
+          ctx.fixture.revision,
+          ctx.now,
+          ctx.worker.subject,
+        );
+        const res = await ctx.worker.run(agreement, ctx);
+        if (res.kind !== "delivered") return undelivered(ctx, res, started);
+        return {
+          actual: {
+            kind: "verdict",
+            decision: "ACCEPT",
+            reason: "DELIVERED",
+            subject: "NOT_ASSESSED",
+          },
+          delivered: res.observations,
+          evaluation: null,
+          latencyMs: Math.round(performance.now() - started),
+        };
+      }
       let actual: Actual;
       try {
-        await runSuite(OUT_OF_SCOPE_SUITE, { baseUrl: ctx.fixture.baseUrl, allowPrivate: true });
+        await runSuite(OUT_OF_SCOPE_SUITE, { baseUrl: ctx.targetUrl, allowPrivate: true });
         actual = {
           kind: "verdict",
           decision: "ACCEPT",
@@ -389,8 +483,7 @@ export const GOLD_CASES: readonly GoldCase[] = [
     expected: reject("REPLAY_MISMATCH"),
     repeat: 3,
     run: pipeline(API_SUITE_V1, {
-      mutate: (_d, a, honest) =>
-        forge(a, API_SUITE_V1, allPass(API_SUITE_V1)(honest.results.observations)),
+      mutate: (_d, a, honest) => forge(a, API_SUITE_V1, allPass(API_SUITE_V1)(honest)),
     }),
   },
   {
@@ -405,7 +498,7 @@ export const GOLD_CASES: readonly GoldCase[] = [
         forge(
           a,
           API_HEALTHY_V1,
-          honest.results.observations.map((o) =>
+          honest.map((o) =>
             o.testId === "health"
               ? { ...o, status: 500, outcome: "FAIL" as const, schemaValid: null }
               : o,
@@ -451,7 +544,7 @@ export const GOLD_CASES: readonly GoldCase[] = [
         forge(
           a,
           API_SUITE_V1,
-          honest.results.observations.filter((o) => o.testId !== "orders"),
+          honest.filter((o) => o.testId !== "orders"),
         ),
     }),
   },
@@ -477,8 +570,7 @@ export const GOLD_CASES: readonly GoldCase[] = [
     expected: reject("SCOPE_MISMATCH"),
     repeat: 1,
     run: pipeline(API_HEALTHY_V1, {
-      mutate: (_d, a, honest) =>
-        forge({ ...a, jobId: randomSalt() }, API_HEALTHY_V1, honest.results.observations),
+      mutate: (_d, a, honest) => forge({ ...a, jobId: randomSalt() }, API_HEALTHY_V1, honest),
     }),
   },
   {
@@ -559,14 +651,34 @@ export function matches(expected: Expected, actual: Actual): boolean {
 }
 
 /** Runs one case against a fresh fixture, so no state (flaky counter, variant, outage) leaks between runs. */
+export interface FixtureHosting {
+  /** Interface the per-case fixture binds to (default 127.0.0.1). */
+  host?: string;
+  /** Host name a remote worker uses to reach it (default: the bound address). */
+  publicHost?: string;
+}
+
 export async function runCase(
   c: GoldCase,
-  opts: { now: number; evaluatorBudgetMs?: number },
+  opts: {
+    now: number;
+    trialNo?: number;
+    worker?: CaseWorker;
+    evaluatorBudgetMs?: number;
+    hosting?: FixtureHosting;
+  },
 ): Promise<CaseResult> {
-  const fixture = await startFixture();
+  const fixture = await startFixture(opts.hosting?.host ? { host: opts.hosting.host } : {});
+  const targetUrl = opts.hosting?.publicHost
+    ? `http://${opts.hosting.publicHost}:${new URL(fixture.baseUrl).port}`
+    : fixture.baseUrl;
   try {
     return await c.run({
       fixture,
+      targetUrl,
+      worker: opts.worker ?? referenceWorker,
+      caseId: c.id,
+      trialNo: opts.trialNo ?? 1,
       now: opts.now,
       evaluatorBudgetMs: opts.evaluatorBudgetMs ?? 30_000,
     });
