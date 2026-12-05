@@ -2,7 +2,7 @@
 
 **Assurance and commerce infrastructure for enterprise AI services.** Developers supply capabilities. Businesses retain authority. Fedora establishes evidence-based commercial accountability. QDay settles value.
 
-> Status: **Steps 1–8 complete on a local chain (the whole platform runs with one `docker compose up`); live Aevum deployment pending faucet funding; testnet only; unaudited.** Release notes per step: `docs/step-1-foundations.md` to `docs/step-8-launch.md`.
+> Status: **Steps 1–8 complete on a local chain (the whole platform runs with one `docker compose up`); deployed on QDay Aevum testnet and run end to end there (`docs/aevum-deployment.md`); testnet only; unaudited.** Release notes per step: `docs/step-1-foundations.md` to `docs/step-8-launch.md`.
 > "Fedora" is a working name and is not affiliated with Red Hat or the Fedora Project (see NOTICE).
 
 ## What is here
@@ -51,6 +51,7 @@ scripts/
   localnet.sh                    local Anvil chain with everything deployed and smoke-tested
 database/migrations/             PostgreSQL schema (PRD §23)
 compose.yaml                     the devnet: chain, contracts, every service, the demo (Dockerfile)
+compose.aevum.yaml               the platform on QDay Aevum testnet (infra/aevum/prepare.sh first)
 infra/compose.yaml               local Postgres and Redis for development
 infra/devnet/                    devnet chain set-up, per-process key loading, runner bootstrap
 scripts/demo.sh                  the end-to-end demo (PRD §30)
@@ -59,6 +60,7 @@ docs/
   adr/                           001 escrow, 002 identity, 003 canonicalization,
                                  004 evaluation thresholds, 005 finality, 009 qualification trials
                                  (006–008 are reserved by the PRD for later gates)
+  aevum-deployment.md            the live testnet deployment: addresses, transactions, runs
   provider-guide.md              register, qualify on your own worker, quote, run jobs, get paid
   test-report.md                 every suite, what it proves, and the latest results
   threat-model.md, trust-assumptions.md, runbooks.md
@@ -121,6 +123,8 @@ agent guardrails and scoped signer in `docs/step-6-buyer-surface.md`.
 | RPC        | https://rpc-test.qday.info                                      |
 | Explorer   | https://explorer-test.qday.info                                 |
 | Token      | tUSD8 `0x456569838f1d43009A91ebA4263147Afd7233483` (6 decimals) |
+| JobEscrow  | `0x9fbbAf8ED801b1A971fC1DC2E84Ba3CEE0e10F87` (verified)         |
+| VaultFactory | `0x6C02D4d24b497685CF054f99c8AcFCC0F2A95A1A` (verified)       |
 | EVM target | `shanghai` (TSTORE, MCOPY and BLOBHASH are rejected)            |
 
 ## Ground rules

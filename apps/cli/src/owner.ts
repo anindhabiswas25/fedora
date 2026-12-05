@@ -167,7 +167,9 @@ export async function mandate(ctx: Ctx) {
   const problems: string[] = [];
   if (lower(prep.vault) !== vault) problems.push(`vault ${prep.vault} is not your vault ${vault}`);
   const approved = new Set<string>();
-  let created = false;
+  // How many of each call the set holds: every call is checked, and the set must have the expected
+  // shape (an extra approve or deposit with a matching last amount must not slip through).
+  const count = { createVault: 0, approve: 0, deposit: 0, createMandate: 0 };
   let approvedAmount = 0n;
   let deposited = 0n;
   const evaluators = new Set<string>();
@@ -180,17 +182,23 @@ export async function mandate(ctx: Ctx) {
       if (to === factory) {
         const d = decodeFunctionData({ abi: vaultFactoryAbi, data: tx.data });
         if (d.functionName !== "createVault") problems.push(`${at}: factory.${d.functionName}`);
+        else count.createVault++;
       } else if (to === token) {
         const d = decodeFunctionData({ abi: erc20Abi, data: tx.data });
         if (d.functionName !== "approve" || lower(String(d.args[0])) !== vault)
           problems.push(`${at}: token call other than approve(your vault)`);
-        else approvedAmount = d.args[1] as bigint;
+        else {
+          count.approve++;
+          approvedAmount = d.args[1] as bigint;
+        }
       } else if (to === vault) {
         const d = decodeFunctionData({ abi: fedoraVaultAbi, data: tx.data });
         const args = d.args as readonly unknown[];
-        if (d.functionName === "deposit") deposited = args[0] as bigint;
-        else if (d.functionName === "createMandate") {
-          created = true;
+        if (d.functionName === "deposit") {
+          count.deposit++;
+          deposited = args[0] as bigint;
+        } else if (d.functionName === "createMandate") {
+          count.createMandate++;
           const m = args[1] as Record<string, bigint | string>;
           if (args[0] !== prep.mandateId) problems.push(`${at}: another mandate id`);
           if (lower(String(m.agent)) !== lower(agent)) problems.push(`${at}: agent ${m.agent}`);
@@ -222,7 +230,15 @@ export async function mandate(ctx: Ctx) {
       problems.push(`${at}: calldata does not decode`);
     }
   }
-  if (!created) problems.push("no createMandate transaction");
+  if (count.createMandate !== 1)
+    problems.push(`${count.createMandate} createMandate transactions; expected exactly 1`);
+  if (count.createVault > 1) problems.push(`${count.createVault} createVault transactions`);
+  if (count.approve > 1 || count.deposit > 1)
+    problems.push(
+      `${count.approve} approve and ${count.deposit} deposit transactions; at most 1 each`,
+    );
+  if (deposit > 0n && (count.approve !== 1 || count.deposit !== 1))
+    problems.push("the deposit needs exactly one approve and one deposit");
   if (approved.size !== expected.size) problems.push("not every named service version is approved");
   if (approvedAmount !== deposited || deposited !== deposit)
     problems.push("the approve and deposit amounts differ from --deposit");

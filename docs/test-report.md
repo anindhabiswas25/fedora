@@ -1,8 +1,8 @@
 # Test report (Step 8, launch)
 
 Every suite, what it proves, and the result of the last full run (2026-12-05, branch `step-8-launch`).
-Nothing below runs against QDay Aevum: the live deployment waits on faucet funding. Everything that needs a
-chain runs on Anvil (chain 31337) with `--hardfork shanghai`, the EVM target Aevum accepts.
+The suites run on Anvil (chain 31337) with `--hardfork shanghai`, the EVM target Aevum accepts. The
+deployment, smoke jobs and the full demo also ran on QDay Aevum itself: `docs/aevum-deployment.md`.
 
 | Suite | Command | Result |
 | --- | --- | --- |
@@ -14,6 +14,7 @@ chain runs on Anvil (chain 31337) with `--hardfork shanghai`, the EVM target Aev
 | Aevum opcode check (no TSTORE, MCOPY, BLOBHASH) | `pnpm contracts:opcodes` | clean |
 | Integration (Postgres, Redis, Anvil, the real services) | `pnpm test:integration` | **68 passed**, 7 files |
 | Devnet demo (Docker Compose, every service in its own container) | `docker compose run --rm --use-aliases demo` | see below |
+| Live run on QDay Aevum (real tUSD8, real chain time) | `docker compose -f compose.aevum.yaml --profile live run --rm --use-aliases live` | passed, 535 s (`docs/aevum-deployment.md`) |
 
 `pnpm check` runs everything except the integration suite and the demo, which need Docker.
 
@@ -37,10 +38,10 @@ chain runs on Anvil (chain 31337) with `--hardfork shanghai`, the EVM target Aev
 
 | File | Tests | What it proves |
 | --- | ---: | --- |
-| `apps/api/test-integration/control-plane.test.ts` | 20 | identity, registry, targets, mandates, quotes; tenant isolation (cross-tenant reads are 404 and audited) |
+| `apps/api/test-integration/control-plane.test.ts` | 20 | identity, registry (a repeated provider registration names the existing one), targets, mandates, quotes; tenant isolation (cross-tenant reads are 404 and audited) |
 | `apps/orchestrator/test-integration/e2e.test.ts` | 14 | the funded job loop: index, dispatch, deliver, evaluate, settle, claim; reorg rollback |
 | `apps/orchestrator/test-integration/hardening.test.ts` | 12 | T-SEC01–04, 06 and T-OP02–04, the §25 edge cases |
-| `apps/cli/test-integration/demo.test.ts` | 10 | the demo flow from the CLI: register, worker credentials, **real qualification on the provider's own worker**, `org` / `target` / `mandate` (a tampered prepared transaction is refused and nothing is signed), quote, fund through the scoped signer, receipt, the agent with human approval, readable denials, permissionless `expire --claim` |
+| `apps/cli/test-integration/demo.test.ts` | 10 | the demo flow from the CLI: register, worker credentials, **real qualification on the provider's own worker**, `org` / `target` / `mandate` (a tampered agent and a duplicated deposit are both refused and nothing is signed), quote, fund through the scoped signer, receipt, the agent with human approval, readable denials, permissionless `expire --claim` |
 | `apps/evaluator/test-integration/settlement.test.ts` | 7 | on-chain verdicts: ACCEPT, REJECT, INCONCLUSIVE never on chain |
 | `apps/evaluator/test-integration/qualify.test.ts` | 4 | first-party measured in-process; **a third-party version measured on its own worker through trials; a worker that fabricates "all passed" is recorded FAILED** (0 of its known defects detected); the trial routes refuse a wrong subject, other tenants, forged signatures, mismatched files and a second delivery |
 | `apps/orchestrator/test-integration/chaos.test.ts` | 1 | T-OP01: services killed mid-flight, every job settles exactly once |
@@ -71,7 +72,6 @@ SHA-256 instead of being downloaded by forge at build time.
 
 ## What is not tested here
 
-- QDay Aevum itself: deployment, finality and gas on the real network (waits on faucet funding; the fork
-  rehearsal `pnpm contracts:rehearse` covers the deployment on a fork of live Aevum).
+- Aevum under load or over days: the live run is one pass; L1 finality (~75 min) is recorded, not waited for.
 - An independent audit or penetration test (none has been done).
 - Load: no throughput or concurrency targets were measured.

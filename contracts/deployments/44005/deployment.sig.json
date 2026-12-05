@@ -1,0 +1,6 @@
+{
+  "signer": "0x439E109D42f9a75a0d0f8C8D83B2e20DC42dbf8f",
+  "scheme": "EIP-191 personal_sign over keccak256(deployment.json bytes)",
+  "message": "0xca86e0efea48f69f3a2ba77b69c29f1b8cf3e0e447aec89bbe9fdac89af817bf",
+  "signature": "0xaf9cf746179b3ce64567c669846bed2695f5693b3f2a2b5ac38fe77be90f1a0b7988f4ad14d0ab8cae0ba4149ccb58199f228991c955892afa947e3ff1003c001c"
+}

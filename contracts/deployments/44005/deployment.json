@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "1.0",
+  "label": "44005",
+  "chainId": 44005,
+  "rpc": "https://rpc-test.qday.info",
+  "explorer": "https://explorer-test.qday.info",
+  "token": "0x456569838f1d43009A91ebA4263147Afd7233483",
+  "platformFeeRecipient": "0x72A7b66020d7cC66CaB33d87AA0247997224A3D5",
+  "deployer": "0x439E109D42f9a75a0d0f8C8D83B2e20DC42dbf8f",
+  "contracts": {
+    "JobEscrow": {
+      "address": "0x9fbbaf8ed801b1a971fc1dc2e84ba3cee0e10f87",
+      "tx": "0xe59ca3a5ad7fbe176566609648b177c384eeab5ccd796e5ace0764328572d931",
+      "block": 4957110,
+      "gasUsed": 1841209,
+      "runtimeCodeKeccak": "0x97a6fcf90be0b64be6cadb7f4f4da678f4440da5c08a014bfc8c86002daeab39",
+      "abiSha256": "82180c79066646eb17f157080e98a6fc873dc2975cc7d8cbc953da2e932c0562"
+    },
+    "VaultFactory": {
+      "address": "0x6c02d4d24b497685cf054f99c8acfcc0f2a95a1a",
+      "tx": "0x30bbc22c4ef1a8dd7dae31e7747594edb994885a71ce3041b9f48ecab49f9d25",
+      "block": 4957112,
+      "gasUsed": 2267459,
+      "runtimeCodeKeccak": "0x678b2227987cf46c248465cdaf01dafcde3245f9ff765ec78123c0775a5889fa",
+      "abiSha256": "21881d91c75eb8966c243dc433941061ebd2a33206583f9cc7afeef2a6ece5e1"
+    }
+  },
+  "calls": [
+    {
+      "function": "bindFactory(address)",
+      "to": "0x9fbbaf8ed801b1a971fc1dc2e84ba3cee0e10f87",
+      "tx": "0x8f399bc385ec2f8d0e0879070a80832aa8248acbe10c5e25ea4c546c224b3fa2",
+      "block": 4957116,
+      "gasUsed": 49297
+    }
+  ],
+  "compiler": {
+    "solc": "0.8.37",
+    "evmVersion": "shanghai",
+    "optimizerRuns": 200
+  },
+  "gitCommit": "a1ea24c72aeb940d8fbf78f508ad86d9e077cd4b",
+  "contractsSourceDirty": false,
+  "createdAt": "2026-12-05T17:06:47Z"
+}

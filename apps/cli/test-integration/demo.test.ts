@@ -269,6 +269,29 @@ describe("Step 6 exit gate: the demo flow runs from the CLI", () => {
       await P.s.publicClient.getTransactionCount({ address: P.s.accounts.ownerA.address }),
     ).toBe(nonce);
 
+    // A hostile API repeats the deposit: each amount matches --deposit, but the set would deposit twice.
+    const doubled = (async (url: string, init?: RequestInit) => {
+      const r = await fetch(url, init);
+      if (!String(url).endsWith("/v1/mandates/prepare")) return r;
+      const body = (await r.json()) as { transactions: { data: string }[] };
+      const dep = body.transactions.find((t) => t.data.startsWith("0xb6b55f25")); // deposit(uint256)
+      if (dep) body.transactions.push({ ...dep });
+      return new Response(JSON.stringify(body), { status: r.status, headers: r.headers });
+    }) as typeof fetch;
+    const errs2: string[] = [];
+    expect(
+      await runCli(
+        args,
+        { ...env, ...owner },
+        { out: () => {}, err: (l) => errs2.push(l) },
+        doubled,
+      ),
+    ).toBe(64);
+    expect(errs2.join("\n")).toMatch(/refused: 1 approve and 2 deposit transactions/);
+    expect(
+      await P.s.publicClient.getTransactionCount({ address: P.s.accounts.ownerA.address }),
+    ).toBe(nonce);
+
     const m = await cli(args, owner);
     expect(m.code, m.err).toBe(0);
     const made = json(m);

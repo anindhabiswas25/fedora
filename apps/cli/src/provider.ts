@@ -1,6 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { createBuyerClient } from "@fedora/buyer-sdk";
+import { createBuyerClient, FedoraApiError } from "@fedora/buyer-sdk";
 import { serviceVersionHash } from "@fedora/qday";
 import type { ServiceManifest } from "@fedora/schemas";
 import type { Hex } from "viem";
@@ -64,11 +64,16 @@ export async function register(ctx: Ctx) {
   }
   const pc = c;
   if (!state.providerId) {
-    state.providerId = (
-      await pc.call<{ id: string }>("POST", "/providers", {
-        displayName: flag(ctx, "name") ?? "Provider",
-      })
-    ).id;
+    // Resumable without the state file: an organization has one provider profile; reuse it.
+    state.providerId = await pc
+      .call<{ id: string }>("POST", "/providers", { displayName: flag(ctx, "name") ?? "Provider" })
+      .then((r) => r.id)
+      .catch((e: unknown) => {
+        const existing =
+          e instanceof FedoraApiError && e.code === "STATE_CONFLICT" && e.details?.providerId;
+        if (typeof existing === "string") return existing;
+        throw e;
+      });
     await save();
     say(`provider ${state.providerId}`);
   }

@@ -230,6 +230,13 @@ describe("provider onboarding (exit gate: register, prove endpoint, publish mani
     });
     expect(p.status).toBe(201);
     st.providerId = p.body.id;
+    // A second registration (e.g. a client that lost its state) is refused and names the existing one.
+    const again = await call("POST", "/v1/providers", {
+      token: st.providerToken,
+      body: { displayName: "Provider P" },
+    });
+    expect(again.status).toBe(409);
+    expect(again.body.details.providerId).toBe(st.providerId);
 
     const ch = await call("POST", `/v1/providers/${st.providerId}/challenge`, {
       token: st.providerToken,

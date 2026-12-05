@@ -94,8 +94,15 @@ export async function registryRoutes(app: FastifyInstance, ctx: AppContext) {
         const rows =
           await tx`INSERT INTO providers (id, org_id, display_name) VALUES (${id}, ${t.orgId}, ${displayName})
                               ON CONFLICT (org_id) DO NOTHING RETURNING id`;
-        if (rows.length === 0)
-          throw new FedoraError("STATE_CONFLICT", "this organization already has a provider");
+        if (rows.length === 0) {
+          // The caller's own organization: naming its provider lets a client resume a registration.
+          const [existing] = await tx<
+            { id: string }[]
+          >`SELECT id FROM providers WHERE org_id = ${t.orgId}`;
+          throw new FedoraError("STATE_CONFLICT", "this organization already has a provider", {
+            providerId: existing?.id,
+          });
+        }
         await audit(tx, {
           orgId: t.orgId,
           actorId: t.principalId,
