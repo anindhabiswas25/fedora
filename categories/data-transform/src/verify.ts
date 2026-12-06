@@ -82,6 +82,26 @@ export async function verifyDataTransform(
       ...(ok || !detail ? {} : { detail }),
     });
 
+  // Bound the work before parsing: the verifier runs synchronously and a time budget cannot interrupt it,
+  // so a delivery far larger than the recomputation is rejected unread.
+  const limit = (expectedBytes: number) => 2 * expectedBytes + 65_536;
+  const sizes: [string, number][] = [
+    [OUTPUT_FILE, new TextEncoder().encode(expected.csv).length],
+    [MAPPING_FILE, canonicalize(expected.mapping).length * 4],
+    [REPORT_FILE, canonicalize(expected.report).length * 4],
+  ];
+  const oversized = sizes.find(([name, n]) => (ctx.files.get(name)?.length ?? 0) > limit(n));
+  if (oversized) {
+    add(
+      "dt.rows",
+      false,
+      "ROW_CONSERVATION",
+      [oversized[0]],
+      `${oversized[0]} is far larger than the recomputation`,
+    );
+    return { decision: "REJECT", reasonCode: "ROW_CONSERVATION", checks };
+  }
+
   let deliveredCsv: string;
   let report: unknown;
   let mapping: unknown;
@@ -119,19 +139,28 @@ export async function verifyDataTransform(
   // Row conservation by key: nothing dropped, nothing duplicated, nothing added (D-02).
   const sameHeader = canonicalize(header) === canonicalize(expected.header);
   const keyIdx = input.recipe.keyColumns.map((k) => expected.header.indexOf(k));
-  const keys = (rs: string[][]) =>
-    rs.map((r) => canonicalize(keyIdx.map((i) => r[i] ?? null))).sort();
-  const want = keys(expected.rows);
-  const got = sameHeader ? keys(rows) : [];
-  const missing = want.filter((k) => !got.includes(k)).length;
-  const extra = got.length - (want.length - missing);
+  // Multiset of keys, counted in linear time.
+  const keyCounts = (rs: string[][]) => {
+    const m = new Map<string, number>();
+    for (const r of rs) {
+      const k = canonicalize(keyIdx.map((i) => r[i] ?? null));
+      m.set(k, (m.get(k) ?? 0) + 1);
+    }
+    return m;
+  };
+  const want = keyCounts(expected.rows);
+  const got = sameHeader ? keyCounts(rows) : new Map<string, number>();
+  let missing = 0;
+  let extra = 0;
+  for (const [k, n] of want) missing += Math.max(0, n - (got.get(k) ?? 0));
+  for (const [k, n] of got) extra += Math.max(0, n - (want.get(k) ?? 0));
   add(
     "dt.rows",
-    sameHeader && canonicalize(got) === canonicalize(want),
+    sameHeader && missing === 0 && extra === 0,
     "ROW_CONSERVATION",
     [OUTPUT_FILE],
     sameHeader
-      ? `${missing} expected record(s) missing, ${Math.max(extra, 0)} unexpected or duplicated`
+      ? `${missing} expected record(s) missing, ${extra} unexpected or duplicated`
       : "header differs",
   );
 

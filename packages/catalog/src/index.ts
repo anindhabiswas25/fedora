@@ -145,7 +145,7 @@ export const CATEGORY_CATALOG: readonly CatalogEntry[] = [
       "data-transform-v1",
     ),
     6,
-    "categories/data-transform/test (conformance: 15 gold cases, determinism, tamper; TypeScript and Python " +
+    "categories/data-transform/test (conformance: 16 gold cases, determinism, tamper; TypeScript and Python " +
       "implementations agree on 403 inputs); apps/orchestrator/test-integration/e2e-v2.test.ts (settled locally); " +
       "docs/release-evidence/step-6-data-transform.md",
   ),
@@ -275,7 +275,7 @@ export const REVIEWED_PROFILES = [
     plugin: dataTransformPlugin,
     initialStatus: "tested_local" as const,
     initialEvidence:
-      "categories/data-transform/test/conformance.test.ts (15 gold cases, determinism and tamper cases); " +
+      "categories/data-transform/test/conformance.test.ts (16 gold cases, determinism and tamper cases); " +
       "categories/data-transform/test/cross-impl.test.ts; docs/release-evidence/step-6-data-transform.md",
   },
 ] as const;

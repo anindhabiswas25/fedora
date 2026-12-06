@@ -9,7 +9,7 @@ describe("data-transform-v1 plugin conformance (TR-01, D-01, D-02)", () => {
       implementationFiles: IMPLEMENTATION_FILES,
     });
     expect(report.failures).toEqual([]);
-    expect(report.cases).toHaveLength(15);
+    expect(report.cases).toHaveLength(16);
     expect(report.cases.filter((c) => c.decision === "ACCEPT").map((c) => c.id)).toEqual([
       "honest-customers",
       "honest-products",

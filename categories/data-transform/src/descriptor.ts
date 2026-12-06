@@ -29,12 +29,12 @@ export const DATA_TRANSFORM_V1: ProfileVersionDocument = {
   requiredArtifacts: ["output.csv", "mapping.json", "report.json"],
   allowedOperations: ["transform"],
   qualification: {
-    goldSetHash: "sha256:a351689fc0203b1916214894b0ebb59c285724571d0409d0c8d2d4ae3acb6ff9",
+    goldSetHash: "sha256:e4e0426cee860bc4a417efe6e5cb545e0cc79a29cbb23dc738149380312f27ed",
     minCases: 12,
     minRepeats: 2,
   },
   implementation: {
     package: "@fedora/category-data-transform",
-    codeHash: "sha256:d6f0befb6af9167d4495be0d56900895de09cb305727fde01ae932e26fc69654",
+    codeHash: "sha256:435f28a1212e567bf67454cfb9e8d9202b6be25915ad02e8bbfd81a6bbf72151",
   },
 };

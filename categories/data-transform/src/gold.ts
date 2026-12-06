@@ -250,6 +250,26 @@ export function dataTransformGoldCases(): GoldCase<DataTransformEnvironment>[] {
           },
         })),
     ),
+    gold(
+      "oversized-output",
+      "an output far larger than the dataset is rejected unread",
+      "REJECT",
+      "ROW_CONSERVATION",
+      () =>
+        request(CUSTOMERS, "oversized-output", (h) => ({
+          files: csv(h, [
+            ...h.rows,
+            ...Array.from({ length: 20_000 }, (_, i) => [
+              String(900000 + i),
+              "x@y.z",
+              "x",
+              "US",
+              "2026-01-01",
+              "",
+            ]),
+          ]),
+        })),
+    ),
     gold("malformed-report", "report.json is not a report", "REJECT", "MALFORMED_OUTPUT", () =>
       request(PRODUCTS, "malformed-report", () => ({
         files: { [REPORT_FILE]: utf8('{"rows":"all good"}') },
