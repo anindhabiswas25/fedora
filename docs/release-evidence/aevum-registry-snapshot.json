@@ -1,7 +1,7 @@
 {
   "type": "fedora.registry-snapshot",
   "schemaVersion": "1.0",
-  "takenAt": "2026-12-06T22:06:27Z",
+  "takenAt": "2026-12-06T22:30:10Z",
   "chainIds": [
     44005
   ],
@@ -38,9 +38,9 @@
     },
     {
       "categoryId": "documents.extract",
-      "status": "planned",
-      "evidence": null,
-      "updatedAt": "2026-12-06T10:56:43Z"
+      "status": "tested_aevum",
+      "evidence": "docs/release-evidence/aevum-smoke-monitor-documents.md (Aevum 44005, 2026-12-07: accepted and rejected jobs settled and claimed; audit export 0 discrepancies at block 5061397)",
+      "updatedAt": "2026-12-06T22:29:59Z"
     },
     {
       "categoryId": "enterprise.private",
@@ -50,9 +50,9 @@
     },
     {
       "categoryId": "operations.monitor",
-      "status": "planned",
-      "evidence": null,
-      "updatedAt": "2026-12-06T10:56:43Z"
+      "status": "tested_aevum",
+      "evidence": "docs/release-evidence/aevum-smoke-monitor-documents.md (Aevum 44005, 2026-12-07: accepted and rejected jobs settled and claimed; audit export 0 discrepancies at block 5061397)",
+      "updatedAt": "2026-12-06T22:29:59Z"
     },
     {
       "categoryId": "operations.workflow",
@@ -139,8 +139,8 @@
       "profileId": "document-grounding-v1",
       "version": "1.0.0",
       "hash": "0xfc9133cb673468f7b033f242ae079101f8ef6b33c52661a85e65d5f286f6d50c",
-      "status": "tested_local",
-      "evidence": "categories/documents-extract/test (21 gold cases; TypeScript and Python agree on 406 invoices); docs/release-evidence/step-9-review.md"
+      "status": "tested_aevum",
+      "evidence": "docs/release-evidence/aevum-smoke-monitor-documents.md (Aevum 44005, 2026-12-07: accepted and rejected jobs settled and claimed; audit export 0 discrepancies at block 5061397)"
     },
     {
       "profileId": "human-review-v1",
@@ -153,8 +153,8 @@
       "profileId": "monitor-check-v1",
       "version": "1.0.0",
       "hash": "0xa3f3acd42c84876727af17f5f5d75726f533a8ca01f6fb5ab745f28f888c6a06",
-      "status": "tested_local",
-      "evidence": "categories/operations-monitor/test (12 gold cases; real staging fixture up and down); docs/release-evidence/step-11-operations.md"
+      "status": "tested_aevum",
+      "evidence": "docs/release-evidence/aevum-smoke-monitor-documents.md (Aevum 44005, 2026-12-07: accepted and rejected jobs settled and claimed; audit export 0 discrepancies at block 5061397)"
     },
     {
       "profileId": "research-source-v1",
@@ -211,6 +211,26 @@
       "version": "1.0.0",
       "serviceVersionHash": "0x5f506bd5c14ca11c77e028aedb1b72d3daca9e2ea6eadd95bfa0a3ea430504a7",
       "publishedAt": "2026-12-06T11:46:37Z"
+    },
+    {
+      "categoryId": "operations.monitor",
+      "status": "ACTIVE",
+      "schemaVersion": "2.0",
+      "runtimeTier": "external",
+      "operator": "Provider",
+      "version": "1.0.0",
+      "serviceVersionHash": "0x446fbdd3488a2eddc5375bccc87cacd6e8b28b77139478dd36613f01ae71dd7c",
+      "publishedAt": "2026-12-06T22:14:04Z"
+    },
+    {
+      "categoryId": "documents.extract",
+      "status": "ACTIVE",
+      "schemaVersion": "2.0",
+      "runtimeTier": "external",
+      "operator": "Provider",
+      "version": "1.0.0",
+      "serviceVersionHash": "0xd0870f5f8d63d62ae8ddd8ebb6d2bfb373415bf836a7d5a37065d9c8d9ba41af",
+      "publishedAt": "2026-12-06T22:17:55Z"
     }
   ],
   "jobs": [
@@ -269,6 +289,34 @@
       "count": 1,
       "lastFinalTx": "0xc2d18a109a430d206487fef667ea4b3973d9c11061030f500303ea032a4b26b1",
       "lastFinalAt": 1796555356
+    },
+    {
+      "categoryId": "documents.extract",
+      "status": "COMPLETED",
+      "count": 1,
+      "lastFinalTx": "0x015abcdc3603082461b3fe2a88915840e3d40bdcf71ec6ed267c62ab0615b89d",
+      "lastFinalAt": 1796595897
+    },
+    {
+      "categoryId": "documents.extract",
+      "status": "REJECTED",
+      "count": 1,
+      "lastFinalTx": "0xc4363f433d144f6509f88d09d4504a8fbd65ebc6169741a77a3dd7b5392991c5",
+      "lastFinalAt": 1796595951
+    },
+    {
+      "categoryId": "operations.monitor",
+      "status": "COMPLETED",
+      "count": 1,
+      "lastFinalTx": "0x25970b630d856eab10a9665d34cbbeb279bd80fb059c04a2982edffea0c1f9c8",
+      "lastFinalAt": 1796596010
+    },
+    {
+      "categoryId": "operations.monitor",
+      "status": "REJECTED",
+      "count": 1,
+      "lastFinalTx": "0xf43741e9d13715b5b171d8164fff5d42b50719ea26c180d83e4f1338e50dc344",
+      "lastFinalAt": 1796596065
     },
     {
       "categoryId": "software.api",
