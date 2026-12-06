@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "1.0",
+  "settlementMode": "dispute-v1",
+  "audited": false,
+  "scope": "testnet-only",
+  "label": "44005",
+  "chainId": 44005,
+  "rpc": "https://rpc-test.qday.info",
+  "token": "0x456569838f1d43009A91ebA4263147Afd7233483",
+  "platformFeeRecipient": "0x72A7b66020d7cC66CaB33d87AA0247997224A3D5",
+  "arbitrator": "0xed8330cAd8Ef0c7Bc36Ce8caFBAd77cb77228Af8",
+  "challengeWindowSeconds": 900,
+  "resolutionWindowSeconds": 1800,
+  "deployer": "0x439E109D42f9a75a0d0f8C8D83B2e20DC42dbf8f",
+  "contracts": {
+    "DisputeEscrow": {
+      "address": "0x6a26c33358a3682f91d9a7fe2426a2847fd9bbf3",
+      "tx": "0xcbc8c2d1999d58bc975ab1e879bdc2667ca3dbba29c26f51212db05249ddf16c",
+      "block": 5043172,
+      "gasUsed": 2398662,
+      "runtimeCodeKeccak": "0x88456075f2d1b924fc5bf50084822e8d1491edbd2cdaccb79aefc515e3aa0687"
+    },
+    "VaultFactory": {
+      "address": "0x2aba7d326c14d0082d91bad8ab3d170c84f8d234",
+      "tx": "0xec16e8b203b28124d2467c47e0d2ee8cf8e5ce203c4f5376e7ecb89e06ed3ef2",
+      "block": 5043176,
+      "gasUsed": 2267503,
+      "runtimeCodeKeccak": "0x4618b3115a5b3f93e52d76539b94a0990f2f4eb45e7a5cee8500e0a7969088b0"
+    }
+  },
+  "calls": [
+    {
+      "function": "bindFactory(address)",
+      "tx": "0x4592ff94b4c063922396d84db1335d3f95b7c51dd01e88fbb9411dcbad0ebfd4",
+      "block": 5043178
+    }
+  ]
+}

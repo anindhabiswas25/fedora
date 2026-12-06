@@ -11,6 +11,7 @@ const contracts = [
   ["jobEscrowAbi", "JobEscrow"],
   ["fedoraVaultAbi", "FedoraVault"],
   ["vaultFactoryAbi", "VaultFactory"],
+  ["disputeEscrowAbi", "DisputeEscrow"],
 ] as const;
 
 let out =
