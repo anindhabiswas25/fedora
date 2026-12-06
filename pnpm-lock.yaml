@@ -170,6 +170,30 @@ importers:
         specifier: workspace:*
         version: link:../../packages/test-fixtures
 
+  apps/gateway:
+    dependencies:
+      '@fedora/category-enterprise-private':
+        specifier: workspace:*
+        version: link:../../categories/enterprise-private
+      '@fedora/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@fedora/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      '@fedora/provider-sdk':
+        specifier: workspace:*
+        version: link:../../packages/provider-sdk-ts
+      '@fedora/qday':
+        specifier: workspace:*
+        version: link:../../packages/qday
+      '@fedora/schemas':
+        specifier: workspace:*
+        version: link:../../packages/schemas
+      viem:
+        specifier: 2.58.8
+        version: 2.58.8(typescript@7.0.2)(zod@4.6.7)
+
   apps/indexer:
     dependencies:
       '@fedora/api':
@@ -233,6 +257,9 @@ importers:
       '@fedora/buyer-sdk':
         specifier: workspace:*
         version: link:../../packages/buyer-sdk-ts
+      '@fedora/gateway':
+        specifier: workspace:*
+        version: link:../gateway
       '@fedora/mcp':
         specifier: workspace:*
         version: link:../mcp
@@ -350,6 +377,24 @@ importers:
         version: 2.58.8(typescript@7.0.2)(zod@4.6.7)
 
   categories/documents-extract:
+    dependencies:
+      '@fedora/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@fedora/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      '@fedora/qday':
+        specifier: workspace:*
+        version: link:../../packages/qday
+      '@fedora/schemas':
+        specifier: workspace:*
+        version: link:../../packages/schemas
+      viem:
+        specifier: 2.58.8
+        version: 2.58.8(typescript@7.0.2)(zod@4.6.7)
+
+  categories/enterprise-private:
     dependencies:
       '@fedora/domain':
         specifier: workspace:*
@@ -545,6 +590,9 @@ importers:
       '@fedora/category-documents-extract':
         specifier: workspace:*
         version: link:../../categories/documents-extract
+      '@fedora/category-enterprise-private':
+        specifier: workspace:*
+        version: link:../../categories/enterprise-private
       '@fedora/category-operations-monitor':
         specifier: workspace:*
         version: link:../../categories/operations-monitor

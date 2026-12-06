@@ -12,6 +12,7 @@ import { humanReviewPlugin } from "@fedora/category-content-generate";
 import { dataProvenancePlugin } from "@fedora/category-data-retrieve";
 import { dataTransformPlugin } from "@fedora/category-data-transform";
 import { documentGroundingPlugin } from "@fedora/category-documents-extract";
+import { tenantPolicyPlugin } from "@fedora/category-enterprise-private";
 import { monitorCheckPlugin } from "@fedora/category-operations-monitor";
 import { researchSourcePlugin } from "@fedora/category-research-report";
 import { apiReplayPlugin } from "@fedora/category-software-api";
@@ -257,7 +258,7 @@ export const CATEGORY_CATALOG: readonly CatalogEntry[] = [
     ),
     11,
   ),
-  planned(
+  tested(
     category(
       "enterprise.private",
       "Private enterprise services",
@@ -266,7 +267,9 @@ export const CATEGORY_CATALOG: readonly CatalogEntry[] = [
       [["private.service", "Run a customer-approved private service."]],
       "tenant-policy-v1",
     ),
-    13,
+    14,
+    "categories/enterprise-private/test (11 gold cases); apps/gateway/test (E-02, local audit, no raw data leaves); " +
+      "apps/orchestrator/test-integration/e2e-gateway.test.ts (settled locally); docs/release-evidence/step-14-gateway.md",
   ),
 ];
 
@@ -364,6 +367,12 @@ export const REVIEWED_PROFILES = [
     initialEvidence:
       "categories/operations-monitor/test (12 gold cases; real staging fixture up and down); " +
       "docs/release-evidence/step-11-operations.md",
+  },
+  {
+    plugin: tenantPolicyPlugin,
+    initialStatus: "tested_local" as const,
+    initialEvidence:
+      "categories/enterprise-private/test (11 gold cases); apps/gateway/test; docs/release-evidence/step-14-gateway.md",
   },
   {
     plugin: agentBenchmarkPlugin,

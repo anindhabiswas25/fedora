@@ -13,6 +13,7 @@
     "@fedora/category-data-retrieve": "workspace:*",
     "@fedora/category-data-transform": "workspace:*",
     "@fedora/category-documents-extract": "workspace:*",
+    "@fedora/category-enterprise-private": "workspace:*",
     "@fedora/category-operations-monitor": "workspace:*",
     "@fedora/category-research-report": "workspace:*",
     "@fedora/category-software-api": "workspace:*",

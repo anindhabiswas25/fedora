@@ -753,6 +753,9 @@ export async function registryV2Routes(app: FastifyInstance, ctx: AppContext) {
             );
         }
         let initial: ProviderServiceState = "DRAFT";
+        // A private runtime (a customer gateway, Step 14) polls outward and has no endpoint to prove; its
+        // receipts are bound to the gateway key named in each agreement. It is ready to qualify at once.
+        if (!endpoint && manifest.runtime.tier === "private") initial = "ENDPOINT_VERIFIED";
         if (endpoint) {
           const [verified] = await tx`SELECT 1 FROM endpoint_challenges
                                        WHERE provider_id = ${svc.provider_id} AND origin = ${new URL(endpoint).origin}
@@ -962,7 +965,11 @@ export async function registryV2Routes(app: FastifyInstance, ctx: AppContext) {
       const qualificationId = newId("qual");
       const result = await sql.begin(async (tx) => {
         const v = await ownV2Version(tx, t.orgId, id);
-        if (!v.endpoint)
+        // A private runtime (a customer gateway, Step 14) is outbound-only by design: it has no endpoint,
+        // and its qualification result is recorded by the platform runner like any other.
+        const [rt] = await tx<{ runtime_tier: string | null }[]>`
+          SELECT runtime_tier FROM service_versions WHERE id = ${id}`;
+        if (!v.endpoint && rt?.runtime_tier !== "private")
           throw new FedoraError(
             "UNSUPPORTED_FEATURE",
             "qualifying a version without a provider endpoint needs the managed runtime, which is not built yet",

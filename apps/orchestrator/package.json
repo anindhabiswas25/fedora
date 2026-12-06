@@ -21,6 +21,7 @@
   },
   "devDependencies": {
     "@fedora/buyer-sdk": "workspace:*",
+    "@fedora/gateway": "workspace:*",
     "@fedora/mcp": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.2"
   }

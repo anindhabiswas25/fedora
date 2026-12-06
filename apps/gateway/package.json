@@ -1,0 +1,18 @@
+{
+  "name": "@fedora/gateway",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@fedora/category-enterprise-private": "workspace:*",
+    "@fedora/domain": "workspace:*",
+    "@fedora/plugin-sdk": "workspace:*",
+    "@fedora/provider-sdk": "workspace:*",
+    "@fedora/qday": "workspace:*",
+    "@fedora/schemas": "workspace:*",
+    "viem": "2.58.8"
+  }
+}
