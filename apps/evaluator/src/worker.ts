@@ -2,7 +2,6 @@ import type { ArtifactVault } from "@fedora/api/artifacts";
 import { audit, outbox } from "@fedora/api/audit";
 import type { Sql } from "@fedora/api/db";
 import { jobAgreementAny } from "@fedora/api/jobs";
-import { networkSources } from "@fedora/category-data-retrieve";
 import type { Sha256Label } from "@fedora/domain";
 import { canonicalize, newId } from "@fedora/domain";
 import { guardedGet } from "@fedora/netguard";
@@ -76,9 +75,6 @@ async function environmentFor(sql: Sql, profileId: string, quoteId: string, allo
       }),
     };
   }
-  // data-provenance-v1 refetches a sample from the agreement's own sources: public HTTPS only, unless this
-  // deployment explicitly allows private targets (local fixtures).
-  if (profileId === "data-provenance-v1") return { sources: networkSources({ allowPrivate }) };
   // Every other reviewed profile recomputes from the committed agreement and evidence alone: it gets no
   // host resources (no network, no buyer records). A profile that needed some would fail and abstain.
   return {};

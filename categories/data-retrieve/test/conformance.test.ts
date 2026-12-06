@@ -14,9 +14,15 @@ describe("data-provenance-v1 plugin conformance (TR-01, D-03)", () => {
 
   it("makes an unlicensed source ineligible before any quote (D-03)", () => {
     const input = {
-      sources: [{ sourceId: "scraped", baseUrl: "https://shop.example", license: "unknown" }],
+      sources: [
+        {
+          sourceId: "scraped",
+          baseUrl: "https://shop.example",
+          license: "unknown",
+          sourceKey: "0x000000000000000000000000000000000000dEaD",
+        },
+      ],
       query: { recordType: "price", fields: ["sku"], maxAgeSeconds: 3600, limit: 5 },
-      sampleSize: 1,
     };
     expect(payloadIssues(PROVENANCE_SCHEMAS.input, input).join(" ")).toMatch(/license/);
     expect(

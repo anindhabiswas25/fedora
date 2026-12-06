@@ -1,7 +1,7 @@
 /**
  * data-provenance-v1 payload schemas. Sources must be named in the agreement with a license the profile
- * accepts (owned, synthetic or an open license); anything else fails the input schema, so a request for an
- * unlicensed source is never quoted (D-03).
+ * accepts (owned, synthetic or an open license) and the address that signs their records; anything else
+ * fails the input schema, so a request for an unlicensed source is never quoted (D-03).
  */
 const id = { type: "string", pattern: "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$" } as const;
 const field = { type: "string", pattern: "^[a-z][a-z0-9_]{0,63}$" } as const;
@@ -13,7 +13,7 @@ export const PROVENANCE_SCHEMAS = {
   input: {
     type: "object",
     additionalProperties: false,
-    required: ["sources", "query", "sampleSize"],
+    required: ["sources", "query"],
     properties: {
       sources: {
         type: "array",
@@ -22,11 +22,13 @@ export const PROVENANCE_SCHEMAS = {
         items: {
           type: "object",
           additionalProperties: false,
-          required: ["sourceId", "baseUrl", "license"],
+          required: ["sourceId", "baseUrl", "license", "sourceKey"],
           properties: {
             sourceId: id,
             baseUrl: { type: "string", pattern: "^https?://[^\\s]{1,200}$" },
             license: { enum: [...LICENSES] },
+            /** The source's record-signing address: provenance is its EIP-191 signature on each recordHash. */
+            sourceKey: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" },
             attribution: { type: "string", maxLength: 200 },
           },
         },
@@ -47,7 +49,6 @@ export const PROVENANCE_SCHEMAS = {
           limit: { type: "integer", minimum: 1, maximum: 500 },
         },
       },
-      sampleSize: { type: "integer", minimum: 1, maximum: 20 },
     },
   },
   acceptance: { type: "object", additionalProperties: false, properties: {} },
@@ -65,7 +66,7 @@ export const PROVENANCE_SCHEMAS = {
         items: {
           type: "object",
           additionalProperties: false,
-          required: ["sourceId", "recordId", "updatedAt", "fields", "recordHash"],
+          required: ["sourceId", "recordId", "updatedAt", "fields", "recordHash", "signature"],
           properties: {
             sourceId: id,
             recordId: id,
@@ -76,6 +77,7 @@ export const PROVENANCE_SCHEMAS = {
               additionalProperties: { type: ["string", "number", "boolean", "null"] },
             },
             recordHash: hash,
+            signature: { type: "string", pattern: "^0x[0-9a-f]{130}$" },
           },
         },
       },
@@ -94,13 +96,12 @@ export const PROVENANCE_SCHEMAS = {
   subjectOutcome: {
     type: "object",
     additionalProperties: false,
-    required: ["records", "bySource", "oldestUpdatedAt", "sampled", "established", "notAssessed"],
+    required: ["records", "bySource", "oldestUpdatedAt", "established", "notAssessed"],
     properties: {
       records: { type: "integer", minimum: 0 },
       bySource: { type: "object", additionalProperties: { type: "integer", minimum: 0 } },
       oldestUpdatedAt: { type: ["integer", "null"] },
-      sampled: { type: "integer", minimum: 0 },
-      established: { const: ["license", "freshness", "provenance-of-sample"] },
+      established: { const: ["license", "freshness", "source-signature-on-every-record"] },
       notAssessed: { const: ["completeness", "accuracy-of-source-data"] },
     },
   },

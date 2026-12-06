@@ -111,9 +111,6 @@ importers:
       '@fedora/catalog':
         specifier: workspace:*
         version: link:../../packages/catalog
-      '@fedora/category-data-retrieve':
-        specifier: workspace:*
-        version: link:../../categories/data-retrieve
       '@fedora/category-software-api':
         specifier: workspace:*
         version: link:../../categories/software-api

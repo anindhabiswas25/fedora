@@ -11,14 +11,14 @@ export * from "./provenance.ts";
 export { datasetBytes, retrieve, summaryOf } from "./retrieve.ts";
 export { LICENSES, PROVENANCE_SCHEMAS } from "./schemas.ts";
 export {
-  inMemorySources,
-  networkSources,
+  signRecords,
   startSyntheticSource,
   syntheticPrices,
+  type UnsignedRecord,
 } from "./sources.ts";
-export type { ProvenanceEnvironment, SourceAccess } from "./verify.ts";
+export type { ProvenanceEnvironment } from "./verify.ts";
 
-/** The data-provenance-v1 profile plugin (category data.retrieve). Needs host access to the sources. */
+/** The data-provenance-v1 profile plugin (category data.retrieve). Offline: needs no host resources. */
 export const dataProvenancePlugin: ProfilePlugin<ProvenanceEnvironment> = {
   descriptor: DATA_PROVENANCE_V1,
   schemas: PROVENANCE_SCHEMAS as unknown as ProfilePlugin["schemas"],

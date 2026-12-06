@@ -1,22 +1,21 @@
 /**
- * Source access for data-provenance-v1: the source protocol, an in-memory source for gold cases, a network
- * adapter for the evaluator (netguard: public HTTPS only unless the deployment allows private fixtures),
- * and a synthetic source server for tests and demos. Not part of the profile's codeHash: the host owns
- * how sources are reached; the verifier only compares what comes back.
+ * Sources for data-provenance-v1: the source protocol, record signing (what a source does) and a synthetic
+ * signed source over HTTP for tests and demos. Not part of the profile's codeHash.
  *
- * Source protocol v1 (JSON):
- *   GET {baseUrl}/records/{recordType}          → { records: SourceRecord[] }  (sorted by id)
- *   GET {baseUrl}/records/{recordType}/{id}     → SourceRecord | 404
+ * Source protocol v1 (JSON). A source has a stable `sourceId` and a signing key; it signs each record's
+ * recordHash = sha256(JCS({sourceId, id, updatedAt, fields})) with EIP-191 and serves:
+ *   GET {baseUrl}/records/{recordType}        → { sourceId, records: SourceRecord[] }  (sorted by id)
+ *   GET {baseUrl}/records/{recordType}/{id}   → SourceRecord | 404
  */
 import { createServer, type Server } from "node:http";
-import { guardedGet } from "@fedora/netguard";
-import type { SourceRecord } from "./provenance.ts";
-import type { SourceAccess } from "./verify.ts";
+import type { Hex } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { recordHashOf, type SourceRecord } from "./provenance.ts";
 
-const enc = encodeURIComponent;
+export type UnsignedRecord = Omit<SourceRecord, "signature">;
 
 /** Synthetic product prices (invented), relative to a reference time `t`. */
-export function syntheticPrices(t: number): SourceRecord[] {
+export function syntheticPrices(t: number): UnsignedRecord[] {
   return [
     {
       id: "p-001",
@@ -46,65 +45,45 @@ export function syntheticPrices(t: number): SourceRecord[] {
   ];
 }
 
-/** An in-memory source set: baseUrl → recordType → records. */
-export function inMemorySources(
-  sources: Record<string, Record<string, SourceRecord[]>>,
-  unreachable: string[] = [],
-): SourceAccess {
-  return {
-    async fetchRecord(baseUrl, recordType, recordId) {
-      if (unreachable.includes(baseUrl)) return "UNREACHABLE";
-      const r = sources[baseUrl]?.[recordType]?.find((x) => x.id === recordId);
-      return r ? structuredClone(r) : "NOT_FOUND";
-    },
-  };
+/** What a source does: sign each record's recordHash with its key. */
+export async function signRecords(
+  sourceId: string,
+  key: Hex,
+  records: UnsignedRecord[],
+): Promise<SourceRecord[]> {
+  const account = privateKeyToAccount(key);
+  return Promise.all(
+    records.map(async (r) => ({
+      ...r,
+      signature: await account.signMessage({ message: recordHashOf(sourceId, r) }),
+    })),
+  );
 }
 
-/** The evaluator's network adapter. */
-export function networkSources(opts: { allowPrivate?: boolean } = {}): SourceAccess {
-  return {
-    async fetchRecord(baseUrl, recordType, recordId) {
-      const url = `${baseUrl.replace(/\/$/, "")}/records/${enc(recordType)}/${enc(recordId)}`;
-      const r = await guardedGet(url, {
-        timeoutMs: 5_000,
-        maxBytes: 65_536,
-        allowPrivate: opts.allowPrivate ?? false,
-      });
-      if (!r.ok) return "UNREACHABLE";
-      if (r.status === 404) return "NOT_FOUND";
-      if (r.status !== 200) return "UNREACHABLE";
-      try {
-        const v = JSON.parse(r.body.toString("utf8")) as SourceRecord;
-        if (
-          typeof v.id !== "string" ||
-          typeof v.updatedAt !== "number" ||
-          typeof v.fields !== "object"
-        )
-          return "UNREACHABLE";
-        return { id: v.id, updatedAt: v.updatedAt, fields: v.fields };
-      } catch {
-        return "UNREACHABLE";
-      }
-    },
-  };
-}
-
-/** A synthetic source over HTTP on 127.0.0.1 (tests and demos only). */
-export async function startSyntheticSource(records: Record<string, SourceRecord[]>): Promise<{
+/** A synthetic signed source over HTTP on 127.0.0.1 (tests and demos only). */
+export async function startSyntheticSource(
+  sourceId: string,
+  key: Hex,
+  records: Record<string, UnsignedRecord[]>,
+): Promise<{
   url: string;
+  sourceId: string;
+  address: string;
   records: Record<string, SourceRecord[]>;
   close(): Promise<void>;
 }> {
+  const signed: Record<string, SourceRecord[]> = {};
+  for (const [type, list] of Object.entries(records))
+    signed[type] = (await signRecords(sourceId, key, list)).sort((a, b) => (a.id < b.id ? -1 : 1));
   const server: Server = createServer((req, res) => {
     const m = /^\/records\/([^/?]+)(?:\/([^/?]+))?$/.exec(req.url ?? "");
-    const list = m ? records[decodeURIComponent(m[1] as string)] : undefined;
+    const list = m ? signed[decodeURIComponent(m[1] as string)] : undefined;
     res.setHeader("content-type", "application/json");
     if (req.method !== "GET" || !m || !list) {
       res.statusCode = 404;
       return res.end("{}");
     }
-    if (!m[2])
-      return res.end(JSON.stringify({ records: [...list].sort((a, b) => (a.id < b.id ? -1 : 1)) }));
+    if (!m[2]) return res.end(JSON.stringify({ sourceId, records: list }));
     const r = list.find((x) => x.id === decodeURIComponent(m[2] as string));
     if (!r) {
       res.statusCode = 404;
@@ -116,7 +95,9 @@ export async function startSyntheticSource(records: Record<string, SourceRecord[
   const port = (server.address() as { port: number }).port;
   return {
     url: `http://127.0.0.1:${port}`,
-    records,
+    sourceId,
+    address: privateKeyToAccount(key).address,
+    records: signed,
     close: () => new Promise((r) => server.close(() => r())),
   };
 }

@@ -13,7 +13,6 @@
   "dependencies": {
     "@fedora/api": "workspace:*",
     "@fedora/catalog": "workspace:*",
-    "@fedora/category-data-retrieve": "workspace:*",
     "@fedora/category-software-api": "workspace:*",
     "@fedora/domain": "workspace:*",
     "@fedora/netguard": "workspace:*",

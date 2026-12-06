@@ -29,12 +29,12 @@ export const DATA_PROVENANCE_V1: ProfileVersionDocument = {
   requiredArtifacts: ["dataset.json"],
   allowedOperations: ["retrieve"],
   qualification: {
-    goldSetHash: "sha256:65f60effd3cce451ab58a903f4443bffac557df5c66c5b5a6afa31fc9221b2a4",
+    goldSetHash: "sha256:13ca3d32872e7e08f2f79f670306568c7ce04b346a1064fafa69919b664d75d3",
     minCases: 12,
     minRepeats: 2,
   },
   implementation: {
     package: "@fedora/category-data-retrieve",
-    codeHash: "sha256:4f496fb8e2a7e2f7eb1f47b66c98c760acb2c1f467aac0219f5f5d81910f1f90",
+    codeHash: "sha256:eacbd487e16752c956fd80f6c05302a66d76a6ab6f5da875d31db04466ceb72d",
   },
 };

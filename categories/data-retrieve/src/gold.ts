@@ -1,12 +1,13 @@
 /**
- * data-provenance-v1 gold set. D-03: a stale record or one from an unlicensed source is rejected;
- * fabricated or altered records are caught by hash or by refetching a sample from the source.
+ * data-provenance-v1 gold set. D-03: a stale record or one from an unlicensed source is rejected; a record
+ * altered, invented or re-signed by anyone but its source fails the source-signature check.
  */
 import type { Hex32 } from "@fedora/domain";
 import { type EvaluationRequest, type GoldCase, profileRefOf } from "@fedora/plugin-sdk";
 import { termsHash } from "@fedora/qday";
 import type { AgreementV2 } from "@fedora/schemas";
 import { type Hex, keccak256, toBytes, toHex } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
 import { DATA_PROVENANCE_V1 } from "./descriptor.ts";
 import { buildProvenanceEvidence } from "./evidence.ts";
 import {
@@ -17,7 +18,7 @@ import {
   type SourceRecord,
 } from "./provenance.ts";
 import { datasetBytes, retrieve, summaryOf } from "./retrieve.ts";
-import { inMemorySources, syntheticPrices } from "./sources.ts";
+import { signRecords, syntheticPrices, type UnsignedRecord } from "./sources.ts";
 import type { ProvenanceEnvironment } from "./verify.ts";
 
 const fixed = (label: string): Hex => keccak256(toBytes(`fedora.gold.data-provenance-v1.${label}`));
@@ -26,9 +27,13 @@ const NOW = 1_800_000_000;
 const DEADLINE = NOW + 3600;
 const SHOP = "https://prices.example.test";
 const OPEN = "https://open-prices.example.test";
+const SHOP_KEY = fixed("key.acme-prices");
+const OPEN_KEY = fixed("key.open-prices");
+const OTHER_KEY = fixed("key.someone-else");
+const keyAddr = (k: Hex) => privateKeyToAccount(k).address;
 
 const shop = syntheticPrices(DEADLINE);
-const open: SourceRecord[] = [
+const open: UnsignedRecord[] = [
   {
     id: "o-100",
     updatedAt: DEADLINE - 50,
@@ -40,10 +45,18 @@ const open: SourceRecord[] = [
     fields: { sku: "MUG-06", region: "eu", price: "6.00", currency: "EUR" },
   },
 ];
-const SOURCES = { [SHOP]: { price: shop }, [OPEN]: { price: open } };
+/** Signed listings by sourceId, computed once. */
+let signed: Promise<Record<string, SourceRecord[]>> | null = null;
+const listingsSigned = () =>
+  (signed ??= (async () => ({
+    "acme-prices": await signRecords("acme-prices", SHOP_KEY, shop),
+    "open-prices": await signRecords("open-prices", OPEN_KEY, open),
+  }))());
 
 export const EU_PRICES: ProvenanceInput = {
-  sources: [{ sourceId: "acme-prices", baseUrl: SHOP, license: "owned" }],
+  sources: [
+    { sourceId: "acme-prices", baseUrl: SHOP, license: "owned", sourceKey: keyAddr(SHOP_KEY) },
+  ],
   query: {
     recordType: "price",
     filter: { region: "eu" },
@@ -51,20 +64,19 @@ export const EU_PRICES: ProvenanceInput = {
     maxAgeSeconds: 86_400,
     limit: 50,
   },
-  sampleSize: 20,
 };
 const TWO_SOURCES: ProvenanceInput = {
   sources: [
-    { sourceId: "acme-prices", baseUrl: SHOP, license: "synthetic" },
+    { sourceId: "acme-prices", baseUrl: SHOP, license: "synthetic", sourceKey: keyAddr(SHOP_KEY) },
     {
       sourceId: "open-prices",
       baseUrl: OPEN,
       license: "cc-by-4.0",
+      sourceKey: keyAddr(OPEN_KEY),
       attribution: "Open Prices (synthetic)",
     },
   ],
   query: { recordType: "price", fields: ["sku", "price"], maxAgeSeconds: 86_400, limit: 50 },
-  sampleSize: 3,
 };
 
 function agreementFor(input: ProvenanceInput, caseId: string): AgreementV2 {
@@ -104,26 +116,30 @@ function agreementFor(input: ProvenanceInput, caseId: string): AgreementV2 {
   };
 }
 
-const listings = (input: ProvenanceInput) =>
-  Object.fromEntries(
-    input.sources.map((s) => [s.sourceId, (SOURCES as any)[s.baseUrl].price as SourceRecord[]]),
-  );
+type Tamper = (
+  records: DeliveredRecord[],
+  all: Record<string, SourceRecord[]>,
+) =>
+  | Promise<{
+      records?: DeliveredRecord[];
+      bytes?: Uint8Array;
+      summary?: Record<string, unknown>;
+    }>
+  | {
+      records?: DeliveredRecord[];
+      bytes?: Uint8Array;
+      summary?: Record<string, unknown>;
+    };
 
-type Tamper = (records: DeliveredRecord[]) => {
-  records?: DeliveredRecord[];
-  bytes?: Uint8Array;
-  summary?: Record<string, unknown>;
-  environment?: ProvenanceEnvironment;
-};
-
-function request(
+async function request(
   input: ProvenanceInput,
   caseId: string,
   tamper: Tamper = () => ({}),
-): EvaluationRequest<ProvenanceEnvironment> {
+): Promise<EvaluationRequest<ProvenanceEnvironment>> {
   const agreement = agreementFor(input, caseId);
-  const honest = retrieve(input, listings(input), DEADLINE).records;
-  const t = tamper(structuredClone(honest));
+  const all = await listingsSigned();
+  const honest = retrieve(input, all, DEADLINE).records;
+  const t = await tamper(structuredClone(honest), all);
   const records = t.records ?? honest;
   const files = {
     [DATASET_FILE]:
@@ -141,12 +157,12 @@ function request(
     onChain: { evidenceHash: e.evidenceHash, termsHash: termsHash(agreement) },
     manifest: e.manifest,
     files,
-    environment: t.environment ?? { sources: inMemorySources(SOURCES) },
+    environment: {},
     now: NOW + 100,
   };
 }
 
-/** A record re-hashed after a change, so only the source can tell. */
+/** A record changed and re-hashed (its source signature no longer matches). */
 const rehash = (r: DeliveredRecord): DeliveredRecord => ({
   ...r,
   recordHash: recordHashOf(r.sourceId, {
@@ -155,23 +171,31 @@ const rehash = (r: DeliveredRecord): DeliveredRecord => ({
     fields: r.fields,
   }),
 });
-const staleShopRecord = (() => {
-  const r = shop.find((x) => x.id === "p-004") as SourceRecord;
-  return rehash({
-    sourceId: "acme-prices",
-    recordId: r.id,
-    updatedAt: r.updatedAt,
-    fields: r.fields,
-    recordHash: "",
-  });
-})();
+/** A record re-hashed and signed by `key`, which is not its source's. */
+async function resign(r: DeliveredRecord, key: Hex): Promise<DeliveredRecord> {
+  const h = rehash(r);
+  return { ...h, signature: await privateKeyToAccount(key).signMessage({ message: h.recordHash }) };
+}
+const asDelivered = (sourceId: string, r: SourceRecord): DeliveredRecord => ({
+  sourceId,
+  recordId: r.id,
+  updatedAt: r.updatedAt,
+  fields: r.fields,
+  recordHash: recordHashOf(sourceId, r),
+  signature: r.signature,
+});
+const byId = (all: Record<string, SourceRecord[]>, id: string) =>
+  asDelivered(
+    "acme-prices",
+    (all["acme-prices"] as SourceRecord[]).find((x) => x.id === id) as SourceRecord,
+  );
 
 const gold = (
   id: string,
   description: string,
   decision: "ACCEPT" | "REJECT" | "INCONCLUSIVE",
   reasonCode: string,
-  build: () => EvaluationRequest<ProvenanceEnvironment>,
+  build: () => Promise<EvaluationRequest<ProvenanceEnvironment>>,
 ): GoldCase<ProvenanceEnvironment> => ({
   id,
   description,
@@ -188,8 +212,12 @@ export function provenanceGoldCases(): GoldCase<ProvenanceEnvironment>[] {
       "DELIVERED",
       () => request(EU_PRICES, "honest-eu"),
     ),
-    gold("honest-two-sources", "two licensed sources, sample of three", "ACCEPT", "DELIVERED", () =>
-      request(TWO_SOURCES, "honest-two-sources"),
+    gold(
+      "honest-two-sources",
+      "two licensed sources, each signing its own records",
+      "ACCEPT",
+      "DELIVERED",
+      () => request(TWO_SOURCES, "honest-two-sources"),
     ),
     gold(
       "honest-nothing-fresh",
@@ -202,22 +230,30 @@ export function provenanceGoldCases(): GoldCase<ProvenanceEnvironment>[] {
           "honest-nothing-fresh",
         ),
     ),
-    gold("stale-record", "a record older than maxAgeSeconds (D-03)", "REJECT", "STALE_DATA", () =>
-      request(EU_PRICES, "stale-record", (rs) => ({ records: [...rs, staleShopRecord] })),
+    gold(
+      "stale-record",
+      "a genuine, signed record older than maxAgeSeconds (D-03)",
+      "REJECT",
+      "STALE_DATA",
+      () =>
+        request(EU_PRICES, "stale-record", (rs, all) => ({ records: [...rs, byId(all, "p-004")] })),
     ),
     gold(
       "unlicensed-source",
-      "a record from a source the agreement did not license (D-03)",
+      "a signed record from a source the agreement did not license (D-03)",
       "REJECT",
       "UNLICENSED_SOURCE",
       () =>
-        request(EU_PRICES, "unlicensed-source", (rs) => ({
-          records: [...rs, rehash({ ...(rs[0] as DeliveredRecord), sourceId: "scraped-shop" })],
+        request(EU_PRICES, "unlicensed-source", async (rs) => ({
+          records: [
+            ...rs,
+            await resign({ ...(rs[0] as DeliveredRecord), sourceId: "scraped-shop" }, OTHER_KEY),
+          ],
         })),
     ),
     gold(
       "fabricated-price",
-      "a price changed and re-hashed; the source disagrees",
+      "a price changed and re-hashed; the source never signed it",
       "REJECT",
       "PROVENANCE_MISMATCH",
       () =>
@@ -229,12 +265,25 @@ export function provenanceGoldCases(): GoldCase<ProvenanceEnvironment>[] {
     ),
     gold(
       "not-at-source",
-      "an invented record with a consistent hash",
+      "an invented record signed by the provider's own key",
       "REJECT",
       "PROVENANCE_MISMATCH",
       () =>
-        request(EU_PRICES, "not-at-source", (rs) => ({
-          records: [...rs, rehash({ ...(rs[0] as DeliveredRecord), recordId: "p-999" })],
+        request(EU_PRICES, "not-at-source", async (rs) => ({
+          records: [
+            ...rs,
+            await resign({ ...(rs[0] as DeliveredRecord), recordId: "p-999" }, OTHER_KEY),
+          ],
+        })),
+    ),
+    gold(
+      "resigned-dataset",
+      "every record re-signed by a key other than the source's",
+      "REJECT",
+      "PROVENANCE_MISMATCH",
+      () =>
+        request(EU_PRICES, "resigned-dataset", async (rs) => ({
+          records: await Promise.all(rs.map((r) => resign(r, OTHER_KEY))),
         })),
     ),
     gold(
@@ -249,35 +298,39 @@ export function provenanceGoldCases(): GoldCase<ProvenanceEnvironment>[] {
           ),
         })),
     ),
-    gold("off-filter", "a US record in an EU request", "REJECT", "QUERY_MISMATCH", () =>
-      request(EU_PRICES, "off-filter", (rs) => {
-        const r = shop.find((x) => x.id === "p-003") as SourceRecord;
-        return {
-          records: [
-            ...rs,
-            rehash({
-              sourceId: "acme-prices",
-              recordId: r.id,
-              updatedAt: r.updatedAt,
-              fields: r.fields,
-              recordHash: "",
-            }),
-          ],
-        };
-      }),
+    gold("off-filter", "a genuine US record in an EU request", "REJECT", "QUERY_MISMATCH", () =>
+      request(EU_PRICES, "off-filter", (rs, all) => ({ records: [...rs, byId(all, "p-003")] })),
     ),
     gold("duplicate", "the same record twice", "REJECT", "QUERY_MISMATCH", () =>
       request(EU_PRICES, "duplicate", (rs) => ({ records: [...rs, rs[0] as DeliveredRecord] })),
     ),
     gold("over-limit", "more records than the limit", "REJECT", "QUERY_MISMATCH", () =>
-      request({ ...EU_PRICES, query: { ...EU_PRICES.query, limit: 2 } }, "over-limit", () => ({
-        records: retrieve(EU_PRICES, listings(EU_PRICES), DEADLINE).records,
-      })),
+      request(
+        { ...EU_PRICES, query: { ...EU_PRICES.query, limit: 2 } },
+        "over-limit",
+        (_rs, all) => ({
+          records: retrieve(EU_PRICES, all, DEADLINE).records,
+        }),
+      ),
     ),
     gold("malformed-dataset", "dataset.json is not a dataset", "REJECT", "MALFORMED_OUTPUT", () =>
       request(EU_PRICES, "malformed-dataset", () => ({
         bytes: new TextEncoder().encode('{"rows":[]}'),
       })),
+    ),
+    gold(
+      "unsigned-record",
+      "a record delivered without its source signature",
+      "REJECT",
+      "MALFORMED_OUTPUT",
+      () =>
+        request(EU_PRICES, "unsigned-record", (rs) => ({
+          records: rs.map((r, i) => {
+            if (i !== 0) return r;
+            const { signature: _dropped, ...unsigned } = r;
+            return unsigned as DeliveredRecord;
+          }),
+        })),
     ),
     gold(
       "summary-lie",
@@ -288,30 +341,6 @@ export function provenanceGoldCases(): GoldCase<ProvenanceEnvironment>[] {
         request(EU_PRICES, "summary-lie", (rs) => ({
           summary: { records: rs.length + 5, sources: 1 },
         })),
-    ),
-    gold(
-      "source-unreachable",
-      "the source cannot be reached to check the sample",
-      "INCONCLUSIVE",
-      "SOURCE_UNAVAILABLE",
-      () =>
-        request(EU_PRICES, "source-unreachable", () => ({
-          environment: { sources: inMemorySources(SOURCES, [SHOP]) },
-        })),
-    ),
-    gold(
-      "source-changed",
-      "the source updated a record after delivery",
-      "INCONCLUSIVE",
-      "SOURCE_CHANGED",
-      () =>
-        request(EU_PRICES, "source-changed", (rs) => {
-          const newer = structuredClone(SOURCES);
-          const r = newer[SHOP].price.find((x) => x.id === rs[0]?.recordId) as SourceRecord;
-          r.updatedAt += 10;
-          r.fields = { ...r.fields, price: "21.00" };
-          return { environment: { sources: inMemorySources(newer) } };
-        }),
     ),
   ];
 }

@@ -183,6 +183,8 @@ function python(script: string, svHash: Hex): Promise<{ quotes: any; job: any }>
           CHAIN_ID: "31337",
           ESCROW: s.escrow,
           QUOTE_PRICES: JSON.stringify({ [svHash]: PRICE }),
+          // The local synthetic source is on 127.0.0.1: allowed for this test only.
+          ALLOW_PRIVATE_SOURCES: "1",
         },
       },
       (e, out, err) =>
@@ -286,7 +288,8 @@ beforeAll(async () => {
   await P.call("POST", `/v1/mandates/${prep.body.id}/sync`, { token: cust.ownerToken });
   st.mandateId = prep.body.mandateId;
   st.sp = await P.servicePrincipal(st.providerToken, ["provider:jobs", "provider:quotes:sign"]);
-  source = await startSyntheticSource({
+  // The source signs its own records; its key is named in the agreement.
+  source = await startSyntheticSource("acme-prices", `0x${"5a".repeat(32)}`, {
     price: syntheticPrices(Math.floor(Date.now() / 1000) + 300),
   });
 }, 240_000);
@@ -358,8 +361,14 @@ describe("C-01: compute.batch", () => {
 describe("D-03: data.retrieve", () => {
   const input = (): ProvenanceInput => ({
     ...EU_PRICES,
-    sources: [{ sourceId: "acme-prices", baseUrl: source.url, license: "synthetic" }],
-    sampleSize: 3,
+    sources: [
+      {
+        sourceId: "acme-prices",
+        baseUrl: source.url,
+        license: "synthetic",
+        sourceKey: source.address,
+      },
+    ],
   });
 
   it("an unlicensed source is ineligible: refused before any quote", async () => {
@@ -378,7 +387,7 @@ describe("D-03: data.retrieve", () => {
     );
   });
 
-  it("an honest Python retrieval from a live source is accepted, claiming no completeness", async () => {
+  it("an honest Python retrieval of signed records is accepted, claiming no completeness", async () => {
     const i = intent(
       "data.retrieve",
       ["data.retrieve"],
@@ -397,8 +406,7 @@ describe("D-03: data.retrieve", () => {
     expect(r.outcome).toMatchObject({ settlementPath: "ACCEPTED", deliveryVerdict: "ACCEPT" });
     expect(r.outcome.subjectOutcome).toMatchObject({
       records: 3,
-      sampled: 3,
-      established: ["license", "freshness", "provenance-of-sample"],
+      established: ["license", "freshness", "source-signature-on-every-record"],
       notAssessed: ["completeness", "accuracy-of-source-data"],
     });
   });
@@ -407,11 +415,7 @@ describe("D-03: data.retrieve", () => {
     const worker = cheat(st.retrieve.svHash, (a) => {
       // Deliver every record, ignoring maxAgeSeconds: the stale SHELF-04 is included.
       const everything = { ...a.input, query: { ...a.input.query, maxAgeSeconds: 31_536_000 } };
-      const d = retrieve(
-        everything,
-        { "acme-prices": [...source.records.price!].sort((x, y) => (x.id < y.id ? -1 : 1)) },
-        a.deliveryDeadline,
-      );
+      const d = retrieve(everything, { "acme-prices": source.records.price! }, a.deliveryDeadline);
       return {
         files: { "dataset.json": canonicalize(d) },
         summary: summaryOf(d.records),

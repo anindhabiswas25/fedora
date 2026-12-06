@@ -1,4 +1,4 @@
-/** An honest retrieval under data-provenance-v1 from a source listing (gold cases and tests). */
+/** An honest retrieval under data-provenance-v1 from signed source listings (gold cases and tests). */
 import { canonicalize, sha256Label } from "@fedora/domain";
 import {
   type DeliveredRecord,
@@ -32,6 +32,7 @@ export function retrieve(
         updatedAt: r.updatedAt,
         fields: r.fields,
         recordHash: recordHashOf(s.sourceId, r),
+        signature: r.signature,
       });
     }
   }

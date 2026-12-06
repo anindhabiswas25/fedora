@@ -1,17 +1,18 @@
 /**
- * data-provenance-v1 verification, after the generic core (integrity, scope, required artifacts):
+ * data-provenance-v1 verification, after the generic core (integrity, scope, required artifacts). Offline:
+ * the evaluator contacts no source, so a source (possibly run by the buyer) cannot change a verdict after
+ * delivery.
  *
- *   dr.dataset     dataset.json is well-formed, within the limit                → REJECT MALFORMED_OUTPUT
+ *   dr.dataset     dataset.json is well-formed, within the limit                  → REJECT MALFORMED_OUTPUT
  *   dr.license     every record comes from a source the agreement licensed (D-03) → REJECT UNLICENSED_SOURCE
  *   dr.freshness   every record updated within maxAgeSeconds of the deadline (D-03) → REJECT STALE_DATA
- *   dr.query       required fields present, filter matched, no duplicates        → REJECT QUERY_MISMATCH
- *   dr.hashes      each recordHash matches the record as delivered               → REJECT PROVENANCE_MISMATCH
- *   dr.sample      a deterministic sample, refetched from the source, is identical → REJECT PROVENANCE_MISMATCH
- *                  (source unreachable → INCONCLUSIVE SOURCE_UNAVAILABLE; changed since → SOURCE_CHANGED)
- *   dr.summary     the manifest summary and outputHash match                     → REJECT SUMMARY_MISMATCH
+ *   dr.query       required fields, filter, no duplicates, within the limit       → REJECT QUERY_MISMATCH
+ *   dr.hashes      each recordHash matches the record as delivered                 → REJECT PROVENANCE_MISMATCH
+ *   dr.signatures  EVERY record is signed by its source's key from the agreement   → REJECT PROVENANCE_MISMATCH
+ *   dr.summary     the manifest summary and outputHash match                       → REJECT SUMMARY_MISMATCH
  *
- * The outcome establishes license, freshness and the provenance of the sample, and says that completeness
- * and the accuracy of the source data are not assessed: no unsupported quality claim.
+ * The outcome establishes license, freshness and a source signature on every record, and says that
+ * completeness and the accuracy of the source data are not assessed: no unsupported quality claim.
  */
 import { canonicalize, sha256Label } from "@fedora/domain";
 import {
@@ -20,29 +21,18 @@ import {
   type VerifyContext,
   type VerifyOutcome,
 } from "@fedora/plugin-sdk";
+import { recoverMessageAddress } from "viem";
 import {
   DATASET_FILE,
   type DeliveredRecord,
   freshFrom,
   type ProvenanceInput,
   recordHashOf,
-  type SourceRecord,
-  sampleOf,
 } from "./provenance.ts";
 import { PROVENANCE_SCHEMAS } from "./schemas.ts";
 
-/** Host-provided access to the agreement's sources (approved HTTPS only on public chains). */
-export interface SourceAccess {
-  fetchRecord(
-    baseUrl: string,
-    recordType: string,
-    recordId: string,
-  ): Promise<SourceRecord | "NOT_FOUND" | "UNREACHABLE">;
-}
-
-export interface ProvenanceEnvironment {
-  sources: SourceAccess;
-}
+/** No host resources: provenance is checked from source signatures, offline. */
+export type ProvenanceEnvironment = Record<string, never>;
 
 const ORDER = [
   "MALFORMED_OUTPUT",
@@ -132,49 +122,23 @@ export async function verifyProvenance(
     `${badHash.length} recordHash value(s) do not match their records`,
   );
 
-  // Refetch the sample only if everything else holds: a rejection never depends on the network.
-  const failedSoFar = checks.some((c) => c.result === "FAIL");
-  const sample = sampleOf(records, ctx.agreement.jobId, input.sampleSize);
-  if (!failedSoFar) {
-    let unavailable = 0;
-    let changed = 0;
-    let mismatch = 0;
-    // In parallel: at most sampleSize (≤ 20) bounded requests, well inside the evaluator's budget.
-    const fetched = await Promise.all(
-      sample.map((r) =>
-        ctx.environment.sources.fetchRecord(
-          (bySource.get(r.sourceId) as ProvenanceInput["sources"][number]).baseUrl,
-          q.recordType,
-          r.recordId,
-        ),
-      ),
-    );
-    sample.forEach((r, i) => {
-      const got = fetched[i] as SourceRecord | "NOT_FOUND" | "UNREACHABLE";
-      if (got === "UNREACHABLE") unavailable++;
-      else if (got === "NOT_FOUND") mismatch++;
-      else if (recordHashOf(r.sourceId, got) === r.recordHash) return;
-      else if (got.updatedAt > r.updatedAt) changed++;
-      else mismatch++;
-    });
-    if (mismatch === 0 && (unavailable > 0 || changed > 0)) {
-      const code = unavailable > 0 ? "SOURCE_UNAVAILABLE" : "SOURCE_CHANGED";
-      checks.push({
-        id: "dr.sample",
-        result: "UNKNOWN",
-        reasonCode: code,
-        evidenceRefs: [DATASET_FILE],
-        detail: `${unavailable} unreachable, ${changed} changed at the source since delivery`,
-      });
-      return { decision: "INCONCLUSIVE", reasonCode: code, checks };
-    }
-    add(
-      "dr.sample",
-      mismatch === 0,
-      "PROVENANCE_MISMATCH",
-      `${mismatch} sampled record(s) differ from the source`,
-    );
+  // Every record, not a sample: a signature check is cheap and leaves nothing to grind against.
+  let unsigned = 0;
+  for (const r of records) {
+    const key = bySource.get(r.sourceId)?.sourceKey;
+    if (!key) continue; // already failed dr.license
+    const signer = await recoverMessageAddress({
+      message: r.recordHash,
+      signature: r.signature as `0x${string}`,
+    }).catch(() => null);
+    if (signer?.toLowerCase() !== key.toLowerCase()) unsigned++;
   }
+  add(
+    "dr.signatures",
+    unsigned === 0,
+    "PROVENANCE_MISMATCH",
+    `${unsigned} record(s) not signed by their source's key`,
+  );
 
   const summary = {
     records: records.length,
@@ -199,8 +163,7 @@ export async function verifyProvenance(
       records: records.length,
       bySource: counts,
       oldestUpdatedAt: records.length ? Math.min(...records.map((r) => r.updatedAt)) : null,
-      sampled: sample.length,
-      established: ["license", "freshness", "provenance-of-sample"],
+      established: ["license", "freshness", "source-signature-on-every-record"],
       notAssessed: ["completeness", "accuracy-of-source-data"],
     },
   };
