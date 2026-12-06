@@ -9,6 +9,7 @@ Ethereum transactions: it returns the submit transaction for the provider's own 
 """
 
 import json
+import re
 import time
 import urllib.error
 import urllib.request
@@ -23,6 +24,7 @@ from .evidence import build_manifest_v2, evidence_hash
 from .keccak import keccak256
 
 USER_AGENT = "fedora-provider-sdk-py/0.1"
+REASON = re.compile(r"[A-Z][A-Z0-9_]{1,63}")
 STATUS = ["NONE", "FUNDED", "SUBMITTED", "COMPLETED", "REJECTED", "EXPIRED"]
 _GET_JOB = keccak256(b"getJob(bytes32)")[:4]
 
@@ -240,6 +242,8 @@ class Provider:
         lh = {"fedora-lease": lease["leaseToken"]}
 
         def refuse(reasons: list[str]) -> dict[str, Any]:
+            # The API accepts reason codes only (^[A-Z][A-Z0-9_]{1,63}$); anything else would be refused.
+            reasons = [r if REASON.fullmatch(r) else "UNSPECIFIED" for r in reasons][:10] or ["UNSPECIFIED"]
             self.api("POST", f"/provider/jobs/{job_id}/refuse", {"reasons": reasons}, lh)
             return {"kind": "refused", "jobId": job_id, "reasons": reasons}
 

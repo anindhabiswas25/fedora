@@ -33,8 +33,9 @@ def handler(job):
     started = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     try:
         r = compute(a["input"])
-    except Unprocessable as e:
-        return Refusal([f"INPUT_UNPROCESSABLE: {e}"[:200]])
+    except Unprocessable:
+        # Refusal reasons are codes (^[A-Z][A-Z0-9_]{1,63}$): never free text.
+        return Refusal(["INPUT_UNPROCESSABLE"])
     return HandlerOutput(
         files={"results.json": (canonicalize(r).encode("utf-8"), "application/json")},
         summary={"computation": r["computation"], "inputRows": r["inputRows"], "outputs": outputs(r)},

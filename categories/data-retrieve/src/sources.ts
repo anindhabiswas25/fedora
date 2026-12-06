@@ -60,11 +60,12 @@ export async function signRecords(
   );
 }
 
-/** A synthetic signed source over HTTP on 127.0.0.1 (tests and demos only). */
+/** A synthetic signed source over HTTP (tests and demos only; 127.0.0.1 unless `listen` says otherwise). */
 export async function startSyntheticSource(
   sourceId: string,
   key: Hex,
   records: Record<string, UnsignedRecord[]>,
+  listen: { host?: string; port?: number } = {},
 ): Promise<{
   url: string;
   sourceId: string;
@@ -91,10 +92,11 @@ export async function startSyntheticSource(
     }
     res.end(JSON.stringify(r));
   });
-  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const host = listen.host ?? "127.0.0.1";
+  await new Promise<void>((r) => server.listen(listen.port ?? 0, host, r));
   const port = (server.address() as { port: number }).port;
   return {
-    url: `http://127.0.0.1:${port}`,
+    url: `http://${host === "0.0.0.0" ? "127.0.0.1" : host}:${port}`,
     sourceId,
     address: privateKeyToAccount(key).address,
     records: signed,

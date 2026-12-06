@@ -31,7 +31,7 @@ def handler(job):
         d = retrieve(a["input"], a["deliveryDeadline"])
     except SourceError as e:
         # A fixed code only: never echo remote content or exception text.
-        return Refusal([f"SOURCE_UNAVAILABLE: {e}"])
+        return Refusal(["SOURCE_UNAVAILABLE", str(e)] if str(e).isidentifier() and str(e).isupper() else ["SOURCE_UNAVAILABLE"])
     recs = d["records"]
     return HandlerOutput(
         files={"dataset.json": (canonicalize(d).encode("utf-8"), "application/json")},
