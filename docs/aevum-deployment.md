@@ -74,6 +74,12 @@ run now waits until public DNS has the name before using it. A registration whos
 could not resume (`STATE_CONFLICT`); the API's conflict now names the organization's existing provider
 and `fedora register` reuses it.
 
+### Redeploy to Step 16 code (2026-12-07)
+
+Database backed up, image rebuilt, `up -d --wait`; migrations 0006–0011 applied with the data kept. The
+escrow still reconciles with the database (0 discrepancies). Details:
+`docs/release-evidence/step-16-release.md`.
+
 ## Limits of this deployment
 
 - Quick tunnels are temporary and run on this machine: the fixture URL changes on each restart, and a

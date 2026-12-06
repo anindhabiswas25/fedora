@@ -1,8 +1,10 @@
 {
   "type": "fedora.registry-snapshot",
   "schemaVersion": "1.0",
-  "takenAt": "2026-12-06T21:48:51Z",
-  "chainIds": [44005],
+  "takenAt": "2026-12-06T22:06:27Z",
+  "chainIds": [
+    44005
+  ],
   "categories": [
     {
       "categoryId": "ai.assessment",
@@ -85,11 +87,32 @@
   ],
   "profiles": [
     {
+      "profileId": "agent-benchmark-v1",
+      "version": "1.0.0",
+      "hash": "0xc8f3f7bce653a3d83d91f87152150ca097262afb9b7716a952cbd59bca7c60e3",
+      "status": "tested_local",
+      "evidence": "categories/ai-assessment/test (15 gold cases; real candidate protocol); docs/release-evidence/step-8-software-ai.md"
+    },
+    {
       "profileId": "api-replay-v1",
       "version": "1.0.0",
       "hash": "0xba090ff1397caf8649d2b792b95937e0a091e39b5a34961a0b25785554d92b3e",
       "status": "tested_local",
       "evidence": "categories/software-api/test/conformance.test.ts (13 gold cases, determinism and tamper cases, pnpm check); docs/release-evidence/step-4-plugin-sdk.md"
+    },
+    {
+      "profileId": "browser-replay-v1",
+      "version": "1.0.0",
+      "hash": "0xe8862049e8ba5d729c0071a226ef458c8fc2b263122a4677214dc320f6875e39",
+      "status": "tested_local",
+      "evidence": "categories/software-browser/test (14 gold cases; real Chromium observations and confinement); docs/release-evidence/step-8-software-ai.md"
+    },
+    {
+      "profileId": "code-test-v1",
+      "version": "1.0.0",
+      "hash": "0x1423aff9de874c4c5d4bc332823f1ea975452be52fe4cca1b47896a66c6e67d9",
+      "status": "implemented",
+      "evidence": null
     },
     {
       "profileId": "compute-replay-v1",
@@ -111,6 +134,41 @@
       "hash": "0x89fef61b88fb4b3aa02125741747d3f75cacc21b698b7f84e3adda14961d2e9e",
       "status": "tested_aevum",
       "evidence": "docs/release-evidence/step-6-data-transform.md (Aevum 44005: D-01 job 0x29540e69\u2026ab94 ACCEPTED, settle 0xf7ea3251\u20265252; D-02 job 0xc6f12f2c\u2026da58 REJECTED ROW_CONSERVATION, settle 0xc2d18a10\u202626b1)"
+    },
+    {
+      "profileId": "document-grounding-v1",
+      "version": "1.0.0",
+      "hash": "0xfc9133cb673468f7b033f242ae079101f8ef6b33c52661a85e65d5f286f6d50c",
+      "status": "tested_local",
+      "evidence": "categories/documents-extract/test (21 gold cases; TypeScript and Python agree on 406 invoices); docs/release-evidence/step-9-review.md"
+    },
+    {
+      "profileId": "human-review-v1",
+      "version": "1.0.0",
+      "hash": "0x8ecb689049e50ba7f965d6c0724e46dcdc4668f8d41967fb5808cbc3c3e1e566",
+      "status": "tested_local",
+      "evidence": "categories/content-generate/test (13 gold cases; human review required, ADR-012); docs/release-evidence/step-11-operations.md"
+    },
+    {
+      "profileId": "monitor-check-v1",
+      "version": "1.0.0",
+      "hash": "0xa3f3acd42c84876727af17f5f5d75726f533a8ca01f6fb5ab745f28f888c6a06",
+      "status": "tested_local",
+      "evidence": "categories/operations-monitor/test (12 gold cases; real staging fixture up and down); docs/release-evidence/step-11-operations.md"
+    },
+    {
+      "profileId": "research-source-v1",
+      "version": "1.0.0",
+      "hash": "0x1c841ca661c6069628cd91590fe47e07dc76328e6476d76bd1ba13daab61eac9",
+      "status": "tested_local",
+      "evidence": "categories/research-report/test (16 gold cases; human review required, ADR-012); docs/release-evidence/step-9-review.md"
+    },
+    {
+      "profileId": "tenant-policy-v1",
+      "version": "1.0.0",
+      "hash": "0x1e589ddb49f862146bdbd6590dbdbd57e0e0ca1a9ef8c3a844069bbe8fbf4be5",
+      "status": "tested_local",
+      "evidence": "categories/enterprise-private/test (11 gold cases); apps/gateway/test; docs/release-evidence/step-14-gateway.md"
     }
   ],
   "services": [
