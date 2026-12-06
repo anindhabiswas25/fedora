@@ -252,6 +252,44 @@ afterAll(async () => {
 });
 
 describe("customer gateway on a private chain", () => {
+  it("a public service cannot declare a private runtime (it would skip endpoint verification)", async () => {
+    const d = TENANT_POLICY_V1;
+    const svc = await P.call("POST", "/v2/services", {
+      token: st.providerToken,
+      body: { slug: "fake-private", categoryId: "enterprise.private" },
+    });
+    const m: ServiceManifestV2 = {
+      type: "fedora.service-manifest",
+      schemaVersion: "2.0",
+      serviceId: svc.body.id,
+      version: "1.0.0",
+      providerId: st.providerId,
+      categoryId: "enterprise.private",
+      capabilities: ["private.service"],
+      profiles: [profileRefOf(d)],
+      inputSchemaRef: d.schemas.input,
+      outputSchemaRef: d.schemas.output,
+      runtime: { tier: "private" },
+      riskTier: "supervised",
+      pricing: { mode: "fixed_job", token: s.token, baseUnits: PRICE },
+      limits: { maxRuntimeSeconds: 60, maxConcurrency: 4 },
+      dataPolicy: { maxClass: "confidential", retentionDays: 7, trainingAllowed: false },
+      payoutAddress: s.accounts.providerP.address,
+      modelConfigDeclared: null,
+    };
+    const v = await P.call("POST", `/v2/services/${svc.body.id}/versions`, {
+      token: st.providerToken,
+      body: {
+        manifest: m,
+        signature: await s.accounts.providerP.signMessage!({
+          message: { raw: serviceVersionHash(m) },
+        }),
+      },
+    });
+    expect(v.status).toBe(400);
+    expect(JSON.stringify(v.body)).toContain("private runtimes are private-catalog only");
+  });
+
   it("an approved private job: aggregates and a signed receipt leave; the names never do; it settles", async () => {
     const w = gateway();
     const { jobId } = await quoteAndFund(intent(), w);

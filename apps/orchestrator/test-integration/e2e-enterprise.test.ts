@@ -603,6 +603,33 @@ describe("roles: separation of duties", () => {
     expect(exp.status).toBe(403);
   });
 
+  it("an invitation lapses when its sender loses the right to grant the role", async () => {
+    const newcomer = privateKeyToAccount(generatePrivateKey());
+    const newcomerToken = await P.signIn(newcomer);
+    const inv = await P.call("PUT", "/v2/members", {
+      token: st.tokens.sec,
+      body: { address: newcomer.address, role: "reviewer" },
+    });
+    expect(inv.body.status).toBe("INVITED");
+    // The owner demotes the security admin who sent it.
+    const demote = await P.call("PUT", "/v2/members", {
+      token: st.a.ownerToken,
+      body: { address: secAdmin.address, role: "reviewer" },
+    });
+    expect(demote.body.status).toBe("ROLE_CHANGED");
+    const acc = await P.call("POST", `/v2/invitations/${inv.body.invitationId}/accept`, {
+      token: newcomerToken,
+      body: {},
+    });
+    expect(acc.status).toBe(409);
+    expect((await P.call("GET", "/v2/members", { token: newcomerToken })).status).toBe(403);
+    // Restore for the remaining tests.
+    await P.call("PUT", "/v2/members", {
+      token: st.a.ownerToken,
+      body: { address: secAdmin.address, role: "security_admin" },
+    });
+  });
+
   it("the last owner cannot be demoted, and only an owner touches money roles", async () => {
     const [ownerRow] = await s.sql<{ principal_id: string }[]>`
       SELECT principal_id FROM memberships WHERE org_id = ${st.a.orgId} AND role = 'owner'`;

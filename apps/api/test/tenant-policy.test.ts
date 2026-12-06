@@ -110,4 +110,31 @@ describe("tenant policy (Step 13)", () => {
       v1PolicyExclusions({ ...base, allowedProviderOrgIds: ["org_other"] }, c, "public"),
     ).toEqual(["TENANT_POLICY_PROVIDER"]);
   });
+
+  it("a private-only policy is not satisfied by a public service that declares a private runtime", () => {
+    const p = { ...base, allowedRuntimeTiers: ["private" as const] };
+    const v = {
+      id: "sv_1",
+      org_id: "org_p",
+      category_id: "x.y",
+      runtime_tier: "private",
+      profiles: [{ id: "p" }],
+    };
+    expect(policyExclusions(p, { ...v, visibility: "public" }, null)).toEqual([
+      "TENANT_POLICY_RUNTIME",
+    ]);
+    expect(policyExclusions(p, { ...v, visibility: "private" }, null)).toEqual([]);
+    // v1 rows are external whatever their manifest declares.
+    expect(
+      v1PolicyExclusions(
+        p,
+        {
+          serviceVersionId: "sv_v1",
+          orgId: "org_p",
+          manifest: { runtimeTier: "private" },
+        } as never,
+        "public",
+      ),
+    ).toEqual(["TENANT_POLICY_RUNTIME"]);
+  });
 });

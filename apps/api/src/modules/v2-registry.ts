@@ -73,6 +73,7 @@ export interface VersionRow {
   price_base_units: string;
   risk_tier: RiskTier | null;
   runtime_tier: string | null;
+  visibility: string;
   provider_id: string;
   display_name: string;
   first_party: boolean;
@@ -195,7 +196,7 @@ export async function loadVersions(
   return db<VersionRow[]>`
     SELECT sv.id, sv.org_id, sv.service_id, sv.version, sv.status, sv.schema_version, sv.category_id,
            sv.category_source, sv.manifest, sv.service_version_hash, sv.payout_address,
-           sv.price_base_units::text, sv.risk_tier, sv.runtime_tier,
+           sv.price_base_units::text, sv.risk_tier, sv.runtime_tier, s.visibility,
            p.id AS provider_id, p.display_name, p.first_party, c.status AS category_status,
            q.id AS qualification_id, q.expires_at AS qualification_expires_at,
            COALESCE((SELECT json_agg(json_build_object('id', svp.profile_id, 'version', svp.profile_version,
@@ -618,8 +619,13 @@ export async function registryV2Routes(app: FastifyInstance, ctx: AppContext) {
       const { id } = req.params as { id: string };
       const { manifest, signature } = req.body as { manifest: ServiceManifestV2; signature: Hex };
       const [svc] = await sql<
-        { provider_id: string; category_id: string | null; capability: string }[]
-      >`SELECT provider_id, category_id, capability FROM services WHERE id = ${id} AND org_id = ${t.orgId}`;
+        {
+          provider_id: string;
+          category_id: string | null;
+          capability: string;
+          visibility: string;
+        }[]
+      >`SELECT provider_id, category_id, capability, visibility FROM services WHERE id = ${id} AND org_id = ${t.orgId}`;
       if (!svc) throw new FedoraError("NOT_FOUND", "service not found");
       // A v2 service records its category as its capability (POST /v2/services). A v1 service keeps its v1
       // capability even after the backfill links it to a category, and takes v1 manifests on /v1 only.
@@ -693,6 +699,18 @@ export async function registryV2Routes(app: FastifyInstance, ctx: AppContext) {
           throw refuse(`does not support the ${manifest.runtime.tier} runtime`);
         profiles.push(p);
       }
+      // A private runtime is a customer gateway: it exists only as a private-catalog service, granted to
+      // named tenants. Declaring "private" on a public service would skip endpoint verification and could
+      // pass a tenant's private-only runtime policy (security review, Step 14).
+      if (manifest.runtime.tier === "private" && svc.visibility !== "private")
+        throw new FedoraError("VALIDATION_FAILED", "a private runtime needs a private service", {
+          issues: [
+            {
+              path: "/manifest/runtime/tier",
+              message: "private runtimes are private-catalog only",
+            },
+          ],
+        });
       if (
         !profiles.some(
           (p) =>

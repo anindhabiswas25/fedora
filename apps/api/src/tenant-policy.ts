@@ -126,6 +126,7 @@ export function policyExclusions(
     org_id: string;
     category_id: string;
     runtime_tier: string | null;
+    visibility?: string;
     profiles: { id: string }[];
   },
   profileId: string | null,
@@ -137,10 +138,13 @@ export function policyExclusions(
     out.push("TENANT_POLICY_PROVIDER");
   if (p.allowedServiceVersionIds && !p.allowedServiceVersionIds.includes(v.id))
     out.push("TENANT_POLICY_SERVICE");
-  if (
-    p.allowedRuntimeTiers &&
-    !p.allowedRuntimeTiers.includes((v.runtime_tier ?? "external") as never)
-  )
+  // "private" counts only for a private-catalog service (a customer gateway); a public service that
+  // declares it does not pass a private-only policy (security review, Step 14).
+  const tier =
+    v.runtime_tier === "private" && v.visibility !== "private"
+      ? "unverified"
+      : (v.runtime_tier ?? "external");
+  if (p.allowedRuntimeTiers && !p.allowedRuntimeTiers.includes(tier as never))
     out.push("TENANT_POLICY_RUNTIME");
   if (p.allowedProfiles) {
     const ids = profileId ? [profileId] : v.profiles.map((x) => x.id);
@@ -194,7 +198,7 @@ export function assertPolicy(p: unknown, allowLocalHttp = false): TenantPolicy {
  */
 export function v1PolicyExclusions(
   p: TenantPolicy,
-  c: { serviceVersionId: string; orgId: string; manifest: { runtimeTier?: string } },
+  c: { serviceVersionId: string; orgId: string },
   dataClass: DataClass,
 ): string[] {
   const out = policyExclusions(
@@ -203,7 +207,8 @@ export function v1PolicyExclusions(
       id: c.serviceVersionId,
       org_id: c.orgId,
       category_id: "software.api",
-      runtime_tier: c.manifest.runtimeTier ?? "external",
+      // v1 versions are endpoint-backed external services; a declared tier is not trusted.
+      runtime_tier: "external",
       profiles: [{ id: "api-replay-v1" }],
     },
     "api-replay-v1",

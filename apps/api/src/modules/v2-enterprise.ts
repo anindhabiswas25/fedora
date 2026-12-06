@@ -162,6 +162,9 @@ export async function enterpriseRoutes(app: FastifyInstance, ctx: AppContext) {
       await sql.begin(async (tx) => {
         await tx`INSERT INTO memberships (org_id, principal_id, role) VALUES (${t.orgId}, ${w.principal_id}, ${b.role})
                  ON CONFLICT (org_id, principal_id) DO UPDATE SET role = EXCLUDED.role`;
+        // Invitations this member sent may now exceed what they can grant: they lapse with the change.
+        await tx`UPDATE member_invitations SET status = 'EXPIRED', decided_at = now()
+                  WHERE org_id = ${t.orgId} AND invited_by = ${w.principal_id} AND status = 'PENDING'`;
         await audit(tx, {
           orgId: t.orgId,
           actorId: t.principalId,
@@ -235,6 +238,22 @@ export async function enterpriseRoutes(app: FastifyInstance, ctx: AppContext) {
           if (!inv) throw new FedoraError("NOT_FOUND", "invitation not found");
           if (inv.status !== "PENDING" || inv.expired)
             throw new FedoraError("STATE_CONFLICT", "the invitation is no longer open");
+          if (action === "accept") {
+            // The sender must still be allowed to grant this role now, not only when they sent it.
+            const [sender] = await tx<{ role: Role }[]>`
+              SELECT m.role FROM member_invitations i JOIN memberships m
+                ON m.org_id = i.org_id AND m.principal_id = i.invited_by WHERE i.id = ${id}`;
+            const senderMay =
+              sender !== undefined &&
+              (MONEY_OR_ADMIN.includes(inv.role)
+                ? sender.role === "owner"
+                : ["owner", "admin", "security_admin"].includes(sender.role));
+            if (!senderMay)
+              throw new FedoraError(
+                "STATE_CONFLICT",
+                "the invitation's sender can no longer grant this role",
+              );
+          }
           await tx`UPDATE member_invitations SET status = ${action === "accept" ? "ACCEPTED" : "DECLINED"},
                                                  decided_at = now() WHERE id = ${id}`;
           if (action === "accept")
@@ -284,6 +303,8 @@ export async function enterpriseRoutes(app: FastifyInstance, ctx: AppContext) {
       await assertMayAssign(t, principalId, null, cur.role);
       await sql.begin(async (tx) => {
         await tx`DELETE FROM memberships WHERE org_id = ${t.orgId} AND principal_id = ${principalId}`;
+        await tx`UPDATE member_invitations SET status = 'EXPIRED', decided_at = now()
+                  WHERE org_id = ${t.orgId} AND invited_by = ${principalId} AND status = 'PENDING'`;
         await audit(tx, {
           orgId: t.orgId,
           actorId: t.principalId,
