@@ -80,6 +80,16 @@ Database backed up, image rebuilt, `up -d --wait`; migrations 0006–0011 applie
 escrow still reconciles with the database (0 discrepancies). Details:
 `docs/release-evidence/step-16-release.md`.
 
+### Testnet fund movement (2026-12-07)
+
+The first-party reference provider's earned tUSD8 (1.396, from accepted test jobs) was recycled into the
+test customer's vault so more live runs can be funded: provider → customer
+`0x15d053238749d056f9ed4877358974369ae8f79b240e7deb0b17787a823dbf69`, customer approve
+`0xaed77b5896e6784335c0040be004cd2b3b4e19e4fe34f31bc1d9c48ec5cde183`, vault `deposit`
+`0xe6c56eac546f7ecf1de9c748807490aab66533fe8ed207ba194b82d6c7120500`. Vault
+`0xb84882e2a0f6201296de347f0ee2fab140ddf1df`: 0.0425 → 1.4385 tUSD8. Both wallets are platform-held test
+roles, so this is a transfer between our own test accounts, not provider revenue leaving the platform.
+
 ## Limits of this deployment
 
 - Quick tunnels are temporary and run on this machine: the fixture URL changes on each restart, and a
