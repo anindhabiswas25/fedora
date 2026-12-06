@@ -1,0 +1,20 @@
+{
+  "key": "b0602f87463f723788ea4afe7e6e9ea4",
+  "model": "claude-haiku-5-5",
+  "recordedAt": "2026-12-06T16:24:44.917Z",
+  "result": {
+    "output": {
+      "kind": "clarify",
+      "categoryId": null,
+      "capability": null,
+      "inputRef": null,
+      "maxTotal": null,
+      "question": "Which approved input should I use: customer list cleanup, EU prices from the Acme feed, Northwind Harbor throughput research, invoice INV-2026-0042, or Q4 sales by region?"
+    },
+    "usage": {
+      "inputTokens": 2161,
+      "outputTokens": 112
+    },
+    "stopReason": "end_turn"
+  }
+}

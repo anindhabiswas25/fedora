@@ -5,3 +5,6 @@ export * from "./proposal.ts";
 export * from "./report.ts";
 export * from "./signer.ts";
 export * from "./templates.ts";
+export * from "./v2/agent.ts";
+export * from "./v2/model.ts";
+export * from "./v2/planner.ts";

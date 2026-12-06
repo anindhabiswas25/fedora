@@ -1,0 +1,20 @@
+{
+  "key": "5a12673109d98707455d6411068b753c",
+  "model": "claude-haiku-5-5",
+  "recordedAt": "2026-12-06T16:24:48.988Z",
+  "result": {
+    "output": {
+      "kind": "intent",
+      "categoryId": "documents.extract",
+      "capability": "document.extract-fields",
+      "inputRef": "invoice-inv-2026-0042",
+      "maxTotal": null,
+      "question": null
+    },
+    "usage": {
+      "inputTokens": 2274,
+      "outputTokens": 67
+    },
+    "stopReason": "end_turn"
+  }
+}

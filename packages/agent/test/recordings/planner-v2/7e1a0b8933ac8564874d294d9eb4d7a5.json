@@ -1,0 +1,20 @@
+{
+  "key": "7e1a0b8933ac8564874d294d9eb4d7a5",
+  "model": "claude-haiku-5-5",
+  "recordedAt": "2026-12-06T16:24:40.738Z",
+  "result": {
+    "output": {
+      "kind": "intent",
+      "categoryId": "data.retrieve",
+      "capability": "data.retrieve",
+      "inputRef": "eu-price-feed",
+      "maxTotal": null,
+      "question": null
+    },
+    "usage": {
+      "inputTokens": 2166,
+      "outputTokens": 62
+    },
+    "stopReason": "end_turn"
+  }
+}

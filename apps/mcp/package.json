@@ -1,0 +1,21 @@
+{
+  "name": "@fedora/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "bin": {
+    "fedora-mcp": "./src/main.ts"
+  },
+  "dependencies": {
+    "@fedora/buyer-sdk": "workspace:*",
+    "@fedora/domain": "workspace:*",
+    "@fedora/qday": "workspace:*",
+    "@fedora/schemas": "workspace:*",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "viem": "2.58.8",
+    "zod": "4.6.7"
+  }
+}

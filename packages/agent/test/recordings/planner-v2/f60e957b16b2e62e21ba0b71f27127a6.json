@@ -1,0 +1,20 @@
+{
+  "key": "f60e957b16b2e62e21ba0b71f27127a6",
+  "model": "claude-haiku-5-5",
+  "recordedAt": "2026-12-06T16:24:41.849Z",
+  "result": {
+    "output": {
+      "kind": "intent",
+      "categoryId": "research.report",
+      "capability": "research.report",
+      "inputRef": "harbor-throughput-report",
+      "maxTotal": null,
+      "question": null
+    },
+    "usage": {
+      "inputTokens": 2178,
+      "outputTokens": 58
+    },
+    "stopReason": "end_turn"
+  }
+}

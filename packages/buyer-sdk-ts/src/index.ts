@@ -279,6 +279,8 @@ export interface IntentV2 {
   maxDurationSeconds: number;
   mandateId: Hex;
   selectionPreference?: "price" | "reliability" | "latency";
+  /** Human review (ADR-012): the reviewer's wallet becomes the evaluator of record. */
+  review?: { reviewer: Address; rubric: string };
 }
 
 export interface ProfileRefV2 {
@@ -513,10 +515,18 @@ export function createBuyerClient(opts: BuyerClientOptions) {
     /** The commercial receipt. GET never triggers payment. */
     getReceipt: (jobId: Hex) => call<Receipt>("GET", `/jobs/${jobId}/receipt`),
     listArtifacts: (jobId: Hex) =>
-      call<{ data: { name: string; sha256: string; bytes: number; mediaType: string }[] }>(
-        "GET",
-        `/jobs/${jobId}/artifacts`,
-      ),
+      call<{
+        jobId: Hex;
+        evidenceHash: Hex | null;
+        files: {
+          name: string;
+          sha256: string;
+          bytes: number;
+          mediaType: string;
+          attemptId: string;
+          available: boolean;
+        }[];
+      }>("GET", `/jobs/${jobId}/artifacts`),
     /** A short-lived, audited download link for one evidence file. */
     artifactUrl: (jobId: Hex, name: string) =>
       call<{ url: string; expiresAt: string }>(

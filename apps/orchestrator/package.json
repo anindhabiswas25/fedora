@@ -18,5 +18,10 @@
     "bullmq": "6.7.10",
     "ioredis": "6.1.1",
     "viem": "2.58.8"
+  },
+  "devDependencies": {
+    "@fedora/buyer-sdk": "workspace:*",
+    "@fedora/mcp": "workspace:*",
+    "@modelcontextprotocol/sdk": "1.32.2"
   }
 }

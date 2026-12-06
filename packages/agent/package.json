@@ -7,6 +7,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.17.0",
     "@fedora/buyer-sdk": "workspace:*",
     "@fedora/domain": "workspace:*",
     "@fedora/qday": "workspace:*",
@@ -15,6 +16,7 @@
     "viem": "2.58.8"
   },
   "devDependencies": {
-    "@fedora/test-fixtures": "workspace:*"
+    "@fedora/test-fixtures": "workspace:*",
+    "@fedora/catalog": "workspace:*"
   }
 }

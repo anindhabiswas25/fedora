@@ -1,0 +1,20 @@
+{
+  "key": "baeb0d5381bfb8d58c4d23853707dde2",
+  "model": "claude-haiku-5-5",
+  "recordedAt": "2026-12-06T16:24:38.247Z",
+  "result": {
+    "output": {
+      "kind": "intent",
+      "categoryId": "compute.batch",
+      "capability": "compute.aggregate",
+      "inputRef": "q4-sales-totals",
+      "maxTotal": "0.7",
+      "question": null
+    },
+    "usage": {
+      "inputTokens": 2177,
+      "outputTokens": 65
+    },
+    "stopReason": "end_turn"
+  }
+}
