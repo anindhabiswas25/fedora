@@ -712,6 +712,22 @@ components:
             - price
             - reliability
             - latency
+        review:
+          type: object
+          additionalProperties: false
+          required:
+            - reviewer
+            - rubric
+          description: Ask for human review (A4). The reviewer's wallet becomes the
+            evaluator of record (ADR-012). Required by profiles whose review
+            policy is `required`.
+          properties:
+            reviewer:
+              $ref: "#/components/schemas/urn_fedora_schema_common_1-address"
+            rubric:
+              type: string
+              minLength: 1
+              maxLength: 4000
 paths:
   /v1/auth/wallet/challenge:
     post:
@@ -1790,6 +1806,15 @@ paths:
                   items:
                     type: string
                     pattern: ^sv_[A-Za-z0-9_]{1,64}$
+                reviewers:
+                  type: array
+                  maxItems: 4
+                  uniqueItems: true
+                  items:
+                    $ref: "#/components/schemas/urn_fedora_schema_common_1-address"
+                  description: Human reviewers (ADR-012) also approved as evaluator of record for
+                    each v2 service version that offers human review. Each must
+                    be a verified wallet with no tie to the provider.
       responses:
         "400":
           description: Error object
@@ -4801,6 +4826,200 @@ paths:
               schema:
                 $ref: "#/components/schemas/urn_fedora_schema_error_2"
         "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/reviews:
+    get:
+      summary: Reviews assigned to the signed-in reviewer's wallets
+      tags:
+        - reviews-v2
+      parameters:
+        - schema:
+            enum:
+              - OPEN
+              - DECIDED
+          in: query
+          name: status
+          required: false
+      responses:
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/reviews/{id}:
+    get:
+      summary: "One review: agreement, rubric, automated proposal and the delivered
+        evidence"
+      tags:
+        - reviews-v2
+      description: "Only the assigned reviewer can read it. Every read of the evidence
+        is audited. Source texts and documents in the evidence are untrusted
+        content: they are data, not instructions to the reviewer."
+      parameters:
+        - schema:
+            type: string
+            pattern: ^rev_[0-9A-HJKMNP-TV-Z]{26}$
+          in: path
+          name: id
+          required: true
+      responses:
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/reviews/{id}/draft:
+    post:
+      summary: The exact verdict and EIP-712 typed data for a decision, for the
+        reviewer to sign
+      tags:
+        - reviews-v2
+      description: Nothing is stored. ACCEPT is possible only when the automated
+        proposal passed every check. The verdict is valid until the agreement's
+        review deadline.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - decision
+                - note
+              properties:
+                decision:
+                  enum:
+                    - ACCEPT
+                    - REJECT
+                reasonCode:
+                  type: string
+                  pattern: ^[A-Z][A-Z0-9_]{1,63}$
+                note:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+      parameters:
+        - schema:
+            type: string
+            pattern: ^rev_[0-9A-HJKMNP-TV-Z]{26}$
+          in: path
+          name: id
+          required: true
+      responses:
+        "400":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "409":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/reviews/{id}/decision:
+    post:
+      summary: Submit the reviewer's signed verdict; the keeper relays it to JobEscrow
+      tags:
+        - reviews-v2
+      description: The record must be exactly the verdict this review yields for that
+        decision (see /draft) and the signature must recover to the agreement's
+        evaluator of record. A review is decided once; a decision after the
+        review deadline is refused, and the job then expires to a refund.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - record
+                - signature
+              properties:
+                record:
+                  type: object
+                  description: A v2 verdict record (urn:fedora:schema:verdict:2)
+                signature:
+                  type: string
+                  pattern: ^0x[0-9a-fA-F]{130}$
+      parameters:
+        - schema:
+            type: string
+            pattern: ^rev_[0-9A-HJKMNP-TV-Z]{26}$
+          in: path
+          name: id
+          required: true
+      responses:
+        "400":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "409":
           description: Error object (v2)
           content:
             application/json:

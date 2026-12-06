@@ -662,13 +662,13 @@ describe("G-02 and M-02: a v2 service in a new category", () => {
       token: st.providerToken,
     });
     expect(missing.body.code).toBe("PROFILE_NOT_ENABLED");
-    const planned = await call("GET", "/v2/services?categoryId=research.report", {
+    const planned = await call("GET", "/v2/services?categoryId=content.generate", {
       token: st.providerToken,
     });
     expect(planned.body).toEqual({
       data: [],
       nextCursor: null,
-      category: { categoryId: "research.report", status: "planned", hireable: false },
+      category: { categoryId: "content.generate", status: "planned", hireable: false },
     });
   });
 });

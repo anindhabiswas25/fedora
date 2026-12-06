@@ -77,6 +77,8 @@ export interface ProfileVersionDocument {
   allowedOperations: string[];
   qualification: { goldSetHash: Sha256Label; minCases: number; minRepeats: number };
   implementation: { package: string; codeHash: Sha256Label };
+  /** Human review policy (ADR-012); absent means none. */
+  review?: "required" | "optional";
 }
 
 export interface ServiceManifestV2 {
@@ -115,6 +117,16 @@ export interface Intent {
   maxDurationSeconds: number;
   mandateId: Hex32;
   selectionPreference?: "price" | "reliability" | "latency";
+  /** Human review (A4, ADR-012): the reviewer's wallet becomes the evaluator of record. */
+  review?: { reviewer: Address; rubric: string };
+}
+
+/** Human review terms of an agreement (ADR-012). The reviewer is the evaluator of record. */
+export interface ReviewTerms {
+  mode: "a4-human-review";
+  reviewer: Address;
+  rubric: string;
+  onNoDecision: "expire-refund";
 }
 
 export interface AgreementV2 {
@@ -150,6 +162,7 @@ export interface AgreementV2 {
   deliveryDeadline: number;
   reviewDeadline: number;
   commitmentSalt: Hex32;
+  review?: ReviewTerms;
 }
 
 export interface EvidenceFileV2 {

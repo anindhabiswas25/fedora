@@ -10,6 +10,8 @@ import { agentBenchmarkPlugin } from "@fedora/category-ai-assessment";
 import { computeReplayPlugin } from "@fedora/category-compute-batch";
 import { dataProvenancePlugin } from "@fedora/category-data-retrieve";
 import { dataTransformPlugin } from "@fedora/category-data-transform";
+import { documentGroundingPlugin } from "@fedora/category-documents-extract";
+import { researchSourcePlugin } from "@fedora/category-research-report";
 import { apiReplayPlugin } from "@fedora/category-software-api";
 import { browserReplayPlugin } from "@fedora/category-software-browser";
 import { codeTestPlugin } from "@fedora/category-software-code";
@@ -167,7 +169,7 @@ export const CATEGORY_CATALOG: readonly CatalogEntry[] = [
       "implementations agree on 403 inputs); apps/orchestrator/test-integration/e2e-v2.test.ts (settled locally); " +
       "docs/release-evidence/step-6-data-transform.md",
   ),
-  planned(
+  tested(
     category(
       "research.report",
       "Evidence-backed research",
@@ -177,8 +179,11 @@ export const CATEGORY_CATALOG: readonly CatalogEntry[] = [
       "research-source-v1",
     ),
     9,
+    "categories/research-report/test (16 gold cases; human review required, ADR-012); " +
+      "apps/orchestrator/test-integration/e2e-review.test.ts (H-01, H-02, R-01 settled locally); " +
+      "docs/release-evidence/step-9-review.md",
   ),
-  planned(
+  tested(
     category(
       "documents.extract",
       "Document extraction",
@@ -191,6 +196,9 @@ export const CATEGORY_CATALOG: readonly CatalogEntry[] = [
       "document-grounding-v1",
     ),
     9,
+    "categories/documents-extract/test (21 gold cases; TypeScript and Python agree on 406 invoices); " +
+      "apps/orchestrator/test-integration/e2e-review.test.ts (DOC-01 settled locally); " +
+      "docs/release-evidence/step-9-review.md",
   ),
   tested(
     category(
@@ -322,6 +330,20 @@ export const REVIEWED_PROFILES = [
     // ADR-011: registered and reviewed, NOT hireable until gVisor and a security review on the host.
     plugin: codeTestPlugin,
     initialStatus: "implemented" as const,
+  },
+  {
+    plugin: researchSourcePlugin,
+    initialStatus: "tested_local" as const,
+    initialEvidence:
+      "categories/research-report/test (16 gold cases; human review required, ADR-012); " +
+      "docs/release-evidence/step-9-review.md",
+  },
+  {
+    plugin: documentGroundingPlugin,
+    initialStatus: "tested_local" as const,
+    initialEvidence:
+      "categories/documents-extract/test (21 gold cases; TypeScript and Python agree on 406 invoices); " +
+      "docs/release-evidence/step-9-review.md",
   },
   {
     plugin: agentBenchmarkPlugin,

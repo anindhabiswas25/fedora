@@ -154,6 +154,10 @@ async function resolveIntent(ctx: AppContext, intent: Intent): Promise<Resolutio
       if (input.length > 0) reasons.push(`INPUT_INVALID: ${input.join("; ")}`);
       const acc = payloadIssues(chosen.plugin.schemas.acceptance, intent.acceptance ?? {});
       if (acc.length > 0) reasons.push(`ACCEPTANCE_INVALID: ${acc.join("; ")}`);
+      // ADR-012 (H-01): a profile that settles only on human review is never quoted without a reviewer.
+      const policy = chosen.plugin.descriptor.review;
+      if (policy === "required" && !intent.review) reasons.push("REVIEW_REQUIRED");
+      if (!policy && intent.review) reasons.push("REVIEW_NOT_SUPPORTED");
     }
     if (reasons.length > 0 || !chosen) excluded.push({ serviceVersionId: v.id, reasons });
     else eligible.push({ v, ...chosen, total });
@@ -210,6 +214,14 @@ function denialFor(reasons: string[]): {
     };
   if (reasons.some((r) => r.startsWith("INPUT_INVALID") || r.startsWith("ACCEPTANCE_INVALID")))
     return { code: "VALIDATION_FAILED", message: "input does not match the profile's schema" };
+  if (reasons.includes("REVIEW_REQUIRED"))
+    return {
+      code: "VALIDATION_FAILED",
+      message:
+        "this profile settles only on an agreed human reviewer's decision; name one in review",
+    };
+  if (reasons.includes("REVIEW_NOT_SUPPORTED"))
+    return { code: "VALIDATION_FAILED", message: "this profile has no human review" };
   if (reasons.some((r) => r.startsWith("NOT_HIREABLE")))
     return { code: "SERVICE_NOT_QUALIFIED", message: "the service version is not hireable" };
   if (reasons.includes("PROFILE_NOT_ENABLED") || reasons.includes("ASSURANCE_NOT_MET"))
@@ -269,6 +281,35 @@ export function quoteViewV2(q: QuoteRowV2, nowSeconds: number) {
     assuranceLimitations: ASSURANCE_LIMITATIONS_V2,
     createdAt: q.created_at.toISOString(),
   };
+}
+
+/**
+ * Why `reviewer` may not review a job for this provider (empty: eligible). ADR-012: the reviewer is the
+ * evaluator of record, so it must be a human's verified wallet, not the platform's automated evaluator,
+ * not the provider's payout address and not a wallet of anyone in the provider's organization.
+ */
+export async function reviewerConflicts(
+  db: Db,
+  reviewer: string,
+  providerPayout: string,
+  providerOrgId: string,
+  config: { evaluator: string; platform: string },
+): Promise<string[]> {
+  const r = reviewer.toLowerCase();
+  const reasons: string[] = [];
+  if (r === config.evaluator.toLowerCase() || r === config.platform.toLowerCase())
+    reasons.push("REVIEWER_IS_PLATFORM_KEY");
+  if (r === providerPayout.toLowerCase()) reasons.push("REVIEWER_IS_PROVIDER");
+  const bound = await db<{ principal_id: string; kind: string }[]>`
+    SELECT w.principal_id, p.kind FROM wallet_bindings w JOIN principals p ON p.id = w.principal_id
+     WHERE w.address = ${r} AND w.revoked_at IS NULL`;
+  if (bound.length === 0 || bound.some((b) => b.kind !== "human"))
+    reasons.push("REVIEWER_NOT_VERIFIED");
+  const [member] = await db`
+    SELECT 1 FROM memberships m WHERE m.org_id = ${providerOrgId}
+       AND m.principal_id = ANY(${bound.map((b) => b.principal_id)})`;
+  if (member) reasons.push("REVIEWER_IN_PROVIDER_ORG");
+  return reasons;
 }
 
 /** Generic procurement (PRD v2 §9–§11): intents, v2 quotes and receipts for any enabled category. */
@@ -421,6 +462,28 @@ export async function jobsV2Routes(app: FastifyInstance, ctx: AppContext) {
           v.id,
         );
 
+      // ADR-012: the reviewer becomes the evaluator of record. It must be a verified wallet, must not be
+      // the platform's automated evaluator, and must have no tie to the provider.
+      const evaluator = (intent.review?.reviewer.toLowerCase() ?? config.evaluator) as Address;
+      if (intent.review) {
+        const conflicts = await reviewerConflicts(
+          sql,
+          evaluator,
+          v.payout_address,
+          v.org_id,
+          config,
+        );
+        if (conflicts.length > 0)
+          return deny(
+            req,
+            t,
+            "FORBIDDEN",
+            "the reviewer cannot review this service",
+            { reasons: conflicts },
+            subject,
+          );
+      }
+
       const [mandate] = await sql<MandateRow[]>`
         SELECT id, org_id, chain_id, vault, owner_address, mandate_id, agent_address, valid_from::text,
                valid_until::text, max_job_duration::text, total_cap::text, daily_cap::text, per_job_cap::text,
@@ -440,7 +503,7 @@ export async function jobsV2Routes(app: FastifyInstance, ctx: AppContext) {
         (a) =>
           a.serviceVersionHash.toLowerCase() === v.service_version_hash.toLowerCase() &&
           a.provider.toLowerCase() === v.payout_address.toLowerCase() &&
-          a.evaluator.toLowerCase() === config.evaluator.toLowerCase(),
+          a.evaluator.toLowerCase() === evaluator.toLowerCase(),
       );
       if (!approved)
         return deny(
@@ -469,7 +532,7 @@ export async function jobsV2Routes(app: FastifyInstance, ctx: AppContext) {
         jobId: randomBytes32(),
         quoteId,
         provider: v.payout_address as Address,
-        evaluator: config.evaluator,
+        evaluator,
         platform: config.platform,
         serviceVersionHash: v.service_version_hash as Hex,
         categoryId: r.category.categoryId,
@@ -494,6 +557,16 @@ export async function jobsV2Routes(app: FastifyInstance, ctx: AppContext) {
         deliveryDeadline: now + window,
         reviewDeadline: now + window + (config.reviewWindowSeconds - config.deliveryWindowSeconds),
         commitmentSalt: randomBytes32(),
+        ...(intent.review
+          ? {
+              review: {
+                mode: "a4-human-review" as const,
+                reviewer: evaluator,
+                rubric: intent.review.rubric,
+                onNoDecision: "expire-refund" as const,
+              },
+            }
+          : {}),
       };
       assertValidAgreementV2(agreement);
       if (!sameProfile(agreement.profile, pick.profile))

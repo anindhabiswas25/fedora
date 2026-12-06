@@ -455,3 +455,5 @@ export class ProfileRegistry {
     return [...this.#byKey.values()].map((p) => p.descriptor);
   }
 }
+
+export { type ReviewDecision, ReviewRuleError, reviewedVerdict } from "./review.ts";

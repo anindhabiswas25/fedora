@@ -238,6 +238,12 @@ export function agreementV2SemanticIssues(a: AgreementV2): ValidationIssue[] {
       message: "an external provider runtime may receive public data only (PRD v2 §15)",
     });
   }
+  // ADR-012: under human review the reviewer is the evaluator of record, so no other key can settle.
+  if (a.review && a.review.reviewer.toLowerCase() !== a.evaluator.toLowerCase())
+    issues.push({
+      path: "/review/reviewer",
+      message: "the reviewer must be the evaluator of record",
+    });
   return issues;
 }
 
@@ -275,6 +281,11 @@ export function profileVersionIssues(p: ProfileVersionDocument): ValidationIssue
   const issues: ValidationIssue[] = [];
   if (p.maxRisk === "restricted") issues.push({ path: "/maxRisk", message: RESTRICTED });
   if (p.qualification.minCases < 1) issues.push({ path: "/qualification", message: "no cases" });
+  if ((p.review !== undefined) !== p.assuranceModes.includes("a4-human-review"))
+    issues.push({
+      path: "/review",
+      message: "a review policy goes with a4-human-review in assuranceModes, and only with it",
+    });
   return issues;
 }
 

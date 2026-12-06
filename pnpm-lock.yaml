@@ -291,6 +291,42 @@ importers:
         specifier: 2.58.8
         version: 2.58.8(typescript@7.0.2)
 
+  categories/documents-extract:
+    dependencies:
+      '@fedora/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@fedora/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      '@fedora/qday':
+        specifier: workspace:*
+        version: link:../../packages/qday
+      '@fedora/schemas':
+        specifier: workspace:*
+        version: link:../../packages/schemas
+      viem:
+        specifier: 2.58.8
+        version: 2.58.8(typescript@7.0.2)
+
+  categories/research-report:
+    dependencies:
+      '@fedora/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@fedora/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      '@fedora/qday':
+        specifier: workspace:*
+        version: link:../../packages/qday
+      '@fedora/schemas':
+        specifier: workspace:*
+        version: link:../../packages/schemas
+      viem:
+        specifier: 2.58.8
+        version: 2.58.8(typescript@7.0.2)
+
   categories/software-api:
     dependencies:
       '@fedora/domain':
@@ -414,6 +450,12 @@ importers:
       '@fedora/category-data-transform':
         specifier: workspace:*
         version: link:../../categories/data-transform
+      '@fedora/category-documents-extract':
+        specifier: workspace:*
+        version: link:../../categories/documents-extract
+      '@fedora/category-research-report':
+        specifier: workspace:*
+        version: link:../../categories/research-report
       '@fedora/category-software-api':
         specifier: workspace:*
         version: link:../../categories/software-api

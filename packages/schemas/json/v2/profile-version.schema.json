@@ -94,6 +94,10 @@
           "description": "Hash of the reviewed plugin sources that implement this version."
         }
       }
+    },
+    "review": {
+      "enum": ["required", "optional"],
+      "description": "Human review policy (ADR-012). Absent: agreements under this profile may not carry review terms. `required`: every agreement must name a reviewer. Present only with a4-human-review in assuranceModes, and the reverse."
     }
   }
 }

@@ -103,6 +103,23 @@
     "quoteExpiry": { "$ref": "urn:fedora:schema:common:1#/$defs/unixSeconds" },
     "deliveryDeadline": { "$ref": "urn:fedora:schema:common:1#/$defs/unixSeconds" },
     "reviewDeadline": { "$ref": "urn:fedora:schema:common:1#/$defs/unixSeconds" },
-    "commitmentSalt": { "$ref": "urn:fedora:schema:common:1#/$defs/bytes32" }
+    "commitmentSalt": { "$ref": "urn:fedora:schema:common:1#/$defs/bytes32" },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "reviewer", "rubric", "onNoDecision"],
+      "description": "Optional human review (PRD v2 §12.1 A4, §18.4; ADR-012). The reviewer is the evaluator of record: `evaluator` must equal `reviewer`, and only the reviewer's own signature on the exact verdict settles the job. The platform's automated checks are only a proposal. With no decision before reviewDeadline the job expires and the vault is refunded.",
+      "properties": {
+        "mode": { "const": "a4-human-review" },
+        "reviewer": { "$ref": "urn:fedora:schema:common:1#/$defs/address" },
+        "rubric": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "description": "The documented rubric the reviewer applies; visible to the provider."
+        },
+        "onNoDecision": { "const": "expire-refund" }
+      }
+    }
   }
 }

@@ -31,6 +31,8 @@ export async function audit(db: Db, e: AuditEntry): Promise<string> {
 export type OutboxType =
   | EventType
   | "qualification.requested"
+  /** v2 event (urn:fedora:schema:event:2): a reviewed job awaits its human reviewer (ADR-012). */
+  | "review.required"
   /** Canonical funding disappeared (reorg): dispatch stopped. Internal; not a public event type. */
   | "job.funding_reverted";
 

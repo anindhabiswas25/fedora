@@ -66,7 +66,8 @@ export type IdPrefix =
   | "job"
   | "eval"
   | "pv"
-  | "sin";
+  | "sin"
+  | "rev";
 
 /** Prefixed internal ID, e.g. "svc_01JABC...". The prefix makes the ID type obvious in logs and APIs. */
 export function newId(prefix: IdPrefix): string {

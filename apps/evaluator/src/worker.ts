@@ -146,6 +146,11 @@ function sealedAccess(sql: Sql, orgId: string, input: unknown): SealedInputs {
 
 export type EvaluateJobResult =
   | { outcome: "SIGNED"; decision: "ACCEPT" | "REJECT"; evaluationId: string }
+  | {
+      outcome: "REVIEW_OPENED";
+      reviewId: string;
+      proposal: "ACCEPT" | "REJECT" | "INCONCLUSIVE";
+    }
   | { outcome: "INCONCLUSIVE"; evaluationId: string; retryInSeconds: number | null }
   | { outcome: "SKIPPED"; reason: string };
 
@@ -182,7 +187,10 @@ export function createEvaluatorWorker(opts: EvaluatorWorkerOptions) {
     if (!job) return { outcome: "SKIPPED", reason: "UNKNOWN_JOB" };
     if (job.status !== "SUBMITTED") return { outcome: "SKIPPED", reason: `STATUS_${job.status}` };
     const agreement = await jobAgreementAny(sql, jobRowId);
-    if (agreement.evaluator.toLowerCase() !== me.toLowerCase()) {
+    // ADR-012: under review terms the reviewer is the evaluator of record and this process only assists:
+    // it runs the profile's checks and records an unsigned proposal for the reviewer.
+    const review = agreement.schemaVersion === "2.0" ? agreement.review : undefined;
+    if (!review && agreement.evaluator.toLowerCase() !== me.toLowerCase()) {
       return { outcome: "SKIPPED", reason: "NOT_ASSIGNED_EVALUATOR" };
     }
     // Evaluator dispatch by profile (ADR-010 §5): v1 agreements reach the unchanged v1 evaluator.
@@ -200,7 +208,12 @@ export function createEvaluatorWorker(opts: EvaluatorWorkerOptions) {
       });
       return { outcome: "SKIPPED", reason: route.code };
     }
-    const read = await readSubmittedJob(client, opts.escrow, agreement, me);
+    const read = await readSubmittedJob(
+      client,
+      opts.escrow,
+      agreement,
+      review ? agreement.evaluator : me,
+    );
     if (!read.ok) {
       if (read.reason === "NOT_SUBMITTED" && read.status !== "FUNDED")
         return { outcome: "SKIPPED", reason: `ONCHAIN_${read.status}` };
@@ -225,6 +238,11 @@ export function createEvaluatorWorker(opts: EvaluatorWorkerOptions) {
                                 AND valid_until > ${chainNow})::int AS signed_valid
         FROM evaluations WHERE job_row_id = ${jobRowId}`;
     if ((prior?.signed_valid ?? 0) > 0) return { outcome: "SKIPPED", reason: "ALREADY_SIGNED" };
+    if (review) {
+      const [open] = await sql`SELECT 1 FROM reviews WHERE job_row_id = ${jobRowId}
+                                 AND evidence_hash = ${read.job.evidenceHash.toLowerCase()}`;
+      if (open) return { outcome: "SKIPPED", reason: "REVIEW_ALREADY_OPEN" };
+    }
     const runs = prior?.runs ?? 0;
     if (runs >= maxRuns) return { outcome: "SKIPPED", reason: "RUN_BOUND_REACHED" };
 
@@ -331,6 +349,37 @@ export function createEvaluatorWorker(opts: EvaluatorWorkerOptions) {
         verdictTtlSeconds: ttl,
         budgetMs,
       });
+      if (review) {
+        // The proposal is stored, never signed: only the reviewer's own signature settles (ADR-012).
+        const reviewId = newId("rev");
+        await sql.begin(async (tx) => {
+          await tx`INSERT INTO reviews (id, job_row_id, org_id, reviewer, evidence_hash, proposal,
+                                        proposal_decision, proposal_reason)
+                   VALUES (${reviewId}, ${jobRowId}, ${job.org_id}, ${review.reviewer.toLowerCase()},
+                           ${read.job.evidenceHash.toLowerCase()}, ${tx.json(v as never)},
+                           ${v.deliveryDecision}, ${v.reasonCode})`;
+          await outbox(tx, {
+            orgId: job.org_id,
+            type: "review.required",
+            payload: {
+              jobId: job.job_id,
+              jobRowId,
+              reviewId,
+              reviewer: review.reviewer.toLowerCase(),
+              proposal: v.deliveryDecision,
+              reasonCode: v.reasonCode,
+              reviewDeadline: agreement.reviewDeadline,
+            },
+            correlationId: `eval:${jobRowId}`,
+          });
+        });
+        log("review opened", {
+          jobId: job.job_id,
+          proposal: v.deliveryDecision,
+          reason: v.reasonCode,
+        });
+        return { outcome: "REVIEW_OPENED", reviewId, proposal: v.deliveryDecision };
+      }
       signed =
         v.deliveryDecision === "INCONCLUSIVE"
           ? null

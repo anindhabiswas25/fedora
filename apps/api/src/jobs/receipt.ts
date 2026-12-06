@@ -81,6 +81,23 @@ export async function buildReceipt(
          WHERE e.attempt_id = ${delivery.attempt_id} AND a.status = 'VERIFIED' ORDER BY a.name`
     : [];
 
+  // ADR-012: under review terms the verdict is the reviewer's own; the receipt names the reviewer.
+  const reviewTerms = a.schemaVersion === "2.0" ? a.review : undefined;
+  const [review] = reviewTerms
+    ? await db<
+        {
+          id: string;
+          status: string;
+          proposal_decision: string;
+          proposal_reason: string;
+          decision: string | null;
+          reason_code: string | null;
+          decided_at: Date | null;
+        }[]
+      >`SELECT id, status, proposal_decision, proposal_reason, decision, reason_code, decided_at FROM reviews
+         WHERE job_row_id = ${job.id} ORDER BY created_at DESC LIMIT 1`
+    : [];
+
   const settled = job.status === "COMPLETED" || job.status === "REJECTED";
   const decided = settled && evaluation;
   const worker = BigInt(a.price.worker);
@@ -144,6 +161,23 @@ export async function buildReceipt(
       inconclusiveEvaluations: inconclusive?.n ?? 0,
       profile: a.schemaVersion === "1.0" ? a.evaluationProfile : a.profile,
       evaluator: a.evaluator,
+      ...(reviewTerms
+        ? {
+            review: {
+              mode: reviewTerms.mode,
+              reviewer: reviewTerms.reviewer,
+              evaluatorOfRecord: "the reviewer signed the verdict with their own wallet",
+              reviewId: review?.id ?? null,
+              status: review?.status ?? "NOT_OPENED",
+              automatedProposal: review
+                ? { decision: review.proposal_decision, reasonCode: review.proposal_reason }
+                : null,
+              decision: review?.decision ?? null,
+              decidedAt: review?.decided_at?.toISOString() ?? null,
+              onNoDecision: reviewTerms.onNoDecision,
+            },
+          }
+        : {}),
       meaning:
         path === "ACCEPTED"
           ? "The contracted inspection was delivered and reproduced. See subjectOutcome for what it found."

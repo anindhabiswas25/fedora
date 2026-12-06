@@ -8,6 +8,7 @@ import { requireTenant } from "../auth.ts";
 import { loadCatalog } from "../catalog.ts";
 import type { TxRequest } from "../chain.ts";
 import { errors, idParam, ref } from "../schemas.ts";
+import { reviewerConflicts } from "./v2-jobs.ts";
 import { loadVersions, notHireableReason } from "./v2-registry.ts";
 
 export interface AllowedTuple {
@@ -116,6 +117,15 @@ export async function mandateRoutes(app: FastifyInstance, ctx: AppContext) {
               uniqueItems: true,
               items: { type: "string", pattern: "^sv_[A-Za-z0-9_]{1,64}$" },
             },
+            reviewers: {
+              type: "array",
+              maxItems: 4,
+              uniqueItems: true,
+              items: ref.address,
+              description:
+                "Human reviewers (ADR-012) also approved as evaluator of record for each v2 service version " +
+                "that offers human review. Each must be a verified wallet with no tie to the provider.",
+            },
           },
         },
         response: errors(400, 401, 403, 422, 503),
@@ -134,6 +144,7 @@ export async function mandateRoutes(app: FastifyInstance, ctx: AppContext) {
         perJobCap: string;
         depositBaseUnits?: string;
         allowedServiceVersionIds: string[];
+        reviewers?: Address[];
       };
       const owner = b.ownerAddress.toLowerCase() as Address;
       const agent = b.agentAddress.toLowerCase() as Address;
@@ -188,6 +199,36 @@ export async function mandateRoutes(app: FastifyInstance, ctx: AppContext) {
             provider: v.payout_address as Address,
             evaluator: config.evaluator,
           });
+          // ADR-012: each reviewer as evaluator of record, for versions whose profile has human review.
+          const reviewable = v.profiles.some(
+            (p) =>
+              p.version !== null &&
+              p.hash !== null &&
+              ctx.profiles.get({ id: p.id, version: p.version, hash: p.hash } as never)?.descriptor
+                .review !== undefined,
+          );
+          for (const reviewer of b.reviewers ?? []) {
+            if (!reviewable) continue;
+            const conflicts = await reviewerConflicts(
+              sql,
+              reviewer,
+              v.payout_address,
+              v.org_id,
+              config,
+            );
+            if (conflicts.length > 0)
+              throw new FedoraError("FORBIDDEN", "a reviewer cannot review this service", {
+                serviceVersionId: svId,
+                reviewer,
+                reasons: conflicts,
+              });
+            allowed.push({
+              serviceVersionId: svId,
+              serviceVersionHash: v.service_version_hash as Hex,
+              provider: v.payout_address as Address,
+              evaluator: reviewer.toLowerCase() as Address,
+            });
+          }
           continue;
         }
         const e = checkEligibility(c, { now });
@@ -204,6 +245,16 @@ export async function mandateRoutes(app: FastifyInstance, ctx: AppContext) {
           evaluator: config.evaluator,
         });
       }
+
+      const configEvaluator = config.evaluator.toLowerCase();
+      if (
+        (b.reviewers ?? []).length > 0 &&
+        !allowed.some((t) => t.evaluator.toLowerCase() !== configEvaluator)
+      )
+        throw new FedoraError(
+          "VALIDATION_FAILED",
+          "none of the approved service versions offers human review",
+        );
 
       const vault = (await chain.predictVault(owner)).toLowerCase() as Address;
       const mandateId = randomBytes32();

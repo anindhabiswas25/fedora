@@ -72,6 +72,22 @@
     },
     "selectionPreference": {
       "enum": ["price", "reliability", "latency"]
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reviewer", "rubric"],
+      "description": "Ask for human review (A4). The reviewer's wallet becomes the evaluator of record (ADR-012). Required by profiles whose review policy is `required`.",
+      "properties": {
+        "reviewer": {
+          "$ref": "urn:fedora:schema:common:1#/$defs/address"
+        },
+        "rubric": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        }
+      }
     }
   }
 }

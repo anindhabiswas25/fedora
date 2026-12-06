@@ -21,6 +21,7 @@ import { registryRoutes } from "./modules/registry.ts";
 import { targetRoutes } from "./modules/targets.ts";
 import { jobsV2Routes } from "./modules/v2-jobs.ts";
 import { registryV2Routes } from "./modules/v2-registry.ts";
+import { reviewRoutes } from "./modules/v2-reviews.ts";
 import { sealedRoutes } from "./modules/v2-sealed.ts";
 import { ajv, registerSharedSchemas } from "./schemas.ts";
 
@@ -278,6 +279,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
       await providerJobRoutes(v2, ctx, "2.0");
       await jobsV2Routes(v2, ctx);
       await sealedRoutes(v2, ctx);
+      await reviewRoutes(v2, ctx);
       await targetRoutes(v2, ctx, "2.0");
     },
     { prefix: "/v2" },
