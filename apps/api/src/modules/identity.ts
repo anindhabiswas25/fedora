@@ -218,7 +218,7 @@ export async function identityRoutes(app: FastifyInstance, ctx: AppContext) {
           required: ["name", "kind"],
           properties: {
             name: { type: "string", minLength: 1, maxLength: 120 },
-            kind: { enum: ["customer", "provider"] },
+            kind: { enum: ["customer", "provider", "evaluator"] },
           },
         },
         response: errors(400, 401, 403, 409),

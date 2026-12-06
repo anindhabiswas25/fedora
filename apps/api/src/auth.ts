@@ -12,7 +12,7 @@ import type { Db } from "./db.ts";
  * The tenant is always derived from authenticated membership, never from the request body.
  */
 
-export type OrgKind = "customer" | "provider" | "platform";
+export type OrgKind = "customer" | "provider" | "platform" | "evaluator";
 export type Role =
   | "owner"
   | "admin"
@@ -61,6 +61,8 @@ export const SCOPES = {
     "members:write",
   ],
   platform: ["qualifications:record", "audit:read", "catalog:write"],
+  /** An independent evaluator operator (Step 15): registers its keys; the platform activates them. */
+  evaluator: ["evaluators:write", "jobs:read", "audit:read", "members:write"],
 } as const satisfies Record<OrgKind, readonly string[]>;
 export type Scope = (typeof SCOPES)[OrgKind][number] | "principals:write";
 

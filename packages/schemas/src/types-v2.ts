@@ -119,6 +119,10 @@ export interface Intent {
   selectionPreference?: "price" | "reliability" | "latency";
   /** Human review (A4, ADR-012): the reviewer's wallet becomes the evaluator of record. */
   review?: { reviewer: Address; rubric: string };
+  /** Quote under an accepted lease (Step 15). */
+  leaseId?: string;
+  /** An active external evaluator (Step 15). */
+  evaluatorId?: string;
 }
 
 /** Human review terms of an agreement (ADR-012). The reviewer is the evaluator of record. */

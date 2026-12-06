@@ -10,6 +10,7 @@ import type { TxRequest } from "../chain.ts";
 import { errors, idParam, ref } from "../schemas.ts";
 import { loadPolicy, policyExclusions, v1PolicyExclusions } from "../tenant-policy.ts";
 import { reviewerConflicts } from "./v2-jobs.ts";
+import { evaluatorConflicts, loadEvaluator } from "./v2-network.ts";
 import { loadVersions, notHireableReason } from "./v2-registry.ts";
 
 export interface AllowedTuple {
@@ -127,6 +128,15 @@ export async function mandateRoutes(app: FastifyInstance, ctx: AppContext) {
                 "Human reviewers (ADR-012) also approved as evaluator of record for each v2 service version " +
                 "that offers human review. Each must be a verified wallet with no tie to the provider.",
             },
+            evaluatorIds: {
+              type: "array",
+              maxItems: 4,
+              uniqueItems: true,
+              items: { type: "string", pattern: "^evr_[0-9A-HJKMNP-TV-Z]{26}$" },
+              description:
+                "External evaluators (Step 15) also approved for each v2 service version they may evaluate: " +
+                "active, supporting its profile and with no tie to its provider.",
+            },
           },
         },
         response: errors(400, 401, 403, 422, 503),
@@ -146,6 +156,7 @@ export async function mandateRoutes(app: FastifyInstance, ctx: AppContext) {
         depositBaseUnits?: string;
         allowedServiceVersionIds: string[];
         reviewers?: Address[];
+        evaluatorIds?: string[];
       };
       const owner = b.ownerAddress.toLowerCase() as Address;
       const agent = b.agentAddress.toLowerCase() as Address;
@@ -245,6 +256,29 @@ export async function mandateRoutes(app: FastifyInstance, ctx: AppContext) {
               evaluator: reviewer.toLowerCase() as Address,
             });
           }
+          // Step 15 (E-04, SEC-03): external evaluators, conflict-checked against this version.
+          for (const evaluatorId of b.evaluatorIds ?? []) {
+            const ev = await loadEvaluator(sql, evaluatorId);
+            if (!ev) throw new FedoraError("NOT_FOUND", "evaluator not found", { evaluatorId });
+            const profileId = v.profiles[0]?.id ?? "";
+            const conflicts = await evaluatorConflicts(sql, ev, {
+              providerOrgId: v.org_id,
+              payout: v.payout_address,
+              profileId,
+            });
+            if (conflicts.length > 0)
+              throw new FedoraError("FORBIDDEN", "an evaluator cannot evaluate this service", {
+                serviceVersionId: svId,
+                evaluatorId,
+                reasons: conflicts,
+              });
+            allowed.push({
+              serviceVersionId: svId,
+              serviceVersionHash: v.service_version_hash as Hex,
+              provider: v.payout_address as Address,
+              evaluator: ev.address as Address,
+            });
+          }
           continue;
         }
         // Step 13: the tenant's allowlists apply to v1 versions too.
@@ -276,9 +310,14 @@ export async function mandateRoutes(app: FastifyInstance, ctx: AppContext) {
       }
 
       const configEvaluator = config.evaluator.toLowerCase();
+      const reviewerSet = new Set((b.reviewers ?? []).map((r) => r.toLowerCase()));
       if (
-        (b.reviewers ?? []).length > 0 &&
-        !allowed.some((t) => t.evaluator.toLowerCase() !== configEvaluator)
+        reviewerSet.size > 0 &&
+        !allowed.some(
+          (t) =>
+            t.evaluator.toLowerCase() !== configEvaluator &&
+            reviewerSet.has(t.evaluator.toLowerCase()),
+        )
       )
         throw new FedoraError(
           "VALIDATION_FAILED",

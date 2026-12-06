@@ -73,6 +73,16 @@
     "selectionPreference": {
       "enum": ["price", "reliability", "latency"]
     },
+    "leaseId": {
+      "type": "string",
+      "pattern": "^lse_[0-9A-HJKMNP-TV-Z]{26}$",
+      "description": "Quote under an accepted lease of this service version: one unit is reserved atomically (Step 15)."
+    },
+    "evaluatorId": {
+      "type": "string",
+      "pattern": "^evr_[0-9A-HJKMNP-TV-Z]{26}$",
+      "description": "Choose an active external evaluator; refused if it is unavailable or conflicted (Step 15)."
+    },
     "review": {
       "type": "object",
       "additionalProperties": false,

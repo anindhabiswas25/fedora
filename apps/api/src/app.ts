@@ -21,6 +21,7 @@ import { registryRoutes } from "./modules/registry.ts";
 import { targetRoutes } from "./modules/targets.ts";
 import { enterpriseRoutes } from "./modules/v2-enterprise.ts";
 import { jobsV2Routes } from "./modules/v2-jobs.ts";
+import { networkRoutes } from "./modules/v2-network.ts";
 import { operationsRoutes } from "./modules/v2-operations.ts";
 import { registryV2Routes } from "./modules/v2-registry.ts";
 import { reviewRoutes } from "./modules/v2-reviews.ts";
@@ -284,6 +285,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
       await reviewRoutes(v2, ctx);
       await operationsRoutes(v2, ctx);
       await enterpriseRoutes(v2, ctx);
+      await networkRoutes(v2, ctx);
       await targetRoutes(v2, ctx, "2.0");
     },
     { prefix: "/v2" },

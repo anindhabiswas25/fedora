@@ -37,6 +37,12 @@ import {
   policyExclusions,
 } from "../tenant-policy.ts";
 import type { MandateRow } from "./mandates.ts";
+import {
+  type EvaluatorRow,
+  evaluatorConflicts,
+  loadEvaluator,
+  reserveLeaseUnit,
+} from "./v2-network.ts";
 import { loadVersions, notHireableReason, type VersionRow } from "./v2-registry.ts";
 import { missingSealed, sealedRefs } from "./v2-sealed.ts";
 
@@ -443,7 +449,34 @@ export async function createQuoteV2(
 
   // ADR-012: the reviewer becomes the evaluator of record. It must be a verified wallet, must not be
   // the platform's automated evaluator, and must have no tie to the provider.
-  const evaluator = (intent.review?.reviewer.toLowerCase() ?? config.evaluator) as Address;
+  let evaluator = (intent.review?.reviewer.toLowerCase() ?? config.evaluator) as Address;
+  // Step 15 (E-04, SEC-03): a chosen external evaluator must be active, have capacity, support the
+  // profile and have no tie to the provider. Selection happens before funding.
+  let external: EvaluatorRow | null = null;
+  if (intent.evaluatorId) {
+    if (intent.review)
+      throw new FedoraError(
+        "VALIDATION_FAILED",
+        "choose either a human reviewer or an evaluator, not both",
+      );
+    external = await loadEvaluator(sql, intent.evaluatorId);
+    if (!external)
+      return deny(t, "FORBIDDEN", "unknown evaluator", { reasons: ["EVALUATOR_UNKNOWN"] }, subject);
+    const conflicts = await evaluatorConflicts(sql, external, {
+      providerOrgId: v.org_id,
+      payout: v.payout_address,
+      profileId: pick.profile.id,
+    });
+    if (conflicts.length > 0)
+      return deny(
+        t,
+        "FORBIDDEN",
+        "the evaluator cannot evaluate this job",
+        { reasons: conflicts },
+        subject,
+      );
+    evaluator = external.address as Address;
+  }
   if (intent.review) {
     const conflicts = await reviewerConflicts(sql, evaluator, v.payout_address, v.org_id, config);
     if (conflicts.length > 0)
@@ -567,17 +600,31 @@ export async function createQuoteV2(
     );
 
   const th = termsHash(agreement);
-  const row = await sql.begin(async (tx) => {
-    await tx`SELECT pg_advisory_xact_lock(hashtext(${v.id}))`;
-    const [{ n }] = (await tx`SELECT count(*)::int AS n FROM quotes qt
+  const row = await sql
+    .begin(async (tx) => {
+      await tx`SELECT pg_advisory_xact_lock(hashtext(${v.id}))`;
+      if (external) {
+        // Capacity is re-checked under a per-evaluator lock, so two quotes cannot both take its last slot.
+        await tx`SELECT pg_advisory_xact_lock(hashtext(${`evaluator:${external.address}`}))`;
+        const again = await evaluatorConflicts(tx, external, {
+          providerOrgId: v.org_id,
+          payout: v.payout_address,
+          profileId: pick.profile.id,
+        });
+        if (again.length > 0)
+          throw new FedoraError("FORBIDDEN", "the evaluator cannot evaluate this job", {
+            reasons: again,
+          });
+      }
+      const [{ n }] = (await tx`SELECT count(*)::int AS n FROM quotes qt
                               WHERE qt.service_version_id = ${v.id} AND ${tx.unsafe(SLOT_HELD)}`) as [
-      { n: number },
-    ];
-    if (n >= m.limits.maxConcurrency)
-      throw new FedoraError("NO_ELIGIBLE_SERVICE", "no eligible service for this request", {
-        reasons: ["AT_CAPACITY"],
-      });
-    const [inserted] = await tx<QuoteRowV2[]>`
+        { n: number },
+      ];
+      if (n >= m.limits.maxConcurrency)
+        throw new FedoraError("NO_ELIGIBLE_SERVICE", "no eligible service for this request", {
+          reasons: ["AT_CAPACITY"],
+        });
+      const [inserted] = await tx<QuoteRowV2[]>`
       INSERT INTO quotes (id, org_id, provider_org_id, service_version_id, target_id, mandate_row_id, requested_by,
                           job_id, agreement, agreement_jcs, terms_hash, worker_fee, evaluator_fee, platform_fee,
                           quote_expiry, status, schema_version, intent)
@@ -586,25 +633,47 @@ export async function createQuoteV2(
               ${agreement.price.worker}, ${agreement.price.evaluator}, ${agreement.price.platform},
               ${new Date(agreement.quoteExpiry * 1000)}, 'PENDING_SIGNATURE', '2.0', ${tx.json(intent as never)})
       RETURNING id, service_version_id, job_id, agreement, terms_hash, quote_expiry, status, provider_signature, created_at`;
-    await audit(tx, {
-      orgId: t.orgId,
-      actorId: t.principalId,
-      action: "quote.create",
-      decision: "ALLOW",
-      subject: quoteId,
-      correlationId,
-      metadata: {
-        schemaVersion: "2.0",
-        jobId: agreement.jobId,
-        termsHash: th,
-        serviceVersionId: v.id,
-        categoryId: agreement.categoryId,
-        profile: `${agreement.profile.id}@${agreement.profile.version}`,
-        total: pick.total.toString(),
-      },
+      // L-01: one unit of the lease, reserved atomically with the quote (the lease row is locked).
+      if (intent.leaseId)
+        await reserveLeaseUnit(tx, {
+          leaseId: intent.leaseId,
+          buyerOrgId: t.orgId,
+          serviceVersionId: v.id,
+          quoteId,
+          now,
+        });
+      await audit(tx, {
+        orgId: t.orgId,
+        actorId: t.principalId,
+        action: "quote.create",
+        decision: "ALLOW",
+        subject: quoteId,
+        correlationId,
+        metadata: {
+          schemaVersion: "2.0",
+          jobId: agreement.jobId,
+          termsHash: th,
+          serviceVersionId: v.id,
+          categoryId: agreement.categoryId,
+          profile: `${agreement.profile.id}@${agreement.profile.version}`,
+          total: pick.total.toString(),
+        },
+      });
+      return inserted!;
+    })
+    .catch(async (e) => {
+      // A refusal inside the transaction (capacity, evaluator, lease) leaves no quote; it is audited.
+      if (e instanceof FedoraError)
+        await recordDenial(sql, {
+          orgId: t.orgId,
+          actorId: t.principalId,
+          action: "quote.create",
+          reason: String((e.details as { reasons?: string[] } | undefined)?.reasons?.[0] ?? e.code),
+          subject,
+          correlationId,
+        });
+      throw e;
     });
-    return inserted!;
-  });
   return { row, now, quoteId };
 }
 

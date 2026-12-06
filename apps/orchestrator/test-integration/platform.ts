@@ -164,6 +164,17 @@ export async function startPlatform(o: PlatformOptions = {}) {
     allowPrivateTargets: true,
     sandboxAllowRunc: true,
   });
+  /** An independently operated evaluator (Step 15): the same code, its own key, run by the test. */
+  const externalEvaluator = (privateKey: `0x${string}`) =>
+    createEvaluatorWorker({
+      sql: s.sql,
+      client: s.publicClient,
+      artifacts: new ArtifactVault(Buffer.from(masterKey, "hex"), fsBlobStore(artifactDir)),
+      escrow: s.escrow,
+      chainId: 31337,
+      privateKey,
+      allowPrivateTargets: true,
+    });
   let evaluatorRun: ReturnType<typeof evaluator.start> | null = inProcess
     ? evaluator.start(queueCfg)
     : null;
@@ -319,6 +330,7 @@ export async function startPlatform(o: PlatformOptions = {}) {
     handlers,
     consumer,
     evaluator,
+    externalEvaluator,
     evaluatorRun,
     keeper,
     startBlock,
