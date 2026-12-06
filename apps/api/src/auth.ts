@@ -13,7 +13,29 @@ import type { Db } from "./db.ts";
  */
 
 export type OrgKind = "customer" | "provider" | "platform";
-export type Role = "owner" | "admin" | "member";
+export type Role =
+  | "owner"
+  | "admin"
+  | "member"
+  // PRD v2 §19.1 tenant roles (Step 13, ADR-015)
+  | "finance_approver"
+  | "security_admin"
+  | "operator"
+  | "provider_manager"
+  | "reviewer"
+  | "auditor";
+
+export const ROLES: readonly Role[] = [
+  "owner",
+  "admin",
+  "member",
+  "finance_approver",
+  "security_admin",
+  "operator",
+  "provider_manager",
+  "reviewer",
+  "auditor",
+];
 
 export const SCOPES = {
   customer: [
@@ -25,6 +47,9 @@ export const SCOPES = {
     "jobs:fund",
     "jobs:read",
     "audit:read",
+    "policies:write",
+    "exports:create",
+    "members:write",
   ],
   provider: [
     "registry:write",
@@ -33,6 +58,7 @@ export const SCOPES = {
     "provider:jobs",
     "jobs:read",
     "audit:read",
+    "members:write",
   ],
   platform: ["qualifications:record", "audit:read", "catalog:write"],
 } as const satisfies Record<OrgKind, readonly string[]>;
@@ -47,11 +73,60 @@ const MEMBER_SCOPES = new Set<Scope>([
   "audit:read",
 ]);
 
+/**
+ * PRD v2 §19.1 roles with separation of duties: a security admin manages access and policy but cannot
+ * approve spending or fund; a finance approver authorizes spending but cannot change policy or members;
+ * an auditor reads and exports evidence under policy but changes nothing; an operator runs day-to-day
+ * procurement or delivery without authority over money. Withdrawals stay with the vault's owner wallet,
+ * on chain. A role's scopes are always intersected with what its organization kind can have.
+ */
+const ROLE_SCOPES: Record<Exclude<Role, "owner" | "admin" | "member">, Scope[]> = {
+  finance_approver: [
+    "mandates:write",
+    "quotes:read",
+    "jobs:prepare",
+    "jobs:fund",
+    "jobs:read",
+    "audit:read",
+  ],
+  security_admin: [
+    "targets:write",
+    "policies:write",
+    "members:write",
+    "principals:write",
+    "audit:read",
+    "quotes:read",
+    "jobs:read",
+    "registry:read",
+  ],
+  operator: [
+    "quotes:create",
+    "quotes:read",
+    "jobs:prepare",
+    "jobs:read",
+    "provider:jobs",
+    "provider:quotes:sign",
+    "registry:read",
+  ],
+  provider_manager: [
+    "registry:write",
+    "registry:read",
+    "provider:quotes:sign",
+    "jobs:read",
+    "audit:read",
+  ],
+  reviewer: ["quotes:read", "jobs:read", "registry:read"],
+  auditor: ["audit:read", "jobs:read", "quotes:read", "registry:read", "exports:create"],
+};
+
 export function scopesForRole(kind: OrgKind, role: Role): Set<Scope> {
   const all = new Set<Scope>(SCOPES[kind]);
   if (role === "member") return new Set([...all].filter((s) => MEMBER_SCOPES.has(s)));
-  if (role === "owner" || role === "admin") all.add("principals:write");
-  return all;
+  if (role === "owner" || role === "admin") {
+    all.add("principals:write");
+    return all;
+  }
+  return new Set(ROLE_SCOPES[role].filter((s) => all.has(s) || s === "principals:write"));
 }
 
 export interface Principal {

@@ -8,6 +8,7 @@ import { requireTenant } from "../auth.ts";
 import { loadCatalog } from "../catalog.ts";
 import type { TxRequest } from "../chain.ts";
 import { errors, idParam, ref } from "../schemas.ts";
+import { loadPolicy, policyExclusions } from "../tenant-policy.ts";
 import { reviewerConflicts } from "./v2-jobs.ts";
 import { loadVersions, notHireableReason } from "./v2-registry.ts";
 
@@ -149,7 +150,11 @@ export async function mandateRoutes(app: FastifyInstance, ctx: AppContext) {
       const owner = b.ownerAddress.toLowerCase() as Address;
       const agent = b.agentAddress.toLowerCase() as Address;
       const now = ctx.now();
-      const validFrom = b.validFrom ?? now;
+      // The vault compares validFrom with block time, which can trail the API's clock: by default the
+      // mandate starts at the earlier of the two, so a funding sent right after it never reverts with
+      // OutsideValidityWindow. Starting a few seconds early grants nothing; caps and validUntil are unchanged.
+      const chainNow = Number(await chain.blockTimestamp().catch(() => BigInt(now)));
+      const validFrom = b.validFrom ?? Math.min(now, chainNow);
       const [totalCap, dailyCap, perJobCap] = [
         BigInt(b.totalCap),
         BigInt(b.dailyCap),
@@ -179,14 +184,25 @@ export async function mandateRoutes(app: FastifyInstance, ctx: AppContext) {
         );
       }
 
+      const { policy } = await loadPolicy(sql, t.orgId);
       const allowed: AllowedTuple[] = [];
       for (const svId of b.allowedServiceVersionIds) {
         const [c] = await loadCatalog(sql, { serviceVersionId: svId });
         if (!c) {
           // A v2 version (any category): approvable only while hireable (PRD v2 M-02).
-          const [v] = await loadVersions(sql, { id: svId });
+          const [v] = await loadVersions(sql, { id: svId, viewer: [t.orgId] });
           const why =
             v && v.schema_version === "2.0" ? notHireableReason(v, now) : "SERVICE_NOT_ACTIVE";
+          const blocked = v ? policyExclusions(policy, v, null) : [];
+          if (blocked.length > 0)
+            throw new FedoraError(
+              "FORBIDDEN",
+              "the tenant policy does not allow this service version",
+              {
+                serviceVersionId: svId,
+                reasons: blocked,
+              },
+            );
           if (!v || why !== null) {
             throw new FedoraError("NO_ELIGIBLE_SERVICE", "a service version cannot be approved", {
               serviceVersionId: svId,

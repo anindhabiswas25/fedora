@@ -47,6 +47,11 @@ export interface Config {
    * preparation. Jobs already funded continue to settle or expire; nothing on-chain is paused.
    */
   pauseNewJobs: boolean;
+  /**
+   * Local development only: evidence exports may go to http://127.0.0.1 destinations (Step 13 tests).
+   * Refused on a public chain.
+   */
+  exportAllowLocalHttp: boolean;
   presignTtlSeconds: number;
   /** Provider execution lease length; an un-acked or silent attempt can be re-leased after it. */
   leaseSeconds: number;
@@ -109,7 +114,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (Object.keys(devProviderRoutes).length > 0 && PUBLIC_CHAIN_IDS.has(chainId)) {
     throw new Error("DEV_PROVIDER_ROUTES is development-only and refused on a public chain");
   }
+  const exportAllowLocalHttp = env.EXPORT_ALLOW_LOCAL_HTTP === "1";
+  if (exportAllowLocalHttp && PUBLIC_CHAIN_IDS.has(chainId))
+    throw new Error("EXPORT_ALLOW_LOCAL_HTTP is development-only and refused on a public chain");
   const config: Config = {
+    exportAllowLocalHttp,
     port: int(env, "PORT", 8080),
     host: env.HOST ?? "127.0.0.1",
     logLevel: env.LOG_LEVEL ?? "info",

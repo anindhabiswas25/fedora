@@ -166,10 +166,32 @@ const versionView = (v: VersionRow, now: number) => {
   };
 };
 
+/**
+ * Who is looking (Step 13, private catalogs): the organizations a principal belongs to, or "all" for the
+ * platform organization (qualification and operations). A private service is visible only to its own
+ * provider and to tenants with an unrevoked access grant; to anyone else it does not exist (E-01).
+ */
+export type Viewer = readonly string[] | "all";
+
+export async function viewerOf(db: Db, p: { id: string; orgId: string | null }): Promise<Viewer> {
+  const rows = await db<{ org_id: string; kind: string }[]>`
+    SELECT o.id AS org_id, o.kind FROM organizations o
+     WHERE o.id = ${p.orgId ?? ""}
+        OR EXISTS (SELECT 1 FROM memberships m WHERE m.org_id = o.id AND m.principal_id = ${p.id})`;
+  if (rows.some((r) => r.kind === "platform")) return "all";
+  return rows.map((r) => r.org_id);
+}
+
 export async function loadVersions(
   db: Db,
-  filter: { id?: string; categoryId?: string; activeOnly?: boolean },
+  filter: { id?: string; categoryId?: string; activeOnly?: boolean; viewer: Viewer },
 ): Promise<VersionRow[]> {
+  const visible =
+    filter.viewer === "all"
+      ? db``
+      : db`AND (s.visibility = 'public' OR s.org_id = ANY(${filter.viewer as string[]})
+                OR EXISTS (SELECT 1 FROM service_access a WHERE a.service_id = s.id
+                             AND a.org_id = ANY(${filter.viewer as string[]}) AND a.revoked_at IS NULL))`;
   return db<VersionRow[]>`
     SELECT sv.id, sv.org_id, sv.service_id, sv.version, sv.status, sv.schema_version, sv.category_id,
            sv.category_source, sv.manifest, sv.service_version_hash, sv.payout_address,
@@ -197,6 +219,7 @@ export async function loadVersions(
        ${filter.id ? db`AND sv.id = ${filter.id}` : db``}
        ${filter.categoryId ? db`AND sv.category_id = ${filter.categoryId}` : db``}
        ${filter.activeOnly ? db`AND sv.status = 'ACTIVE'` : db``}
+       ${visible}
      ORDER BY sv.price_base_units ASC, sv.id ASC`;
 }
 
@@ -232,12 +255,15 @@ export async function registryV2Routes(app: FastifyInstance, ctx: AppContext) {
       },
     },
     async (req) => {
-      requirePrincipal(req);
+      const p = requirePrincipal(req);
       const q = req.query as { status?: CatalogStatusValue; hireable?: boolean };
       const cats = await sql<CategoryRow[]>`
         SELECT category_id, definition, category_hash, status, status_evidence, updated_at
           FROM categories ORDER BY category_id`;
-      const versions = await loadVersions(sql, { activeOnly: true });
+      const versions = await loadVersions(sql, {
+        activeOnly: true,
+        viewer: await viewerOf(sql, p),
+      });
       const now = ctx.now();
       const counts = new Map<string, number>();
       for (const v of versions) {
@@ -271,7 +297,7 @@ export async function registryV2Routes(app: FastifyInstance, ctx: AppContext) {
       },
     },
     async (req) => {
-      requirePrincipal(req);
+      const p = requirePrincipal(req);
       const { categoryId } = req.params as { categoryId: string };
       const c = await categoryOr404(sql, categoryId);
       const history = await sql<
@@ -290,7 +316,11 @@ export async function registryV2Routes(app: FastifyInstance, ctx: AppContext) {
          WHERE pc.category_id = ${categoryId}
          ORDER BY pv.profile_id, pv.version_major, pv.version_minor, pv.version_patch`;
       const now = ctx.now();
-      const versions = await loadVersions(sql, { categoryId, activeOnly: true });
+      const versions = await loadVersions(sql, {
+        categoryId,
+        activeOnly: true,
+        viewer: await viewerOf(sql, p),
+      });
       return {
         ...categoryView(c, versions.filter((v) => notHireableReason(v, now) === null).length),
         definition: c.definition,
@@ -515,6 +545,12 @@ export async function registryV2Routes(app: FastifyInstance, ctx: AppContext) {
           properties: {
             slug: { type: "string", pattern: "^[a-z0-9][a-z0-9_-]{0,63}$" },
             categoryId: refV2.categoryId,
+            visibility: {
+              enum: ["public", "private"],
+              description:
+                "private: visible only to this provider and to tenants granted access (Step 13); never listed, " +
+                "quoted or readable by anyone else.",
+            },
           },
         },
         response: errorsV2(400, 401, 403, 404, 409, 422),
@@ -522,7 +558,11 @@ export async function registryV2Routes(app: FastifyInstance, ctx: AppContext) {
     },
     async (req, reply) => {
       const t = await requireTenant(sql, req, "registry:write", "provider");
-      const { slug, categoryId } = req.body as { slug: string; categoryId: string };
+      const {
+        slug,
+        categoryId,
+        visibility = "public",
+      } = req.body as { slug: string; categoryId: string; visibility?: "public" | "private" };
       const c = await categoryOr404(sql, categoryId);
       if (c.status === "suspended")
         throw new FedoraError("STATE_CONFLICT", `category ${categoryId} is suspended`);
@@ -533,8 +573,8 @@ export async function registryV2Routes(app: FastifyInstance, ctx: AppContext) {
       const id = newId("svc");
       // services.capability keeps its v1 meaning; a v2 service records its category instead.
       const rows =
-        await sql`INSERT INTO services (id, org_id, provider_id, slug, capability, category_id)
-                             VALUES (${id}, ${t.orgId}, ${provider.id}, ${slug}, ${categoryId}, ${categoryId})
+        await sql`INSERT INTO services (id, org_id, provider_id, slug, capability, category_id, visibility)
+                             VALUES (${id}, ${t.orgId}, ${provider.id}, ${slug}, ${categoryId}, ${categoryId}, ${visibility})
                              ON CONFLICT (provider_id, slug) DO NOTHING RETURNING id`;
       if (rows.length === 0)
         throw new FedoraError("STATE_CONFLICT", "a service with this slug exists");
@@ -543,6 +583,7 @@ export async function registryV2Routes(app: FastifyInstance, ctx: AppContext) {
         providerId: provider.id,
         slug,
         categoryId,
+        visibility,
         categoryStatus: c.status,
         ...(isHireableStatus(c.status)
           ? {}
@@ -796,7 +837,7 @@ export async function registryV2Routes(app: FastifyInstance, ctx: AppContext) {
       },
     },
     async (req) => {
-      requirePrincipal(req);
+      const p = requirePrincipal(req);
       const q = req.query as {
         categoryId?: string;
         capability?: string;
@@ -809,6 +850,7 @@ export async function registryV2Routes(app: FastifyInstance, ctx: AppContext) {
       const now = ctx.now();
       const all = await loadVersions(sql, {
         activeOnly: true,
+        viewer: await viewerOf(sql, p),
         ...(q.categoryId ? { categoryId: q.categoryId } : {}),
       });
       const eligible = all.filter(
@@ -853,7 +895,8 @@ export async function registryV2Routes(app: FastifyInstance, ctx: AppContext) {
     async (req) => {
       const p = requirePrincipal(req);
       const { id } = req.params as { id: string };
-      const [v] = await loadVersions(sql, { id });
+      // A private version is NOT_FOUND to anyone not allowed to see it: no existence oracle (E-01).
+      const [v] = await loadVersions(sql, { id, viewer: await viewerOf(sql, p) });
       if (!v) throw new FedoraError("NOT_FOUND", "service version not found");
       if (!PUBLISHED_STATES.has(v.status)) {
         const [allowed] = await sql`
@@ -1141,7 +1184,7 @@ export async function registryV2Routes(app: FastifyInstance, ctx: AppContext) {
           correlationId: req.id,
         });
       });
-      const [v] = await loadVersions(sql, { id });
+      const [v] = await loadVersions(sql, { id, viewer: [t.orgId] });
       return versionView(v!, ctx.now());
     },
   );

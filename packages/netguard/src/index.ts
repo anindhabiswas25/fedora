@@ -216,15 +216,35 @@ export type GuardedResponse =
  * loopback address; plain HTTP is accepted only then. Failures are returned, not thrown, because a
  * timeout or refused connection is an observation the evaluator compares.
  */
-export async function guardedGet(
+export interface GuardedOptions {
+  timeoutMs: number;
+  maxBytes: number;
+  allowPrivate?: boolean;
+  headers?: Record<string, string>;
+  resolve?: Resolver;
+}
+
+export async function guardedGet(rawUrl: string, opts: GuardedOptions): Promise<GuardedResponse> {
+  return guardedRequest("GET", rawUrl, opts);
+}
+
+/**
+ * One bounded POST with the same guarantees as guardedGet (no redirects, pinned public address, capped
+ * answer, hard deadline). Used to deliver evidence exports to tenant-approved destinations only.
+ */
+export async function guardedPost(
   rawUrl: string,
-  opts: {
-    timeoutMs: number;
-    maxBytes: number;
-    allowPrivate?: boolean;
-    headers?: Record<string, string>;
-    resolve?: Resolver;
-  },
+  body: Uint8Array,
+  opts: GuardedOptions & { contentType: string },
+): Promise<GuardedResponse> {
+  return guardedRequest("POST", rawUrl, opts, { body, contentType: opts.contentType });
+}
+
+async function guardedRequest(
+  method: "GET" | "POST",
+  rawUrl: string,
+  opts: GuardedOptions,
+  payload?: { body: Uint8Array; contentType: string },
 ): Promise<GuardedResponse> {
   let url: URL;
   try {
@@ -271,10 +291,16 @@ export async function guardedGet(
   const signal = AbortSignal.timeout(opts.timeoutMs);
   try {
     const res = await request(url, {
-      method: "GET",
+      method,
       dispatcher,
       signal,
-      headers: { "user-agent": "fedora-replay/1", accept: "application/json", ...opts.headers },
+      headers: {
+        "user-agent": "fedora-replay/1",
+        accept: "application/json",
+        ...(payload ? { "content-type": payload.contentType } : {}),
+        ...opts.headers,
+      },
+      ...(payload ? { body: payload.body } : {}),
     });
     if (res.statusCode >= 300 && res.statusCode < 400) {
       await res.body.dump();

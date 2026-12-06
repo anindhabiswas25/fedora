@@ -301,12 +301,17 @@ export async function identityRoutes(app: FastifyInstance, ctx: AppContext) {
     async (req, reply) => {
       const t = await requireTenant(sql, req, "principals:write");
       const { name, scopes } = req.body as { name: string; scopes: string[] };
+      // A principal never gets more than its creator holds (no escalation through service principals).
       const allowed = new Set<string>(SCOPES[t.orgKind]);
-      const bad = scopes.filter((s) => !allowed.has(s));
+      const bad = scopes.filter((s) => !allowed.has(s) || !t.scopes.has(s as never));
       if (bad.length > 0) {
-        throw new FedoraError("VALIDATION_FAILED", "scopes not available to this organization", {
-          scopes: bad,
-        });
+        throw new FedoraError(
+          "VALIDATION_FAILED",
+          "scopes not available to this organization or caller",
+          {
+            scopes: bad,
+          },
+        );
       }
       const id = newId("prn");
       const secret = newToken("fk");

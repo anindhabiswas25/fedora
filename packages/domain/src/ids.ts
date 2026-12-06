@@ -71,7 +71,8 @@ export type IdPrefix =
   | "sch"
   | "srun"
   | "wf"
-  | "wrun";
+  | "wrun"
+  | "exp";
 
 /** Prefixed internal ID, e.g. "svc_01JABC...". The prefix makes the ID type obvious in logs and APIs. */
 export function newId(prefix: IdPrefix): string {

@@ -30,6 +30,12 @@ import { unknownCategory } from "../catalog-registry.ts";
 import type { Db } from "../db.ts";
 import { INPUT_AUTHORIZERS } from "../profile-hooks.ts";
 import { errorsV2, idParam } from "../schemas.ts";
+import {
+  dataClassAllowed,
+  loadPolicy,
+  type DataClass as PolicyDataClass,
+  policyExclusions,
+} from "../tenant-policy.ts";
 import type { MandateRow } from "./mandates.ts";
 import { loadVersions, notHireableReason, type VersionRow } from "./v2-registry.ts";
 import { missingSealed, sealedRefs } from "./v2-sealed.ts";
@@ -78,8 +84,14 @@ interface Resolution {
  * resolved from registry records and reviewed code. Every service that is not eligible is listed with its
  * reasons; nothing ambiguous is guessed (CLARIFICATION_REQUIRED).
  */
-async function resolveIntent(ctx: AppContext, intent: Intent): Promise<Resolution> {
+async function resolveIntent(ctx: AppContext, t: Tenant, intent: Intent): Promise<Resolution> {
   const { sql, config } = ctx;
+  // Step 13: the tenant's own policy and private-catalog visibility apply before anything else.
+  const { policy: tenantPolicy } = await loadPolicy(sql, t.orgId);
+  if (!dataClassAllowed(tenantPolicy, intent.dataClass as PolicyDataClass))
+    throw new FedoraError("FORBIDDEN", "the tenant policy does not allow this data class", {
+      reasons: ["TENANT_POLICY_DATA_CLASS"],
+    });
   let categoryId = intent.categoryId;
   if (!categoryId) {
     const rows = await sql<{ category_id: string }[]>`
@@ -101,6 +113,10 @@ async function resolveIntent(ctx: AppContext, intent: Intent): Promise<Resolutio
     throw new FedoraError("VALIDATION_FAILED", `not capabilities of ${categoryId}`, {
       capabilities: unknown,
     });
+  if (tenantPolicy.allowedCategories && !tenantPolicy.allowedCategories.includes(categoryId))
+    throw new FedoraError("FORBIDDEN", "the tenant policy does not allow this category", {
+      reasons: ["TENANT_POLICY_CATEGORY"],
+    });
   if (!isHireableStatus(cat.status as never))
     throw new FedoraError("SERVICE_NOT_QUALIFIED", `category ${categoryId} is ${cat.status}`, {
       categoryId,
@@ -113,7 +129,11 @@ async function resolveIntent(ctx: AppContext, intent: Intent): Promise<Resolutio
   const required = new Set<AssuranceMode>(intent.requiredAssuranceModes ?? []);
   const eligible: Candidate[] = [];
   const excluded: Excluded[] = [];
-  for (const v of await loadVersions(ctx.sql, { categoryId, activeOnly: true })) {
+  for (const v of await loadVersions(ctx.sql, {
+    categoryId,
+    activeOnly: true,
+    viewer: [t.orgId],
+  })) {
     const reasons: string[] = [];
     const why = notHireableReason(v, now);
     if (why) reasons.push(`NOT_HIREABLE: ${why}`);
@@ -157,6 +177,7 @@ async function resolveIntent(ctx: AppContext, intent: Intent): Promise<Resolutio
       if (policy === "required" && !intent.review) reasons.push("REVIEW_REQUIRED");
       if (!policy && intent.review) reasons.push("REVIEW_NOT_SUPPORTED");
     }
+    if (chosen) reasons.push(...policyExclusions(tenantPolicy, v, chosen.profile.id));
     if (reasons.length > 0 || !chosen) excluded.push({ serviceVersionId: v.id, reasons });
     else eligible.push({ v, ...chosen, total });
   }
@@ -198,6 +219,7 @@ const candidateView = (c: Candidate) => ({
 function denialFor(reasons: string[]): {
   code:
     | "DATA_SCOPE_DENIED"
+    | "FORBIDDEN"
     | "BUDGET_EXCEEDED"
     | "PROFILE_NOT_ENABLED"
     | "SERVICE_NOT_QUALIFIED"
@@ -205,6 +227,8 @@ function denialFor(reasons: string[]): {
     | "VALIDATION_FAILED";
   message: string;
 } {
+  if (reasons.some((r) => r.startsWith("TENANT_POLICY")))
+    return { code: "FORBIDDEN", message: "the tenant policy does not allow this service" };
   if (reasons.includes("DATA_SCOPE_DENIED"))
     return {
       code: "DATA_SCOPE_DENIED",
@@ -349,7 +373,7 @@ export async function createQuoteV2(
       { reasons: ["PLATFORM_PAUSED"] },
       subject,
     );
-  const r = await resolveIntent(ctx, intent).catch(async (e) => {
+  const r = await resolveIntent(ctx, t, intent).catch(async (e) => {
     if (e instanceof FedoraError)
       await recordDenial(sql, {
         orgId: t.orgId,
@@ -600,9 +624,9 @@ export async function jobsV2Routes(app: FastifyInstance, ctx: AppContext) {
       },
     },
     async (req) => {
-      await requireTenant(sql, req, "quotes:create", "customer");
+      const t = await requireTenant(sql, req, "quotes:create", "customer");
       const intent = req.body as Intent;
-      const r = await resolveIntent(ctx, intent);
+      const r = await resolveIntent(ctx, t, intent);
       return {
         categoryId: r.category.categoryId,
         capabilities: intent.requiredCapabilities,

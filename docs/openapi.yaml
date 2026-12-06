@@ -3428,6 +3428,13 @@ paths:
                   pattern: ^[a-z0-9][a-z0-9_-]{0,63}$
                 categoryId:
                   $ref: "#/components/schemas/urn_fedora_schema_common_2-categoryId"
+                visibility:
+                  enum:
+                    - public
+                    - private
+                  description: "private: visible only to this provider and to tenants granted
+                    access (Step 13); never listed, quoted or readable by anyone
+                    else."
       responses:
         "400":
           description: Error object (v2)
@@ -5453,6 +5460,345 @@ paths:
               schema:
                 $ref: "#/components/schemas/urn_fedora_schema_error_2"
         "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/members:
+    get:
+      summary: Members of the caller's organization and their roles
+      tags:
+        - enterprise-v2
+      responses:
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+    put:
+      summary: Add a verified wallet's principal to the organization, or change its role
+      tags:
+        - enterprise-v2
+      description: "Separation of duties: only an owner grants or removes owner, admin
+        or finance_approver, nobody changes their own role, and the last owner
+        cannot be removed. The wallet must have signed in."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - address
+                - role
+              properties:
+                address:
+                  type: string
+                  pattern: ^0x[0-9a-fA-F]{40}$
+                role:
+                  enum:
+                    - owner
+                    - admin
+                    - member
+                    - finance_approver
+                    - security_admin
+                    - operator
+                    - provider_manager
+                    - reviewer
+                    - auditor
+      responses:
+        "400":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "409":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/members/{principalId}:
+    delete:
+      summary: Remove a member (same separation-of-duties rules)
+      tags:
+        - enterprise-v2
+      parameters:
+        - schema:
+            type: string
+            pattern: ^prn_[0-9A-HJKMNP-TV-Z]{26}$
+          in: path
+          name: principalId
+          required: true
+      responses:
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "409":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/policy:
+    get:
+      summary: "The tenant policy in force (version 0 is the default: no allowlist, no
+        export destination)"
+      tags:
+        - enterprise-v2
+      responses:
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+    put:
+      summary: Replace the tenant policy (a new version; history is kept)
+      tags:
+        - enterprise-v2
+      description: Allowlists for categories, provider organizations, profiles,
+        service versions, runtime tiers and the maximum data class, enforced on
+        every quote and mandate; and the destinations evidence may be exported
+        to. A public destination may receive public evidence only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "400":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/services/{id}/access/grant:
+    post:
+      summary: Grant a tenant's access to one of your private services
+      tags:
+        - enterprise-v2
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - orgId
+              properties:
+                orgId:
+                  type: string
+                  pattern: ^org_[A-Za-z0-9_]{1,64}$
+      parameters:
+        - schema:
+            type: string
+            pattern: ^svc_[0-9A-HJKMNP-TV-Z]{26}$
+          in: path
+          name: id
+          required: true
+      responses:
+        "400":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/services/{id}/access/revoke:
+    post:
+      summary: Revoke a tenant's access to one of your private services
+      tags:
+        - enterprise-v2
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - orgId
+              properties:
+                orgId:
+                  type: string
+                  pattern: ^org_[A-Za-z0-9_]{1,64}$
+      parameters:
+        - schema:
+            type: string
+            pattern: ^svc_[0-9A-HJKMNP-TV-Z]{26}$
+          in: path
+          name: id
+          required: true
+      responses:
+        "400":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/jobs/{jobId}/evidence/exports:
+    post:
+      summary: Export a job's evidence bundle to a destination the tenant's policy
+        approves
+      tags:
+        - enterprise-v2
+      description: Refused (and recorded) unless the destination's origin is in the
+        tenant policy and covers the job's data class; non-public evidence goes
+        only to a tenant-private destination. The bundle is the evidence
+        manifest, the verified files and their hashes; it is pushed once over a
+        guarded connection (no redirects, public addresses, capped time).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - destination
+              properties:
+                destination:
+                  type: string
+                  minLength: 8
+                  maxLength: 500
+      parameters:
+        - schema:
+            type: string
+            pattern: ^0x[0-9a-fA-F]{64}$
+          in: path
+          name: jobId
+          required: true
+      responses:
+        "400":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "409":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "502":
           description: Error object (v2)
           content:
             application/json:

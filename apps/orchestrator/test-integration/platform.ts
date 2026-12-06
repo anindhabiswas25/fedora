@@ -50,6 +50,8 @@ export interface PlatformOptions {
    * and evaluator as real processes (`processEnv`), e.g. to kill them (T-OP01).
    */
   workers?: "in-process" | "external";
+  /** Extra API environment, e.g. EXPORT_ALLOW_LOCAL_HTTP for local evidence-export tests. */
+  env?: Record<string, string>;
 }
 
 async function freePort(): Promise<number> {
@@ -74,12 +76,13 @@ export async function startPlatform(o: PlatformOptions = {}) {
     PUBLIC_BASE_URL: baseUrl,
     ARTIFACT_DIR: artifactDir,
     ARTIFACT_MASTER_KEY: masterKey,
+    ...o.env,
   });
   await s.app.listen({ port, host: "127.0.0.1" });
   const startBlock = await s.publicClient.getBlockNumber();
 
   async function call(
-    method: "GET" | "POST",
+    method: "GET" | "POST" | "PUT" | "DELETE",
     url: string,
     opts: { token?: string; body?: unknown; key?: string; headers?: Record<string, string> } = {},
   ) {
@@ -88,7 +91,7 @@ export async function startPlatform(o: PlatformOptions = {}) {
       url,
       headers: {
         ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}),
-        ...(method === "POST" ? { "idempotency-key": opts.key ?? randomUUID() } : {}),
+        ...(method !== "GET" ? { "idempotency-key": opts.key ?? randomUUID() } : {}),
         ...(opts.headers ?? {}),
       },
       ...(opts.body !== undefined ? { payload: opts.body as object } : {}),

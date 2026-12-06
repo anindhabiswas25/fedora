@@ -19,6 +19,7 @@ import { qualificationTrialRoutes } from "./modules/qualification-trials.ts";
 import { quoteRoutes } from "./modules/quotes.ts";
 import { registryRoutes } from "./modules/registry.ts";
 import { targetRoutes } from "./modules/targets.ts";
+import { enterpriseRoutes } from "./modules/v2-enterprise.ts";
 import { jobsV2Routes } from "./modules/v2-jobs.ts";
 import { operationsRoutes } from "./modules/v2-operations.ts";
 import { registryV2Routes } from "./modules/v2-registry.ts";
@@ -282,6 +283,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
       await sealedRoutes(v2, ctx);
       await reviewRoutes(v2, ctx);
       await operationsRoutes(v2, ctx);
+      await enterpriseRoutes(v2, ctx);
       await targetRoutes(v2, ctx, "2.0");
     },
     { prefix: "/v2" },
