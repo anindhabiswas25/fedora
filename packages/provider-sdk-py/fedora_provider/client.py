@@ -22,6 +22,7 @@ from .eip712 import address_of, sign_delivery, sign_quote
 from .evidence import build_manifest_v2, evidence_hash
 from .keccak import keccak256
 
+USER_AGENT = "fedora-provider-sdk-py/0.1"
 STATUS = ["NONE", "FUNDED", "SUBMITTED", "COMPLETED", "REJECTED", "EXPIRED"]
 _GET_JOB = keccak256(b"getJob(bytes32)")[:4]
 
@@ -103,7 +104,10 @@ class Provider:
     # -- transport -----------------------------------------------------------------------------------
     def _http(self, method: str, url: str, body: Any = None, headers: dict[str, str] | None = None) -> tuple[int, Any]:
         data = None if body is None else (body if isinstance(body, bytes) else json.dumps(body).encode())
-        req = urllib.request.Request(url, data=data, method=method, headers=headers or {})
+        # Some RPC gateways refuse urllib's default agent; send a generic one (no user or host details).
+        req = urllib.request.Request(
+            url, data=data, method=method, headers={"user-agent": USER_AGENT, **(headers or {})}
+        )
         try:
             with urllib.request.urlopen(req, timeout=30) as r:
                 text = r.read()

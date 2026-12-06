@@ -138,10 +138,12 @@ export async function mandate(ctx: Ctx) {
   // Each service version's own hash and payout address, read before anything is prepared.
   const expected = new Map<string, { id: string; provider: string }>();
   for (const id of services) {
-    const sv = await c.call<{ serviceVersionHash: string; payoutAddress: string; status: string }>(
-      "GET",
-      `/service-versions/${id}`,
-    );
+    type Sv = { serviceVersionHash: string; payoutAddress: string; status: string };
+    // v1 versions are served on /v1; a v2 version (any category) only on /v2.
+    const sv = await c.call<Sv>("GET", `/service-versions/${id}`).catch((e) => {
+      if ((e as { status?: number }).status !== 404) throw e;
+      return c.call<Sv>("GET", `/v2/service-versions/${id}`);
+    });
     expected.set(lower(sv.serviceVersionHash), { id, provider: lower(sv.payoutAddress) });
   }
 
