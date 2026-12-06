@@ -29,6 +29,7 @@ COPY apps apps
 COPY packages packages
 COPY providers providers
 COPY fixtures fixtures
+COPY categories categories
 COPY contracts/package.json contracts/package.json
 RUN pnpm install --frozen-lockfile
 

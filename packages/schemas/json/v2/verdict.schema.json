@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fedora:schema:verdict:2",
+  "title": "Evaluation result v2 (PRD v2 §8, §12). On-chain reasonHash = keccak256(UTF8(JCS(record))). deliveryDecision (was the contracted work delivered) is separate from subjectOutcome (what the work found or produced). INCONCLUSIVE never goes on-chain.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "schemaVersion",
+    "jobId",
+    "termsHash",
+    "evidenceHash",
+    "profile",
+    "deliveryDecision",
+    "subjectOutcome",
+    "subjectOutcomeSchemaRef",
+    "reasonCode",
+    "assuranceModes",
+    "checks",
+    "evaluatedAt",
+    "validUntil"
+  ],
+  "properties": {
+    "type": { "const": "fedora.verdict" },
+    "schemaVersion": { "$ref": "urn:fedora:schema:common:2#/$defs/schemaVersion" },
+    "jobId": { "$ref": "urn:fedora:schema:common:1#/$defs/bytes32" },
+    "termsHash": { "$ref": "urn:fedora:schema:common:1#/$defs/bytes32" },
+    "evidenceHash": { "$ref": "urn:fedora:schema:common:1#/$defs/bytes32" },
+    "profile": { "$ref": "urn:fedora:schema:common:2#/$defs/profileRef" },
+    "deliveryDecision": { "$ref": "urn:fedora:schema:common:2#/$defs/deliveryDecision" },
+    "subjectOutcome": {
+      "oneOf": [{ "$ref": "urn:fedora:schema:common:2#/$defs/payload" }, { "type": "null" }],
+      "description": "Profile-defined outcome, validated against subjectOutcomeSchemaRef. Null unless ACCEPT."
+    },
+    "subjectOutcomeSchemaRef": { "$ref": "urn:fedora:schema:common:2#/$defs/schemaRef" },
+    "reasonCode": { "$ref": "urn:fedora:schema:common:2#/$defs/reasonCode" },
+    "assuranceModes": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "urn:fedora:schema:common:2#/$defs/assuranceMode" },
+      "description": "The modes actually applied to this delivery."
+    },
+    "checks": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "result", "reasonCode", "evidenceRefs"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9_.-]{0,63}$" },
+          "result": { "enum": ["PASS", "FAIL", "UNKNOWN"] },
+          "reasonCode": { "$ref": "urn:fedora:schema:common:2#/$defs/reasonCode" },
+          "evidenceRefs": {
+            "type": "array",
+            "maxItems": 64,
+            "items": { "$ref": "urn:fedora:schema:common:1#/$defs/fileName" }
+          },
+          "detail": { "type": "string", "maxLength": 2000 }
+        }
+      }
+    },
+    "evaluatedAt": { "type": "string", "format": "date-time" },
+    "validUntil": { "$ref": "urn:fedora:schema:common:1#/$defs/unixSeconds" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "deliveryDecision": { "const": "ACCEPT" } } },
+      "then": {
+        "properties": {
+          "reasonCode": { "const": "DELIVERED" },
+          "subjectOutcome": { "$ref": "urn:fedora:schema:common:2#/$defs/payload" }
+        }
+      },
+      "else": {
+        "properties": {
+          "reasonCode": { "not": { "const": "DELIVERED" } },
+          "subjectOutcome": { "type": "null" }
+        }
+      }
+    }
+  ]
+}

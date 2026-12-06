@@ -24,8 +24,14 @@ const jobIdParams = {
 
 const txHash = { type: "string", pattern: "^0x[0-9a-fA-F]{64}$" } as const;
 
-export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
+/** Job routes for one schema version: /v1 serves v1 jobs only, /v2 serves v2 jobs (same money path). */
+export async function jobRoutes(
+  app: FastifyInstance,
+  ctx: AppContext,
+  version: "1.0" | "2.0" = "1.0",
+) {
   const { sql, config } = ctx;
+  const ofVersion = sql`AND EXISTS (SELECT 1 FROM quotes vq WHERE vq.id = jobs.quote_id AND vq.schema_version = ${version})`;
 
   /** The buyer org and the provider org can see a job; anyone else gets 404. */
   const visibleJob = async (
@@ -36,7 +42,7 @@ export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
     const { jobId } = req.params as { jobId: string };
     const [job] = await sql<JobRow[]>`
       SELECT ${sql.unsafe(JOB_COLUMNS)} FROM jobs
-       WHERE job_id = ${jobId.toLowerCase()} AND (org_id = ${t.orgId} OR provider_org_id = ${t.orgId})`;
+       WHERE job_id = ${jobId.toLowerCase()} AND (org_id = ${t.orgId} OR provider_org_id = ${t.orgId}) ${ofVersion}`;
     if (!job) throw new FedoraError("NOT_FOUND", "job not found");
     return { t, job };
   };
@@ -96,7 +102,8 @@ export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
       const { jobId } = req.params as { jobId: string };
       const { txHash: hash } = req.body as { txHash: string };
       const [q] = await sql<{ id: string; status: string }[]>`
-        SELECT id, status FROM quotes WHERE job_id = ${jobId.toLowerCase()} AND org_id = ${t.orgId}`;
+        SELECT id, status FROM quotes WHERE job_id = ${jobId.toLowerCase()} AND org_id = ${t.orgId}
+           AND schema_version = ${version}`;
       if (!q) throw new FedoraError("NOT_FOUND", "job not found");
       if (q.status !== "SIGNED")
         throw new FedoraError("STATE_CONFLICT", "quote is not signed", { status: q.status });
@@ -160,7 +167,7 @@ export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
       const after = decodeCursor(q.cursor);
       const rows = await sql<JobRow[]>`
         SELECT ${sql.unsafe(JOB_COLUMNS)} FROM jobs
-         WHERE (org_id = ${t.orgId} OR provider_org_id = ${t.orgId})
+         WHERE (org_id = ${t.orgId} OR provider_org_id = ${t.orgId}) ${ofVersion}
            ${q.status ? sql`AND status = ${q.status}` : sql``}
            ${after ? sql`AND id < ${after}` : sql``}
          ORDER BY id DESC LIMIT ${q.limit + 1}`;

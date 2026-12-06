@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { type Hex32, randomSalt, sha256Label } from "@fedora/domain";
+import { canonicalize, type Hex32, randomSalt, sha256Label } from "@fedora/domain";
 import {
   deliveryTypedData,
   evidenceHash,
@@ -10,8 +10,13 @@ import {
 } from "@fedora/qday";
 import {
   type Agreement,
+  type AgreementV2,
+  type AnyAgreement,
   type EvidenceManifest,
+  type EvidenceManifestV2,
   evidenceSemanticIssues,
+  evidenceV2SemanticIssues,
+  type Payload,
   validate,
 } from "@fedora/schemas";
 import {
@@ -47,6 +52,11 @@ import { privateKeyToAccount } from "viem/accounts";
  * address, its own chain, an unexpired agreement and a terms hash it recomputed. The typed data is built
  * here from the agreement; the API's copy is never signed. Anything else is declined with its reasons.
  *
+ * v2 jobs (any category, `apiVersion: "2.0"`): the same steps on the /v2 provider routes. The handler gets
+ * the v2 agreement (category, capability, exact profile version, input, acceptance) and returns the files
+ * and the profile's evidence summary; the SDK builds the v2 manifest, binding the profile version and the
+ * input hash. One provider process serves one schema version.
+ *
  * Qualification trials: pollTrialOnce() runs the platform's gold-case trials through the SAME handler as
  * paid work. A trial is unfunded: it is not checked or submitted on chain; the evidence goes inline with a
  * Delivery signature, and the platform's evaluator replays it to measure this worker for its passport.
@@ -78,7 +88,28 @@ export type HandlerResult =
 
 export type JobHandler = (job: JobContext) => Promise<HandlerResult>;
 
-export interface ProviderOptions {
+/** A v2 job: any category. `agreement.input` is what the buyer asked for, validated by the profile. */
+export interface JobContextV2 extends Omit<JobContext, "agreement"> {
+  agreement: AgreementV2;
+}
+
+export type HandlerResultV2 =
+  | {
+      files: Record<string, ArtifactFile>;
+      /** The profile's evidence summary (its `evidence` schema). */
+      summary: Payload;
+      startedAt: string;
+      endedAt: string;
+      /** The file holding the primary output, if the profile has one; committed as outputHash. */
+      outputFile?: string;
+      /** Self-declared runtime, e.g. "my-runner/1.2.0". Recorded as a claim, not verified. */
+      runtimeDeclared?: string | null;
+    }
+  | { refuse: string[] };
+
+export type JobHandlerV2 = (job: JobContextV2) => Promise<HandlerResultV2>;
+
+interface ProviderOptionsBase {
   apiUrl: string;
   /** Service principal of the provider org with the `provider:jobs` scope. */
   principalId: string;
@@ -93,7 +124,6 @@ export interface ProviderOptions {
    */
   chainId: number;
   escrow: Address;
-  handler: JobHandler;
   /**
    * Terms this provider signs quotes for: service version hash → worker price in base units. Omit to
    * leave quoting to another process. The principal then also needs the `provider:quotes:sign` scope.
@@ -107,6 +137,20 @@ export interface ProviderOptions {
   fetch?: typeof fetch;
   log?: (msg: string, data?: Record<string, unknown>) => void;
 }
+
+/** v1 jobs (api-replay-v1 on /v1), unchanged. */
+export interface ProviderOptionsV1 extends ProviderOptionsBase {
+  apiVersion?: "1.0";
+  handler: JobHandler;
+}
+
+/** v2 jobs of any category on /v2. */
+export interface ProviderOptionsV2 extends ProviderOptionsBase {
+  apiVersion: "2.0";
+  handler: JobHandlerV2;
+}
+
+export type ProviderOptions = ProviderOptionsV1 | ProviderOptionsV2;
 
 export type PollOutcome =
   | { kind: "idle" }
@@ -140,7 +184,7 @@ export interface QuoteOutcome {
 interface PendingQuote {
   quoteId: string;
   termsHash: Hex;
-  agreement: Agreement;
+  agreement: AnyAgreement;
 }
 
 interface Lease {
@@ -151,7 +195,7 @@ interface Lease {
   leaseExpiresAt: string;
   deliveryDeadline: number;
   termsHash: Hex;
-  agreement: Agreement;
+  agreement: AnyAgreement;
   target: { baseUrl: string | null; revision: string | null };
   chain: { chainId: number; escrow: Address };
 }
@@ -211,7 +255,56 @@ export function buildManifest(input: {
   return manifest;
 }
 
+/** Builds the canonical v2 evidence manifest (PRD v2 §10) for a v2 handler result. */
+export function buildManifestV2(input: {
+  agreement: AgreementV2;
+  attemptId: string;
+  files: Record<string, ArtifactFile>;
+  summary: Payload;
+  startedAt: string;
+  endedAt: string;
+  outputFile?: string;
+  runtimeDeclared?: string | null;
+  commitmentSalt?: Hex32;
+}): EvidenceManifestV2 {
+  const a = input.agreement;
+  const output = input.outputFile ? input.files[input.outputFile] : undefined;
+  if (input.outputFile && !output)
+    throw new Error(`outputFile ${input.outputFile} is not among the files`);
+  const manifest: EvidenceManifestV2 = {
+    type: "fedora.evidence-manifest",
+    schemaVersion: "2.0",
+    jobId: a.jobId,
+    termsHash: termsHash(a) as Hex32,
+    serviceVersionHash: a.serviceVersionHash,
+    profile: a.profile,
+    attemptId: input.attemptId,
+    inputHash: sha256Label(canonicalize(a.input)),
+    ...(output ? { outputHash: sha256Label(output.bytes) } : {}),
+    startedAt: input.startedAt,
+    endedAt: input.endedAt,
+    ...(input.runtimeDeclared !== undefined ? { runtimeDeclared: input.runtimeDeclared } : {}),
+    files: Object.entries(input.files)
+      .sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))
+      .map(([name, f]) => ({
+        name,
+        sha256: sha256Label(f.bytes),
+        bytes: f.bytes.length,
+        mediaType: f.mediaType,
+      })),
+    summary: input.summary,
+    commitmentSalt: input.commitmentSalt ?? randomSalt(),
+  };
+  const v = validate("v2/evidence-manifest", manifest);
+  if (!v.ok) throw new Error(`manifest does not match the schema: ${JSON.stringify(v.issues)}`);
+  const semantic = evidenceV2SemanticIssues(manifest);
+  if (semantic.length > 0) throw new Error(`manifest is inconsistent: ${JSON.stringify(semantic)}`);
+  return manifest;
+}
+
 export function createProvider(opts: ProviderOptions) {
+  const version = opts.apiVersion ?? "1.0";
+  const prefix = version === "2.0" ? "/v2" : "/v1";
   const doFetch = opts.fetch ?? fetch;
   const account = privateKeyToAccount(opts.privateKey);
   const base = opts.apiUrl.replace(/\/$/, "");
@@ -265,7 +358,7 @@ export function createProvider(opts: ProviderOptions) {
     const key = randomUUID();
     for (let attempt = 1; ; attempt++) {
       try {
-        const r = await doFetch(`${base}/v1${path}`, {
+        const r = await doFetch(`${base}${prefix}${path}`, {
           method,
           headers: {
             authorization: `Bearer ${await accessToken()}`,
@@ -295,6 +388,7 @@ export function createProvider(opts: ProviderOptions) {
   async function verifyFunding(lease: Lease): Promise<string[]> {
     const a = lease.agreement;
     const problems: string[] = [];
+    if (a.schemaVersion !== version) return ["SCHEMA_VERSION_MISMATCH"];
     if (termsHash(a) !== lease.termsHash.toLowerCase()) problems.push("TERMS_HASH_MISMATCH");
     if (a.provider.toLowerCase() !== account.address.toLowerCase()) problems.push("NOT_OUR_JOB");
     if (a.chainId !== opts.chainId || lease.chain.chainId !== opts.chainId)
@@ -350,6 +444,7 @@ export function createProvider(opts: ProviderOptions) {
     else if (a.price.worker !== priced[1]) problems.push("PRICE_MISMATCH");
     if (a.provider.toLowerCase() !== account.address.toLowerCase()) problems.push("NOT_MY_ADDRESS");
     if (a.chainId !== opts.chainId) problems.push("CHAIN_MISMATCH");
+    if (a.schemaVersion !== version) problems.push("SCHEMA_VERSION_MISMATCH");
     if (!(a.quoteExpiry > now)) problems.push("QUOTE_EXPIRED");
     if (!(a.quoteExpiry < a.deliveryDeadline && a.deliveryDeadline < a.reviewDeadline))
       problems.push("DEADLINES_OUT_OF_ORDER");
@@ -397,18 +492,18 @@ export function createProvider(opts: ProviderOptions) {
   async function runHandler(
     lease: {
       jobId: Hex;
-      agreement: Agreement;
+      agreement: AnyAgreement;
       attemptId: string;
       target: JobContext["target"];
       deliveryDeadline: number;
     },
     budgetMs: number,
-  ): Promise<HandlerResult> {
+  ): Promise<HandlerResult | HandlerResultV2> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), budgetMs);
     try {
       return await Promise.race([
-        opts.handler({
+        (opts.handler as (j: unknown) => Promise<HandlerResult | HandlerResultV2>)({
           jobId: lease.jobId,
           attemptId: lease.attemptId,
           agreement: lease.agreement,
@@ -432,6 +527,8 @@ export function createProvider(opts: ProviderOptions) {
    * on-chain funding check: a trial is never funded, and it is never submitted.
    */
   async function pollTrialOnce(): Promise<TrialOutcome> {
+    // v2 qualification records its result through the platform runner; there is no v2 trial queue yet.
+    if (version !== "1.0") return { kind: "idle" };
     const leased = await api<TrialLease>("POST", "/provider/trials/lease");
     if (leased.status === 204 || !leased.body) return { kind: "idle" };
     const t = leased.body;
@@ -453,7 +550,7 @@ export function createProvider(opts: ProviderOptions) {
       if (problems.length > 0) return await refuseTrial(problems);
       const budgetMs = handlerBudgetMs(t.deliveryDeadline);
       if (budgetMs <= 0) return await refuseTrial(["INSUFFICIENT_TIME"]);
-      const result = await runHandler({ ...t, jobId: a.jobId }, budgetMs);
+      const result = (await runHandler({ ...t, jobId: a.jobId }, budgetMs)) as HandlerResult;
       if ("refuse" in result) return await refuseTrial(result.refuse);
       const manifest = buildManifest({ agreement: a, attemptId: t.attemptId, ...result });
       const eh = evidenceHash(manifest);
@@ -503,7 +600,7 @@ export function createProvider(opts: ProviderOptions) {
       const keepAlive = setInterval(() => {
         api("POST", `/provider/jobs/${lease.jobId}/ack`, {}, lh).catch(() => {});
       }, 30_000);
-      let result: HandlerResult;
+      let result: HandlerResult | HandlerResultV2;
       try {
         result = await runHandler(lease, budgetMs);
       } finally {
@@ -511,11 +608,18 @@ export function createProvider(opts: ProviderOptions) {
       }
       if ("refuse" in result) return await refuse(lease, result.refuse);
 
-      const manifest = buildManifest({
-        agreement: lease.agreement,
-        attemptId: lease.attemptId,
-        ...result,
-      });
+      const manifest: EvidenceManifest | EvidenceManifestV2 =
+        lease.agreement.schemaVersion === "2.0"
+          ? buildManifestV2({
+              agreement: lease.agreement,
+              attemptId: lease.attemptId,
+              ...(result as Exclude<HandlerResultV2, { refuse: string[] }>),
+            })
+          : buildManifest({
+              agreement: lease.agreement,
+              attemptId: lease.attemptId,
+              ...(result as Exclude<HandlerResult, { refuse: string[] }>),
+            });
       const declared = await api<{ files: { name: string; uploadUrl: string }[] }>(
         "POST",
         `/provider/jobs/${lease.jobId}/artifacts`,

@@ -7,6 +7,12 @@ import quoteRequestSchema from "@fedora/schemas/json/quote-request.schema.json" 
 import manifestSchema from "@fedora/schemas/json/service-manifest.schema.json" with {
   type: "json",
 };
+import commonV2Schema from "@fedora/schemas/json/v2/common.schema.json" with { type: "json" };
+import errorV2Schema from "@fedora/schemas/json/v2/error.schema.json" with { type: "json" };
+import intentSchema from "@fedora/schemas/json/v2/intent.schema.json" with { type: "json" };
+import manifestV2Schema from "@fedora/schemas/json/v2/service-manifest.schema.json" with {
+  type: "json",
+};
 import { Ajv2020 } from "ajv/dist/2020.js";
 import addFormatsModule from "ajv-formats";
 import type { FastifyInstance } from "fastify";
@@ -24,6 +30,11 @@ export const SHARED_SCHEMAS = [
   quoteRequestSchema,
   manifestSchema,
   agreementSchema,
+  // v2 (ADR-010): beside v1, never inside it.
+  commonV2Schema,
+  errorV2Schema,
+  manifestV2Schema,
+  intentSchema,
 ];
 
 function makeAjv(coerce: boolean): Ajv2020 {
@@ -72,6 +83,23 @@ export const ref = {
   sha256Label: { $ref: "urn:fedora:schema:common:1#/$defs/sha256Label" },
   profile: { $ref: "urn:fedora:schema:common:1#/$defs/evaluationProfile" },
 } as const;
+
+export const refV2 = {
+  error: { $ref: "urn:fedora:schema:error:2" },
+  manifest: { $ref: "urn:fedora:schema:service-manifest:2" },
+  categoryId: { $ref: "urn:fedora:schema:common:2#/$defs/categoryId" },
+  capabilityId: { $ref: "urn:fedora:schema:common:2#/$defs/capabilityId" },
+  profileId: { $ref: "urn:fedora:schema:common:2#/$defs/profileId" },
+  catalogStatus: { $ref: "urn:fedora:schema:common:2#/$defs/catalogStatus" },
+  semver: { $ref: "urn:fedora:schema:common:1#/$defs/semver" },
+} as const;
+
+/** Error responses for /v2 routes (v2 error vocabulary). */
+export function errorsV2(...statuses: number[]) {
+  return Object.fromEntries(
+    statuses.map((s) => [s, { description: "Error object (v2)", ...refV2.error }]),
+  );
+}
 
 export const signature65 = { type: "string", pattern: "^0x[0-9a-fA-F]{130}$" } as const;
 

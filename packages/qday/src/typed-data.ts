@@ -1,5 +1,5 @@
 import { parseBaseUnits, VerdictDecision } from "@fedora/domain";
-import type { Agreement } from "@fedora/schemas";
+import type { AnyAgreement } from "@fedora/schemas";
 import {
   type Address,
   type Hex,
@@ -116,7 +116,7 @@ export function domainSeparator(chainId: number, verifyingContract: Address): He
  * Derives the signed Quote from the agreement, so the on-chain fields (fees, deadlines, parties) cannot
  * drift from the off-chain terms. This is the only supported way to build a Quote.
  */
-export function quoteFromAgreement(agreement: Agreement): QuoteMessage {
+export function quoteFromAgreement(agreement: AnyAgreement): QuoteMessage {
   return {
     jobId: agreement.jobId,
     vault: agreement.vault,

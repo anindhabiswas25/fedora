@@ -17,6 +17,7 @@ import type { AppContext } from "../app.ts";
 import { audit, outbox } from "../audit.ts";
 import { requirePrincipal, requireTenant } from "../auth.ts";
 import { loadCatalog, publicEntry } from "../catalog.ts";
+import { backfillV1 } from "../catalog-registry.ts";
 import type { Db } from "../db.ts";
 import {
   decodeCursor,
@@ -48,7 +49,7 @@ export async function registryRoutes(app: FastifyInstance, ctx: AppContext) {
   const ownVersion = async (db: Db, orgId: string, id: string) => {
     const [v] = await db<{ id: string; status: ProviderServiceState; row_version: number }[]>`
       SELECT id, status, row_version FROM service_versions
-       WHERE id = ${id} AND org_id = ${orgId} FOR UPDATE`;
+       WHERE id = ${id} AND org_id = ${orgId} AND schema_version = '1.0' FOR UPDATE`;
     if (!v) throw new FedoraError("NOT_FOUND", "service version not found");
     return v;
   };
@@ -232,7 +233,7 @@ export async function registryRoutes(app: FastifyInstance, ctx: AppContext) {
           { id: string; status: ProviderServiceState; row_version: number; endpoint: string }[]
         >`
           SELECT id, status, row_version, endpoint FROM service_versions
-           WHERE org_id = ${t.orgId} AND status = 'DRAFT' FOR UPDATE`;
+           WHERE org_id = ${t.orgId} AND status = 'DRAFT' AND endpoint IS NOT NULL FOR UPDATE`;
         for (const d of drafts) {
           if (new URL(d.endpoint).origin === ch.origin)
             await transition(tx, d, "ENDPOINT_VERIFIED");
@@ -381,6 +382,7 @@ export async function registryRoutes(app: FastifyInstance, ctx: AppContext) {
           ON CONFLICT (service_version_hash) DO NOTHING RETURNING id`;
         if (inserted.length === 0)
           throw new FedoraError("STATE_CONFLICT", "this exact manifest is already registered");
+        await backfillV1(tx, versionId); // ADR-010 §8: link a verified API-replay version to software.api
         await audit(tx, {
           orgId: t.orgId,
           actorId: t.principalId,

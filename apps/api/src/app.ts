@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import swagger from "@fastify/swagger";
-import { canonicalize, FedoraError, ulid } from "@fedora/domain";
+import { REVIEWED_PROFILES } from "@fedora/catalog";
+import { canonicalize, FedoraError, isV1ErrorCode, ulid, v1ErrorCode } from "@fedora/domain";
+import { ProfileRegistry } from "@fedora/plugin-sdk";
 import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import { ArtifactVault, fsBlobStore } from "./artifacts.ts";
 import { audit } from "./audit.ts";
@@ -17,6 +19,8 @@ import { qualificationTrialRoutes } from "./modules/qualification-trials.ts";
 import { quoteRoutes } from "./modules/quotes.ts";
 import { registryRoutes } from "./modules/registry.ts";
 import { targetRoutes } from "./modules/targets.ts";
+import { jobsV2Routes } from "./modules/v2-jobs.ts";
+import { registryV2Routes } from "./modules/v2-registry.ts";
 import { ajv, registerSharedSchemas } from "./schemas.ts";
 
 export interface Deps {
@@ -27,6 +31,8 @@ export interface Deps {
   now?: () => number;
   /** Encrypted evidence store; built from config when omitted. */
   artifacts?: ArtifactVault;
+  /** Reviewed profile plugins v2 quotes may use; the reviewed list (@fedora/catalog) when omitted. */
+  profiles?: ProfileRegistry;
 }
 
 export interface AppContext extends Required<Deps> {}
@@ -54,6 +60,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
       deps.config.artifactMasterKey,
       fsBlobStore(deps.config.artifactDir),
     ),
+    profiles: new ProfileRegistry(REVIEWED_PROFILES.map((p) => p.plugin) as never),
     ...deps,
   };
   const app = Fastify({
@@ -196,7 +203,12 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   app.setErrorHandler(async (err, req, reply) => {
     if (err instanceof FedoraError) {
       if (err.code === "NOT_FOUND" && req.tenant) await auditNotVisible(deps.sql, req);
-      return reply.code(err.status).send(err.toErrorObject(req.id));
+      // /v1 keeps its frozen error vocabulary: a v2-only code reaching it is answered with its v1 equivalent.
+      const out =
+        req.url.startsWith("/v1/") && !isV1ErrorCode(err.code)
+          ? new FedoraError(v1ErrorCode(err.code), err.message, err.details)
+          : err;
+      return reply.code(out.status).send(out.toErrorObject(req.id));
     }
     const e = err as {
       validation?: { instancePath?: string; message?: string }[];
@@ -254,6 +266,18 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
       await auditRoutes(v1, ctx);
     },
     { prefix: "/v1" },
+  );
+
+  // ADR-010 §7: /v2 sits beside /v1; /v1 is served unchanged.
+  await app.register(
+    async (v2) => {
+      await registryV2Routes(v2, ctx);
+      await quoteRoutes(v2, ctx, "2.0");
+      await jobRoutes(v2, ctx, "2.0");
+      await providerJobRoutes(v2, ctx, "2.0");
+      await jobsV2Routes(v2, ctx);
+    },
+    { prefix: "/v2" },
   );
 
   app.get("/healthz", { config: { public: true }, schema: { hide: true } }, async () => ({

@@ -1,0 +1,67 @@
+import {
+  CATALOG_STATUSES,
+  canTransitionCatalog,
+  catalogTransitionError,
+  isHireableStatus,
+} from "@fedora/domain";
+import { validate } from "@fedora/schemas";
+import { describe, expect, it } from "vitest";
+import { CATEGORY_CATALOG, catalogEntry, LEGACY_V1_MAPPING } from "../src/index.ts";
+
+describe("reviewed category catalog (PRD v2 §4)", () => {
+  it("has the 13 PRD v2 categories, each a valid v2 category document", () => {
+    const ids = CATEGORY_CATALOG.map((e) => e.definition.categoryId);
+    expect(new Set(ids).size).toBe(13);
+    for (const e of CATEGORY_CATALOG) {
+      const r = validate("v2/category", e.definition);
+      expect(r.ok, `${e.definition.categoryId}: ${JSON.stringify(r)}`).toBe(true);
+      expect(e.definition.allowedRiskTiers).not.toContain("restricted");
+    }
+  });
+
+  it("labels only software.api as tested, with evidence; every other category is planned (M-02)", () => {
+    for (const e of CATEGORY_CATALOG) {
+      if (e.definition.categoryId === "software.api") {
+        expect(e.initialStatus).toBe("active_testnet");
+        expect(e.initialEvidence).toMatch(/aevum-deployment\.md/);
+      } else {
+        expect(e.initialStatus, e.definition.categoryId).toBe("planned");
+        expect(isHireableStatus(e.initialStatus)).toBe(false);
+      }
+    }
+  });
+
+  it("backfills only the exact v1 API-replay pair, into a capability that exists", () => {
+    expect(LEGACY_V1_MAPPING).toHaveLength(1);
+    for (const m of LEGACY_V1_MAPPING) {
+      const caps = catalogEntry(m.categoryId)?.definition.capabilities.map((c) => c.capabilityId);
+      expect(caps).toContain(m.capabilityId);
+      expect(catalogEntry(m.categoryId)?.definition.defaultProfileId).toBe(m.evaluationProfile);
+    }
+  });
+});
+
+describe("catalog status rules (ADR-010 §10)", () => {
+  it("moves one gate at a time, suspends from anywhere and re-enters only by re-testing", () => {
+    expect(canTransitionCatalog("planned", "implemented")).toBe(true);
+    expect(canTransitionCatalog("planned", "tested_local")).toBe(false);
+    expect(canTransitionCatalog("tested_aevum", "active_testnet")).toBe(true);
+    expect(canTransitionCatalog("active_testnet", "tested_local")).toBe(false);
+    for (const s of CATALOG_STATUSES) {
+      if (s !== "suspended") expect(canTransitionCatalog(s, "suspended")).toBe(true);
+    }
+    expect(canTransitionCatalog("suspended", "tested_local")).toBe(true);
+    expect(canTransitionCatalog("suspended", "active_testnet")).toBe(false);
+  });
+
+  it("needs evidence past implemented and never grants approved_pilot", () => {
+    expect(catalogTransitionError("implemented", "tested_local", " ")).toMatch(/evidence/);
+    expect(catalogTransitionError("implemented", "tested_local", "run 42")).toBeNull();
+    expect(catalogTransitionError("active_testnet", "suspended", undefined)).toBeNull();
+    expect(catalogTransitionError("active_testnet", "approved_pilot", "audit")).toMatch(/gates/);
+    expect(isHireableStatus("planned")).toBe(false);
+    expect(isHireableStatus("implemented")).toBe(false);
+    expect(isHireableStatus("suspended")).toBe(false);
+    expect(isHireableStatus("tested_local")).toBe(true);
+  });
+});

@@ -31,6 +31,7 @@ import {
 } from "../schemas.ts";
 import type { MandateRow } from "./mandates.ts";
 import type { TargetSuite } from "./targets.ts";
+import { quoteViewV2 } from "./v2-jobs.ts";
 
 const REQUIRED_ARTIFACTS = ["results.json", "manifest.json"];
 const RETRY_LIMIT = 1;
@@ -116,7 +117,18 @@ const QUOTE_COLUMNS = `id, org_id, provider_org_id, service_version_id, target_i
   quote_expiry, status, provider_signature, signed_at, created_at`;
 
 /** Procurement (PRD §10, FR-04): eligibility first, then a fixed, provider-signed, expiring quote. */
-export async function quoteRoutes(app: FastifyInstance, ctx: AppContext) {
+/**
+ * Quote routes for one schema version. /v1 is unchanged and sees v1 quotes only. Under /v2 the request and
+ * read routes are the generic ones in v2-jobs.ts; signing, declining, the provider queue and prepare (the
+ * shared money path) are these same handlers, restricted to v2 quotes and returning the v2 view.
+ */
+export async function quoteRoutes(
+  app: FastifyInstance,
+  ctx: AppContext,
+  version: "1.0" | "2.0" = "1.0",
+) {
+  const view = (q: QuoteRow, now: number, qualificationId: string | null = null) =>
+    version === "1.0" ? quoteView(q, now, qualificationId) : quoteViewV2(q as never, now);
   const { sql, config, chain } = ctx;
 
   const deny = async (
@@ -173,148 +185,149 @@ export async function quoteRoutes(app: FastifyInstance, ctx: AppContext) {
     return m;
   };
 
-  app.post(
-    "/quotes",
-    {
-      schema: {
-        tags: ["procurement"],
-        summary: "Request a fixed, signed quote (202; the provider signs asynchronously)",
-        description:
-          "Eligibility is checked first (target, suite, service version, qualification, data class, mandate " +
-          "tuple, capacity, budget) and then the on-chain mandate. A denial returns a reason list and is " +
-          "audited. The quote expires after QUOTE_TTL_SECONDS (120 s by default); poll GET /quotes/{id}.",
-        body: ref.quoteRequest,
-        response: errors(400, 401, 403, 404, 409, 422, 503),
-      },
-    },
-    async (req, reply) => {
-      const t = await requireTenant(sql, req, "quotes:create", "customer");
-      const body = req.body as QuoteRequest;
-      if (config.pauseNewJobs)
-        await deny(req, t, "NO_ELIGIBLE_SERVICE", ["PLATFORM_PAUSED"], body.serviceVersionId);
-      // Deadlines are enforced on-chain against block time, so measure them from the same clock the
-      // authority check uses: if the chain runs ahead of this server, the windows still hold in full.
-      const now = Math.max(Number(await chain.blockTimestamp()), ctx.now());
-
-      const [target] = await sql<
-        {
-          id: string;
-          revision: string;
-          data_class: DataClass;
-          suites: TargetSuite[];
-          revoked_at: Date | null;
-        }[]
-      >`SELECT id, revision, data_class, suites, revoked_at FROM targets WHERE id = ${body.targetRef} AND org_id = ${t.orgId}`;
-      if (!target || target.revoked_at)
-        return deny(req, t, "TARGET_NOT_APPROVED", ["TARGET_NOT_APPROVED"], body.targetRef);
-      const suite = target.suites.find((s) => s.suiteId === body.suiteId);
-      if (!suite)
-        return deny(req, t, "TARGET_NOT_APPROVED", ["SUITE_NOT_APPROVED"], body.targetRef);
-      if (suite.profile !== body.requiredEvaluation) {
-        return deny(req, t, "TARGET_NOT_APPROVED", ["SUITE_PROFILE_MISMATCH"], body.targetRef);
-      }
-
-      const mandate = await loadMandateByChainId(sql, t.orgId, body.mandateId);
-      if (!mandate) throw new FedoraError("NOT_FOUND", "mandate not found");
-      if (mandate.status !== "ACTIVE") {
-        return deny(req, t, "FORBIDDEN", [`MANDATE_${mandate.status}`], mandate.id);
-      }
-
-      const [candidate] = await loadCatalog(sql, { serviceVersionId: body.serviceVersionId });
-      if (!candidate)
-        return deny(
-          req,
-          t,
-          "NO_ELIGIBLE_SERVICE",
-          ["SERVICE_VERSION_UNKNOWN"],
-          body.serviceVersionId,
-        );
-      const extraFees = config.evaluatorFee + config.platformFee;
-      const approved = new Set(
-        mandate.allowed
-          .filter(
-            (a) =>
-              a.provider.toLowerCase() === candidate.payoutAddress.toLowerCase() &&
-              a.evaluator.toLowerCase() === config.evaluator.toLowerCase(),
-          )
-          .map((a) => a.serviceVersionHash),
-      );
-      const eligibility = checkEligibility(candidate, {
-        now,
-        evaluationProfile: body.requiredEvaluation,
-        dataClass: target.data_class,
-        extraFees,
-        maxTotal: BigInt(body.maxTotalBaseUnits),
-        approvedServiceHashes: approved,
-      });
-      if (!eligibility.eligible) {
-        const onlyBudget = eligibility.reasons.every((r) => r === "OVER_BUDGET");
-        return deny(
-          req,
-          t,
-          onlyBudget ? "BUDGET_EXCEEDED" : "NO_ELIGIBLE_SERVICE",
-          eligibility.reasons,
-          body.serviceVersionId,
-        );
-      }
-
-      const quoteId = newId("quote");
-      const agreement: Agreement = {
-        type: "fedora.agreement",
-        schemaVersion: "1.0",
-        termsVersion: "fedora-p0-terms-1",
-        chainId: config.chainId,
-        token: config.token,
-        vault: mandate.vault,
-        mandateId: mandate.mandate_id,
-        jobId: randomBytes32(),
-        quoteId,
-        provider: candidate.payoutAddress,
-        evaluator: config.evaluator,
-        platform: config.platform,
-        serviceVersionHash: candidate.serviceVersionHash,
-        targetRef: target.id,
-        testSuiteHash: suite.suiteHash as Agreement["testSuiteHash"],
-        revision: target.revision as Agreement["revision"],
-        scope: { allowedActions: ["approved_test"], production: false },
-        requiredArtifacts: REQUIRED_ARTIFACTS,
-        evaluationProfile: body.requiredEvaluation,
-        retryLimit: RETRY_LIMIT,
-        price: {
-          worker: formatBaseUnits(candidate.priceBaseUnits),
-          evaluator: formatBaseUnits(config.evaluatorFee),
-          platform: formatBaseUnits(config.platformFee),
+  if (version === "1.0") {
+    app.post(
+      "/quotes",
+      {
+        schema: {
+          tags: ["procurement"],
+          summary: "Request a fixed, signed quote (202; the provider signs asynchronously)",
+          description:
+            "Eligibility is checked first (target, suite, service version, qualification, data class, mandate " +
+            "tuple, capacity, budget) and then the on-chain mandate. A denial returns a reason list and is " +
+            "audited. The quote expires after QUOTE_TTL_SECONDS (120 s by default); poll GET /quotes/{id}.",
+          body: ref.quoteRequest,
+          response: errors(400, 401, 403, 404, 409, 422, 503),
         },
-        refundPolicy: "refund-less-completed-reject-evaluation",
-        dataPolicy: { class: target.data_class, retentionDays: candidate.manifest.retentionDays },
-        quoteExpiry: now + config.quoteTtlSeconds,
-        deliveryDeadline: now + config.deliveryWindowSeconds,
-        reviewDeadline: now + config.reviewWindowSeconds,
-        commitmentSalt: randomBytes32(),
-      };
-      assertValidAgreement(agreement);
-      const total = candidate.priceBaseUnits + extraFees;
+      },
+      async (req, reply) => {
+        const t = await requireTenant(sql, req, "quotes:create", "customer");
+        const body = req.body as QuoteRequest;
+        if (config.pauseNewJobs)
+          await deny(req, t, "NO_ELIGIBLE_SERVICE", ["PLATFORM_PAUSED"], body.serviceVersionId);
+        // Deadlines are enforced on-chain against block time, so measure them from the same clock the
+        // authority check uses: if the chain runs ahead of this server, the windows still hold in full.
+        const now = Math.max(Number(await chain.blockTimestamp()), ctx.now());
 
-      const authority = await chainAuthority(mandate, agreement, total);
-      if (authority.length > 0) {
-        const budget = authority.every((r) => BUDGET_REASONS.has(r));
-        return deny(req, t, budget ? "BUDGET_EXCEEDED" : "FORBIDDEN", authority, mandate.id);
-      }
+        const [target] = await sql<
+          {
+            id: string;
+            revision: string;
+            data_class: DataClass;
+            suites: TargetSuite[];
+            revoked_at: Date | null;
+          }[]
+        >`SELECT id, revision, data_class, suites, revoked_at FROM targets WHERE id = ${body.targetRef} AND org_id = ${t.orgId}`;
+        if (!target || target.revoked_at)
+          return deny(req, t, "TARGET_NOT_APPROVED", ["TARGET_NOT_APPROVED"], body.targetRef);
+        const suite = target.suites.find((s) => s.suiteId === body.suiteId);
+        if (!suite)
+          return deny(req, t, "TARGET_NOT_APPROVED", ["SUITE_NOT_APPROVED"], body.targetRef);
+        if (suite.profile !== body.requiredEvaluation) {
+          return deny(req, t, "TARGET_NOT_APPROVED", ["SUITE_PROFILE_MISMATCH"], body.targetRef);
+        }
 
-      const th = termsHash(agreement);
-      const row = await sql
-        .begin(async (tx) => {
-          // Capacity is re-checked under a per-version lock so concurrent requests cannot oversubscribe.
-          await tx`SELECT pg_advisory_xact_lock(hashtext(${candidate.serviceVersionId}))`;
-          const [{ n }] = (await tx`SELECT count(*)::int AS n FROM quotes qt
+        const mandate = await loadMandateByChainId(sql, t.orgId, body.mandateId);
+        if (!mandate) throw new FedoraError("NOT_FOUND", "mandate not found");
+        if (mandate.status !== "ACTIVE") {
+          return deny(req, t, "FORBIDDEN", [`MANDATE_${mandate.status}`], mandate.id);
+        }
+
+        const [candidate] = await loadCatalog(sql, { serviceVersionId: body.serviceVersionId });
+        if (!candidate)
+          return deny(
+            req,
+            t,
+            "NO_ELIGIBLE_SERVICE",
+            ["SERVICE_VERSION_UNKNOWN"],
+            body.serviceVersionId,
+          );
+        const extraFees = config.evaluatorFee + config.platformFee;
+        const approved = new Set(
+          mandate.allowed
+            .filter(
+              (a) =>
+                a.provider.toLowerCase() === candidate.payoutAddress.toLowerCase() &&
+                a.evaluator.toLowerCase() === config.evaluator.toLowerCase(),
+            )
+            .map((a) => a.serviceVersionHash),
+        );
+        const eligibility = checkEligibility(candidate, {
+          now,
+          evaluationProfile: body.requiredEvaluation,
+          dataClass: target.data_class,
+          extraFees,
+          maxTotal: BigInt(body.maxTotalBaseUnits),
+          approvedServiceHashes: approved,
+        });
+        if (!eligibility.eligible) {
+          const onlyBudget = eligibility.reasons.every((r) => r === "OVER_BUDGET");
+          return deny(
+            req,
+            t,
+            onlyBudget ? "BUDGET_EXCEEDED" : "NO_ELIGIBLE_SERVICE",
+            eligibility.reasons,
+            body.serviceVersionId,
+          );
+        }
+
+        const quoteId = newId("quote");
+        const agreement: Agreement = {
+          type: "fedora.agreement",
+          schemaVersion: "1.0",
+          termsVersion: "fedora-p0-terms-1",
+          chainId: config.chainId,
+          token: config.token,
+          vault: mandate.vault,
+          mandateId: mandate.mandate_id,
+          jobId: randomBytes32(),
+          quoteId,
+          provider: candidate.payoutAddress,
+          evaluator: config.evaluator,
+          platform: config.platform,
+          serviceVersionHash: candidate.serviceVersionHash,
+          targetRef: target.id,
+          testSuiteHash: suite.suiteHash as Agreement["testSuiteHash"],
+          revision: target.revision as Agreement["revision"],
+          scope: { allowedActions: ["approved_test"], production: false },
+          requiredArtifacts: REQUIRED_ARTIFACTS,
+          evaluationProfile: body.requiredEvaluation,
+          retryLimit: RETRY_LIMIT,
+          price: {
+            worker: formatBaseUnits(candidate.priceBaseUnits),
+            evaluator: formatBaseUnits(config.evaluatorFee),
+            platform: formatBaseUnits(config.platformFee),
+          },
+          refundPolicy: "refund-less-completed-reject-evaluation",
+          dataPolicy: { class: target.data_class, retentionDays: candidate.manifest.retentionDays },
+          quoteExpiry: now + config.quoteTtlSeconds,
+          deliveryDeadline: now + config.deliveryWindowSeconds,
+          reviewDeadline: now + config.reviewWindowSeconds,
+          commitmentSalt: randomBytes32(),
+        };
+        assertValidAgreement(agreement);
+        const total = candidate.priceBaseUnits + extraFees;
+
+        const authority = await chainAuthority(mandate, agreement, total);
+        if (authority.length > 0) {
+          const budget = authority.every((r) => BUDGET_REASONS.has(r));
+          return deny(req, t, budget ? "BUDGET_EXCEEDED" : "FORBIDDEN", authority, mandate.id);
+        }
+
+        const th = termsHash(agreement);
+        const row = await sql
+          .begin(async (tx) => {
+            // Capacity is re-checked under a per-version lock so concurrent requests cannot oversubscribe.
+            await tx`SELECT pg_advisory_xact_lock(hashtext(${candidate.serviceVersionId}))`;
+            const [{ n }] = (await tx`SELECT count(*)::int AS n FROM quotes qt
                                     WHERE qt.service_version_id = ${candidate.serviceVersionId}
                                       AND ${tx.unsafe(SLOT_HELD)}`) as [{ n: number }];
-          if (n >= candidate.maxConcurrency) {
-            throw new FedoraError("NO_ELIGIBLE_SERVICE", "no eligible service for this request", {
-              reasons: ["AT_CAPACITY"],
-            });
-          }
-          const [inserted] = await tx<QuoteRow[]>`
+            if (n >= candidate.maxConcurrency) {
+              throw new FedoraError("NO_ELIGIBLE_SERVICE", "no eligible service for this request", {
+                reasons: ["AT_CAPACITY"],
+              });
+            }
+            const [inserted] = await tx<QuoteRow[]>`
           INSERT INTO quotes (id, org_id, provider_org_id, service_version_id, target_id, mandate_row_id, requested_by,
                               job_id, agreement, agreement_jcs, terms_hash, worker_fee, evaluator_fee, platform_fee,
                               quote_expiry, status)
@@ -323,56 +336,57 @@ export async function quoteRoutes(app: FastifyInstance, ctx: AppContext) {
                   ${agreement.price.worker}, ${agreement.price.evaluator}, ${agreement.price.platform},
                   ${new Date(agreement.quoteExpiry * 1000)}, 'PENDING_SIGNATURE')
           RETURNING ${tx.unsafe(QUOTE_COLUMNS)}`;
-          await audit(tx, {
-            orgId: t.orgId,
-            actorId: t.principalId,
-            action: "quote.create",
-            decision: "ALLOW",
-            subject: quoteId,
-            correlationId: req.id,
-            metadata: {
-              jobId: agreement.jobId,
-              termsHash: th,
-              serviceVersionId: candidate.serviceVersionId,
-              total: total.toString(),
-            },
+            await audit(tx, {
+              orgId: t.orgId,
+              actorId: t.principalId,
+              action: "quote.create",
+              decision: "ALLOW",
+              subject: quoteId,
+              correlationId: req.id,
+              metadata: {
+                jobId: agreement.jobId,
+                termsHash: th,
+                serviceVersionId: candidate.serviceVersionId,
+                total: total.toString(),
+              },
+            });
+            return inserted!;
+          })
+          .catch(async (e) => {
+            if (e instanceof FedoraError && e.code === "NO_ELIGIBLE_SERVICE") {
+              await deny(req, t, "NO_ELIGIBLE_SERVICE", ["AT_CAPACITY"], body.serviceVersionId);
+            }
+            throw e;
           });
-          return inserted!;
-        })
-        .catch(async (e) => {
-          if (e instanceof FedoraError && e.code === "NO_ELIGIBLE_SERVICE") {
-            await deny(req, t, "NO_ELIGIBLE_SERVICE", ["AT_CAPACITY"], body.serviceVersionId);
-          }
-          throw e;
-        });
-      reply.header("location", `/v1/quotes/${quoteId}`);
-      return reply.code(202).send(quoteView(row, now, candidate.qualificationId));
-    },
-  );
-
-  app.get(
-    "/quotes/:id",
-    {
-      schema: {
-        tags: ["procurement"],
-        summary: "Read a quote (buyer or quoted provider)",
-        params: idParam("quote"),
-        response: errors(401, 404),
+        reply.header("location", `/v1/quotes/${quoteId}`);
+        return reply.code(202).send(quoteView(row, now, candidate.qualificationId));
       },
-    },
-    async (req) => {
-      const p = requirePrincipal(req);
-      const { id } = req.params as { id: string };
-      const [q] = await sql<QuoteRow[]>`
+    );
+
+    app.get(
+      "/quotes/:id",
+      {
+        schema: {
+          tags: ["procurement"],
+          summary: "Read a quote (buyer or quoted provider)",
+          params: idParam("quote"),
+          response: errors(401, 404),
+        },
+      },
+      async (req) => {
+        const p = requirePrincipal(req);
+        const { id } = req.params as { id: string };
+        const [q] = await sql<QuoteRow[]>`
         SELECT ${sql.unsafe(QUOTE_COLUMNS)} FROM quotes q
-         WHERE q.id = ${id}
+         WHERE q.id = ${id} AND q.schema_version = '1.0'
            AND (q.org_id = ${p.orgId ?? ""} OR q.provider_org_id = ${p.orgId ?? ""}
                 OR EXISTS (SELECT 1 FROM memberships m WHERE m.principal_id = ${p.id}
                             AND m.org_id IN (q.org_id, q.provider_org_id)))`;
-      if (!q) throw new FedoraError("NOT_FOUND", "quote not found");
-      return quoteView(q, ctx.now());
-    },
-  );
+        if (!q) throw new FedoraError("NOT_FOUND", "quote not found");
+        return quoteView(q, ctx.now());
+      },
+    );
+  }
 
   app.get(
     "/provider/quotes",
@@ -395,11 +409,12 @@ export async function quoteRoutes(app: FastifyInstance, ctx: AppContext) {
       const rows = await sql<QuoteRow[]>`
         SELECT ${sql.unsafe(QUOTE_COLUMNS)} FROM quotes
          WHERE provider_org_id = ${t.orgId} AND status = 'PENDING_SIGNATURE' AND quote_expiry > now() AND id > ${after}
+           AND schema_version = ${version}
          ORDER BY id LIMIT ${q.limit + 1}`;
       const page = rows.slice(0, q.limit);
       const now = ctx.now();
       return {
-        data: page.map((r) => quoteView(r, now)),
+        data: page.map((r) => view(r, now)),
         nextCursor: rows.length > q.limit ? encodeCursor(page.at(-1)!.id) : null,
       };
     },
@@ -428,7 +443,8 @@ export async function quoteRoutes(app: FastifyInstance, ctx: AppContext) {
       const { signature } = req.body as { signature: Hex };
       const row = await sql.begin(async (tx) => {
         const [q] = await tx<QuoteRow[]>`SELECT ${tx.unsafe(QUOTE_COLUMNS)} FROM quotes
-                                          WHERE id = ${id} AND provider_org_id = ${t.orgId} FOR UPDATE`;
+                                          WHERE id = ${id} AND provider_org_id = ${t.orgId}
+                                            AND schema_version = ${version} FOR UPDATE`;
         if (!q) throw new FedoraError("NOT_FOUND", "quote not found");
         if (q.status !== "PENDING_SIGNATURE") {
           throw new FedoraError("STATE_CONFLICT", `quote is ${q.status}`, { status: q.status });
@@ -478,7 +494,7 @@ export async function quoteRoutes(app: FastifyInstance, ctx: AppContext) {
         });
         return updated!;
       });
-      return quoteView(row, ctx.now());
+      return view(row, ctx.now());
     },
   );
 
@@ -498,10 +514,11 @@ export async function quoteRoutes(app: FastifyInstance, ctx: AppContext) {
       const [q] = await sql<QuoteRow[]>`
         UPDATE quotes SET status = 'DECLINED', row_version = row_version + 1
          WHERE id = ${id} AND provider_org_id = ${t.orgId} AND status = 'PENDING_SIGNATURE'
+           AND schema_version = ${version}
         RETURNING ${sql.unsafe(QUOTE_COLUMNS)}`;
       if (!q) {
         const [exists] =
-          await sql`SELECT status FROM quotes WHERE id = ${id} AND provider_org_id = ${t.orgId}`;
+          await sql`SELECT status FROM quotes WHERE id = ${id} AND provider_org_id = ${t.orgId} AND schema_version = ${version}`;
         if (!exists) throw new FedoraError("NOT_FOUND", "quote not found");
         throw new FedoraError("STATE_CONFLICT", "quote is not awaiting a signature");
       }
@@ -513,7 +530,7 @@ export async function quoteRoutes(app: FastifyInstance, ctx: AppContext) {
         subject: id,
         correlationId: req.id,
       });
-      return quoteView(q, ctx.now());
+      return view(q, ctx.now());
     },
   );
 
@@ -559,7 +576,8 @@ export async function quoteRoutes(app: FastifyInstance, ctx: AppContext) {
         );
       }
       const [q] = await sql<QuoteRow[]>`SELECT ${sql.unsafe(QUOTE_COLUMNS)} FROM quotes
-                                         WHERE id = ${quoteId} AND org_id = ${t.orgId}`;
+                                         WHERE id = ${quoteId} AND org_id = ${t.orgId}
+                                           AND schema_version = ${version}`;
       if (!q) throw new FedoraError("NOT_FOUND", "quote not found");
       const a = q.agreement;
       if (a.mandateId !== mandateId) {

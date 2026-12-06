@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fedora:schema:error:2",
+  "title": "API error object for /v2 (PRD v2 §21): every v1 code plus the v2 taxonomy. /v1 responses keep the v1 codes (see v1ErrorCode in @fedora/domain).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["code", "message", "requestId", "retryable"],
+  "properties": {
+    "code": {
+      "enum": [
+        "VALIDATION_FAILED",
+        "AUTH_REQUIRED",
+        "FORBIDDEN",
+        "TARGET_NOT_APPROVED",
+        "BUDGET_EXCEEDED",
+        "NOT_FOUND",
+        "STATE_CONFLICT",
+        "IDEMPOTENCY_CONFLICT",
+        "QUOTE_EXPIRED",
+        "DEADLINE_EXPIRED",
+        "NO_ELIGIBLE_SERVICE",
+        "EVIDENCE_MISMATCH",
+        "RATE_LIMITED",
+        "CHAIN_UNAVAILABLE",
+        "INTERNAL_ERROR",
+        "UNKNOWN_CATEGORY",
+        "PROFILE_NOT_ENABLED",
+        "SERVICE_NOT_QUALIFIED",
+        "QUALIFICATION_EXPIRED",
+        "DATA_SCOPE_DENIED",
+        "MANDATE_REVOKED",
+        "FUNDING_UNCONFIRMED",
+        "PROVIDER_TIMEOUT",
+        "REVIEW_REQUIRED",
+        "EVALUATOR_UNAVAILABLE",
+        "CLARIFICATION_REQUIRED",
+        "UNSUPPORTED_FEATURE"
+      ]
+    },
+    "message": { "type": "string", "maxLength": 1000 },
+    "requestId": { "type": "string", "minLength": 1 },
+    "retryable": { "type": "boolean" },
+    "details": { "type": "object" }
+  }
+}

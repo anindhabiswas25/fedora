@@ -3,6 +3,7 @@ packages:
   - "packages/*"
   - "providers/*"
   - "fixtures/*"
+  - "categories/*"
   - "contracts"
 allowBuilds:
   # Optional native accelerator pulled in by bullmq; the pure-JS fallback is used. No install scripts run.

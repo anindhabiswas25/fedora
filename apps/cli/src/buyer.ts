@@ -2,7 +2,7 @@ import { preparedMismatch, resolveTarget } from "@fedora/agent";
 import type { JobStatus, Quote, Receipt } from "@fedora/buyer-sdk";
 import { parseTokenAmount, TUSD8_DECIMALS } from "@fedora/domain";
 import { jobEscrowAbi, quoteFromAgreement, quoteToWire, termsHash } from "@fedora/qday";
-import type { Agreement } from "@fedora/schemas";
+import type { AnyAgreement } from "@fedora/schemas";
 import { createScopedSigner, type FundingSigner, httpFundingSigner } from "@fedora/signer";
 import {
   type Address,
@@ -149,8 +149,15 @@ export async function fund(ctx: Ctx) {
   // Bind the funding call to the signed agreement of THIS quote. The terms hash is recomputed here, the
   // prepared transaction must carry exactly the Quote derived from the agreement (every party, fee and
   // deadline) on the user's own chain and vault, and the signer gets that Quote to check again.
-  const q = await c.getQuote(quoteId);
-  const ag = q.agreement as unknown as Agreement;
+  let v2 = false;
+  const q = await eitherVersion(
+    () => c.getQuote(quoteId) as Promise<{ agreement: unknown; termsHash: string; jobId: string }>,
+    async () => {
+      v2 = true;
+      return c.v2.getQuote(quoteId);
+    },
+  );
+  const ag = q.agreement as unknown as AnyAgreement;
   const terms = termsHash(ag);
   if (
     terms.toLowerCase() !== q.termsHash.toLowerCase() ||
@@ -164,7 +171,9 @@ export async function fund(ctx: Ctx) {
     vault: (ctx.env.VAULT_ADDRESS ?? ag.vault) as Address,
   };
   const expected = quoteFromAgreement(ag);
-  const prep = await c.prepareJob(quoteId, mandateId);
+  const prep = v2
+    ? await c.v2.prepareJob(quoteId, mandateId)
+    : await c.prepareJob(quoteId, mandateId);
   const mismatch = [
     ...(ag.chainId !== own.chainId ? ["agreement.chainId"] : []),
     ...(ag.vault.toLowerCase() !== own.vault.toLowerCase() ? ["agreement.vault"] : []),
@@ -183,7 +192,9 @@ export async function fund(ctx: Ctx) {
     if (sent.detail) ctx.io.err(`  detail: ${sent.detail}`);
     return 3;
   }
-  const r = await c.reportFunding(prep.jobId, sent.txHash);
+  const r = v2
+    ? await c.v2.reportFunding(prep.jobId, sent.txHash)
+    : await c.reportFunding(prep.jobId, sent.txHash);
   if (!ctx.json) {
     ctx.io.out(`Sent fundJob for job ${prep.jobId}`);
     ctx.io.out(`  tx       ${explorerTx(ctx, sent.txHash)}`);
@@ -196,7 +207,7 @@ export async function fund(ctx: Ctx) {
       ctx.io.out(JSON.stringify({ jobId: prep.jobId, txHash: sent.txHash, status: r.status }));
     return 0;
   }
-  const job = await c.waitForJob(prep.jobId, (j) => j.status !== "FUNDING_PENDING", {
+  const job = await (v2 ? c.v2 : c).waitForJob(prep.jobId, (j) => j.status !== "FUNDING_PENDING", {
     timeoutMs: Number(flag(ctx, "timeout") ?? 180) * 1000,
     intervalMs: 1000,
   });
@@ -219,7 +230,12 @@ export function printJob(ctx: Ctx, j: JobStatus) {
 }
 
 export async function status(ctx: Ctx) {
-  const j = await (await client(ctx)).getJob(jobArg(ctx));
+  const c = await client(ctx);
+  const job = jobArg(ctx);
+  const j = await eitherVersion(
+    () => c.getJob(job),
+    () => c.v2.getJob(job),
+  );
   if (ctx.json) return void ctx.io.out(JSON.stringify(j, null, 2));
   printJob(ctx, j);
 }
@@ -235,11 +251,11 @@ export function printReceipt(ctx: Ctx, r: Receipt) {
   );
   ctx.io.out(`  meaning      ${o.meaning}`);
   ctx.io.out(
-    `  evaluator    ${o.evaluator} (${o.profile})${o.inconclusiveEvaluations ? `, ${o.inconclusiveEvaluations} inconclusive run(s)` : ""}`,
+    `  evaluator    ${o.evaluator} (${shown(o.profile)})${o.inconclusiveEvaluations ? `, ${o.inconclusiveEvaluations} inconclusive run(s)` : ""}`,
   );
   ctx.io.out("");
   ctx.io.out("Findings (what the tests found in your application)");
-  ctx.io.out(`  outcome      ${o.subjectOutcome}`);
+  ctx.io.out(`  outcome      ${shown(o.subjectOutcome)}`);
   ctx.io.out(`  evidence     ${r.evidence.availability}; ${r.evidence.access}`);
   for (const f of r.evidence.files) ctx.io.out(`    ${f.name}  ${f.bytes} B  ${f.sha256}`);
   ctx.io.out("");
@@ -263,8 +279,33 @@ export function printReceipt(ctx: Ctx, r: Receipt) {
   for (const l of r.limitations) ctx.io.out(`Limitation: ${l}`);
 }
 
+const shown = (v: unknown) =>
+  typeof v === "string"
+    ? v
+    : v && typeof v === "object" && "id" in v && "version" in v
+      ? `${(v as { id: string }).id}@${(v as { version: string }).version}`
+      : JSON.stringify(v);
+
+/** Runs the v1 call, or the v2 one when the record is a v2 one (v1 routes answer 404 for v2 records). */
+async function eitherVersion<T>(v1: () => Promise<T>, v2: () => Promise<T>): Promise<T> {
+  try {
+    return await v1();
+  } catch (e) {
+    if ((e as { status?: number }).status === 404) return v2();
+    throw e;
+  }
+}
+
 export async function receipt(ctx: Ctx) {
-  printReceipt(ctx, await (await client(ctx)).getReceipt(jobArg(ctx)));
+  const c = await client(ctx);
+  const job = jobArg(ctx);
+  printReceipt(
+    ctx,
+    await eitherVersion(
+      () => c.getReceipt(job),
+      () => c.v2.getReceipt(job),
+    ),
+  );
 }
 
 const ESCROW_STATUS = ["NONE", "FUNDED", "SUBMITTED", "COMPLETED", "REJECTED", "EXPIRED"] as const;

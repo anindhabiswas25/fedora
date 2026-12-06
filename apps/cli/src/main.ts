@@ -1,6 +1,7 @@
 import { parseArgs } from "node:util";
 import { agent } from "./agent.ts";
 import { discover, expire, fund, quote, receipt, status, targets } from "./buyer.ts";
+import { categories, hire } from "./hire.ts";
 import { mandate, org, target } from "./owner.ts";
 import { principal, qualify, register } from "./provider.ts";
 import { type Ctx, type Io, reportError, UsageError } from "./support.ts";
@@ -40,6 +41,14 @@ Buyer
   expire    --job <0x…> [--claim]  permissionless timeout, straight to the contract
             (QDAY_RPC_URL, ESCROW_ADDRESS, FEDORA_WALLET_KEY pays gas)
 
+Any category (v2)
+  categories [--hireable]         categories, their evidence-based status and capabilities
+  hire      --capability <id>[,…] --input <file.json> --max <tUSD8> [--category <id>] [--service <sv_…>]
+            [--profile <id>] [--assurance <mode>[,…]] [--data-class public] [--acceptance <file.json>]
+            [--max-seconds 900] [--mandate <0x…>] [--dry-run] [--no-wait]
+            --dry-run shows every eligible and excluded service with its reasons; nothing is quoted.
+            Then fund, status and receipt work as for any job (v1 or v2 is detected).
+
 Agent (predefined templates; the agent proposes, policy decides)
   agent "<request>"               e.g. fedora agent "validate the staging api, at most 2 tUSD8"
   agent --approve <quote_…> --as <name>   a human approves funding of a validated quote
@@ -69,6 +78,8 @@ const COMMANDS: Record<string, (ctx: Ctx) => Promise<number | undefined | void>>
   receipt,
   expire,
   agent,
+  categories,
+  hire,
 };
 
 const STRING_OPTIONS = [
@@ -115,8 +126,23 @@ const STRING_OPTIONS = [
   "days",
   "max-job-seconds",
   "factory",
+  "category",
+  "input",
+  "acceptance",
+  "assurance",
+  "data-class",
+  "max-seconds",
 ];
-const BOOLEAN_OPTIONS = ["json", "wait", "publish", "no-wait", "claim", "help"];
+const BOOLEAN_OPTIONS = [
+  "json",
+  "wait",
+  "publish",
+  "no-wait",
+  "claim",
+  "help",
+  "dry-run",
+  "hireable",
+];
 const OPTIONS: Record<string, { type: "string" | "boolean" }> = Object.fromEntries([
   ...STRING_OPTIONS.map((n) => [n, { type: "string" as const }]),
   ...BOOLEAN_OPTIONS.map((n) => [n, { type: "boolean" as const }]),

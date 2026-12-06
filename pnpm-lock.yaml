@@ -29,12 +29,18 @@ importers:
       '@fastify/swagger':
         specifier: 9.9.5
         version: 9.9.5
+      '@fedora/catalog':
+        specifier: workspace:*
+        version: link:../../packages/catalog
       '@fedora/domain':
         specifier: workspace:*
         version: link:../../packages/domain
       '@fedora/netguard':
         specifier: workspace:*
         version: link:../../packages/netguard
+      '@fedora/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
       '@fedora/policy':
         specifier: workspace:*
         version: link:../../packages/policy
@@ -65,6 +71,10 @@ importers:
       yaml:
         specifier: 2.9.1
         version: 2.9.1
+    devDependencies:
+      '@fedora/category-software-api':
+        specifier: workspace:*
+        version: link:../../categories/software-api
 
   apps/cli:
     dependencies:
@@ -98,6 +108,12 @@ importers:
       '@fedora/api':
         specifier: workspace:*
         version: link:../api
+      '@fedora/catalog':
+        specifier: workspace:*
+        version: link:../../packages/catalog
+      '@fedora/category-software-api':
+        specifier: workspace:*
+        version: link:../../categories/software-api
       '@fedora/domain':
         specifier: workspace:*
         version: link:../../packages/domain
@@ -107,6 +123,9 @@ importers:
       '@fedora/orchestrator':
         specifier: workspace:*
         version: link:../orchestrator
+      '@fedora/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
       '@fedora/profiles':
         specifier: workspace:*
         version: link:../../packages/profiles
@@ -131,6 +150,10 @@ importers:
       viem:
         specifier: 2.58.8
         version: 2.58.8(typescript@7.0.2)
+    devDependencies:
+      '@fedora/test-fixtures':
+        specifier: workspace:*
+        version: link:../../packages/test-fixtures
 
   apps/indexer:
     dependencies:
@@ -181,6 +204,27 @@ importers:
         specifier: workspace:*
         version: link:../../packages/test-fixtures
 
+  categories/software-api:
+    dependencies:
+      '@fedora/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@fedora/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      '@fedora/profiles':
+        specifier: workspace:*
+        version: link:../../packages/profiles
+      '@fedora/qday':
+        specifier: workspace:*
+        version: link:../../packages/qday
+      '@fedora/schemas':
+        specifier: workspace:*
+        version: link:../../packages/schemas
+      viem:
+        specifier: 2.58.8
+        version: 2.58.8(typescript@7.0.2)
+
   contracts:
     dependencies:
       '@openzeppelin/contracts':
@@ -224,6 +268,18 @@ importers:
         specifier: 2.58.8
         version: 2.58.8(typescript@7.0.2)
 
+  packages/catalog:
+    dependencies:
+      '@fedora/category-software-api':
+        specifier: workspace:*
+        version: link:../../categories/software-api
+      '@fedora/domain':
+        specifier: workspace:*
+        version: link:../domain
+      '@fedora/schemas':
+        specifier: workspace:*
+        version: link:../schemas
+
   packages/domain: {}
 
   packages/netguard:
@@ -231,6 +287,31 @@ importers:
       undici:
         specifier: 8.14.0
         version: 8.14.0
+
+  packages/plugin-sdk:
+    dependencies:
+      '@fedora/domain':
+        specifier: workspace:*
+        version: link:../domain
+      '@fedora/qday':
+        specifier: workspace:*
+        version: link:../qday
+      '@fedora/schemas':
+        specifier: workspace:*
+        version: link:../schemas
+      ajv:
+        specifier: 8.20.0
+        version: 8.20.0
+      ajv-formats:
+        specifier: 3.0.1
+        version: 3.0.1(ajv@8.20.0)
+      viem:
+        specifier: 2.58.8
+        version: 2.58.8(typescript@7.0.2)
+    devDependencies:
+      '@fedora/test-fixtures':
+        specifier: workspace:*
+        version: link:../test-fixtures
 
   packages/policy:
     dependencies:
@@ -332,6 +413,9 @@ importers:
 
   providers/reference-api:
     dependencies:
+      '@fedora/category-software-api':
+        specifier: workspace:*
+        version: link:../../categories/software-api
       '@fedora/domain':
         specifier: workspace:*
         version: link:../../packages/domain

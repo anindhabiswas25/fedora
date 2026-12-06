@@ -1,9 +1,31 @@
 # Fedora (working name)
 
-**Assurance and commerce infrastructure for enterprise AI services.** Developers supply capabilities. Businesses retain authority. Fedora establishes evidence-based commercial accountability. QDay settles value.
+**Fedora is an open, governed AI-service marketplace and commerce infrastructure.** Independent providers
+publish versioned capabilities; customers purchase them under explicit scope, budget and acceptance policies;
+evidence and suitable evaluators determine delivery; QDay settles the resulting financial obligations. API
+testing is one reference capability among many.
 
-> Status: **Steps 1–8 complete on a local chain (the whole platform runs with one `docker compose up`); deployed on QDay Aevum testnet and run end to end there (`docs/aevum-deployment.md`); testnet only; unaudited.** Release notes per step: `docs/step-1-foundations.md` to `docs/step-8-launch.md`.
+*Developers build intelligence. Humans retain authority. Fedora establishes accountability. QDay settles value.*
+
+> Status: **the v1 platform (F0) is complete on a local chain (one `docker compose up`) and deployed and run
+> end to end on QDay Aevum testnet (`docs/aevum-deployment.md`); testnet only; unaudited.** The horizontal
+> platform (PRD v2) is being built step by step: `docs/PLAN-v2-platform.md`. Release notes:
+> `docs/step-1-foundations.md` to `docs/step-8-launch.md` (F0) and `docs/release-evidence/` (v2).
 > "Fedora" is a working name and is not affiliated with Red Hat or the Fedora Project (see NOTICE).
+
+## Capability status
+
+Only what has a working provider, an independent verifier and passing end-to-end tests is listed as active.
+Everything else is planned, not available.
+
+| Category | Reference service | Profile | Status |
+| --- | --- | --- | --- |
+| `software.api` | API schema and assertion validation | `api-replay-v1` | **active (testnet)**: devnet demo and a live Aevum run |
+| `data.transform`, `compute.batch`, `data.retrieve` | data normalization, bounded computation, data procurement | planned | planned (plan steps 6–7) |
+| `software.browser`, `software.code`, `ai.assessment` | release QA, code validation, agent assessment | planned | planned (step 8) |
+| `research.report`, `documents.extract` | evidence-backed research, document extraction | planned | planned (step 9) |
+| `operations.monitor`, `operations.workflow`, `content.generate` | recurring checks, workflows, reviewed content | planned | planned (step 11) |
+| `enterprise.private` | customer-hosted private services | planned | planned (steps 13–14) |
 
 ## What is here
 
@@ -50,16 +72,20 @@ scripts/
   fund-roles.sh                  gas for signing roles, sent from owner
   localnet.sh                    local Anvil chain with everything deployed and smoke-tested
 database/migrations/             PostgreSQL schema (PRD §23)
+AGENTS.md, CLAUDE.md             rules for coding agents (product identity, v1 compatibility, honesty)
 compose.yaml                     the devnet: chain, contracts, every service, the demo (Dockerfile)
 compose.aevum.yaml               the platform on QDay Aevum testnet (infra/aevum/prepare.sh first)
 infra/compose.yaml               local Postgres and Redis for development
 infra/devnet/                    devnet chain set-up, per-process key loading, runner bootstrap
 scripts/demo.sh                  the end-to-end demo (PRD §30)
 docs/
+  PRD-v2-platform.md             the horizontal platform specification (F1–F4); PRD-v1.md is the F0 baseline
+  PLAN-v2-platform.md            the 16-step v2 build plan and its status
+  release-evidence/              per-step v2 evidence (F0-baseline.md first)
   openapi.yaml                   generated OpenAPI 3.1 for the /v1 API
   adr/                           001 escrow, 002 identity, 003 canonicalization,
-                                 004 evaluation thresholds, 005 finality, 009 qualification trials
-                                 (006–008 are reserved by the PRD for later gates)
+                                 004 evaluation thresholds, 005 finality, 009 qualification trials,
+                                 010 horizontal expansion (006–008 are reserved by the PRD for later gates)
   aevum-deployment.md            the live testnet deployment: addresses, transactions, runs
   provider-guide.md              register, qualify on your own worker, quote, run jobs, get paid
   test-report.md                 every suite, what it proves, and the latest results

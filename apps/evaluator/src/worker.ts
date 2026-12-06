@@ -1,9 +1,9 @@
 import type { ArtifactVault } from "@fedora/api/artifacts";
 import { audit, outbox } from "@fedora/api/audit";
 import type { Sql } from "@fedora/api/db";
-import { jobAgreement } from "@fedora/api/jobs";
+import { jobAgreementAny } from "@fedora/api/jobs";
 import type { Sha256Label } from "@fedora/domain";
-import { newId } from "@fedora/domain";
+import { canonicalize, newId } from "@fedora/domain";
 import { guardedGet } from "@fedora/netguard";
 import {
   DLQ_QUEUE,
@@ -15,12 +15,14 @@ import {
   queueOpts,
   workerSettings,
 } from "@fedora/orchestrator";
+import { evaluateWithProfile } from "@fedora/plugin-sdk";
 import { Queue, Worker } from "bullmq";
 import type { Address, Hex, PublicClient } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { readSubmittedJob } from "./chain.ts";
+import { dispatch } from "./dispatch.ts";
 import { evaluateBounded, networkTarget } from "./evaluate.ts";
-import { signVerdict } from "./signer.ts";
+import { signVerdict, signVerdictV2 } from "./signer.ts";
 
 /**
  * Evaluator process for live jobs (PRD §18, Step 5). Trusted inputs come from JobEscrow; the evidence comes
@@ -44,6 +46,36 @@ export interface EvaluatorWorkerOptions {
   retryDelaySeconds?: number;
   verdictTtlSeconds?: number;
   log?: (msg: string, data?: Record<string, unknown>) => void;
+}
+
+interface StoredEvaluation {
+  decision: "ACCEPT" | "REJECT" | "INCONCLUSIVE";
+  reasonCode: string;
+  /** v1: the outcome label; v2: the profile's outcome object as canonical JSON, or NOT_ASSESSED. */
+  subjectOutcome: string;
+  record: unknown;
+  validUntil: number;
+}
+
+/**
+ * The environment a profile's verifier runs in, built by the host from the job's own records (never from
+ * the provider). Only profiles listed here can be evaluated; others are refused.
+ */
+async function environmentFor(sql: Sql, profileId: string, quoteId: string, allowPrivate: boolean) {
+  if (profileId === "api-replay-v1") {
+    const [target] = await sql<{ base_url: string }[]>`
+      SELECT t.base_url FROM quotes q JOIN targets t ON t.id = q.target_id AND t.org_id = q.org_id
+       WHERE q.id = ${quoteId} AND t.revoked_at IS NULL`;
+    if (!target) return null;
+    return {
+      target: networkTarget({
+        baseUrl: target.base_url,
+        allowPrivate,
+        probeRevision: probe(target.base_url, allowPrivate),
+      }),
+    };
+  }
+  return null;
 }
 
 export type EvaluateJobResult =
@@ -83,9 +115,24 @@ export function createEvaluatorWorker(opts: EvaluatorWorkerOptions) {
       SELECT status, job_id, org_id, quote_id FROM jobs WHERE id = ${jobRowId}`;
     if (!job) return { outcome: "SKIPPED", reason: "UNKNOWN_JOB" };
     if (job.status !== "SUBMITTED") return { outcome: "SKIPPED", reason: `STATUS_${job.status}` };
-    const agreement = await jobAgreement(sql, jobRowId);
+    const agreement = await jobAgreementAny(sql, jobRowId);
     if (agreement.evaluator.toLowerCase() !== me.toLowerCase()) {
       return { outcome: "SKIPPED", reason: "NOT_ASSIGNED_EVALUATOR" };
+    }
+    // Evaluator dispatch by profile (ADR-010 §5): v1 agreements reach the unchanged v1 evaluator.
+    const route = dispatch(agreement);
+    if (route.kind === "refused") {
+      await audit(sql, {
+        orgId: job.org_id,
+        actorId: null,
+        action: "evaluation.refused",
+        decision: "DENY",
+        reason: route.code,
+        subject: job.job_id,
+        correlationId: `eval:${jobRowId}`,
+        metadata: { detail: route.detail },
+      });
+      return { outcome: "SKIPPED", reason: route.code };
     }
     const read = await readSubmittedJob(client, opts.escrow, agreement, me);
     if (!read.ok) {
@@ -138,43 +185,110 @@ export function createEvaluatorWorker(opts: EvaluatorWorkerOptions) {
         metadata: { attemptId: delivery.attempt_id, files: Object.keys(files) },
       });
     }
-    const [target] = await sql<{ base_url: string }[]>`
-      SELECT t.base_url FROM quotes q JOIN targets t ON t.id = q.target_id AND t.org_id = q.org_id
-       WHERE q.id = ${job.quote_id}`;
     const allowPrivate = opts.allowPrivateTargets ?? false;
-    const evaluation = await evaluateBounded(
-      {
+    const ttl = opts.verdictTtlSeconds ?? 300;
+    const budgetMs = opts.budgetMs ?? 60_000;
+    const manifest = delivery ? JSON.parse(delivery.manifest_jcs) : null;
+    let r: StoredEvaluation;
+    let signed: { reasonHash: Hex; signature: Hex } | null;
+    if (route.kind === "v1" && agreement.schemaVersion === "1.0") {
+      // v1: the unchanged api-replay-v1 evaluator and signer (G-01).
+      const [target] = await sql<{ base_url: string }[]>`
+        SELECT t.base_url FROM quotes q JOIN targets t ON t.id = q.target_id AND t.org_id = q.org_id
+         WHERE q.id = ${job.quote_id}`;
+      const evaluation = await evaluateBounded(
+        {
+          agreement,
+          onChain: read.job,
+          manifest,
+          files,
+          target: networkTarget({
+            baseUrl: target!.base_url,
+            allowPrivate,
+            probeRevision: probe(target!.base_url, allowPrivate),
+          }),
+          now: chainNow,
+          verdictTtlSeconds: ttl,
+        },
+        budgetMs,
+      );
+      const v = evaluation.record;
+      signed =
+        v.decision === "INCONCLUSIVE"
+          ? null
+          : await signVerdict({
+              record: v,
+              chainId: opts.chainId,
+              escrow: opts.escrow,
+              privateKey: opts.privateKey,
+            });
+      r = {
+        decision: v.decision,
+        reasonCode: v.reasonCode,
+        subjectOutcome: v.subjectOutcome,
+        record: v,
+        validUntil: v.validUntil,
+      };
+    } else if (route.kind === "v2" && agreement.schemaVersion === "2.0") {
+      // v2: the exact reviewed plugin, in a host-built environment; the host signs after its own checks.
+      const environment = await environmentFor(
+        sql,
+        agreement.profile.id,
+        job.quote_id,
+        allowPrivate,
+      );
+      if (!environment) {
+        await audit(sql, {
+          orgId: job.org_id,
+          actorId: null,
+          action: "evaluation.refused",
+          decision: "DENY",
+          reason: "EVALUATOR_UNAVAILABLE",
+          subject: job.job_id,
+          correlationId: `eval:${jobRowId}`,
+          metadata: { detail: `no evaluation environment for ${agreement.profile.id}` },
+        });
+        return { outcome: "SKIPPED", reason: "EVALUATOR_UNAVAILABLE" };
+      }
+      const { record: v } = await evaluateWithProfile(route.plugin, {
         agreement,
         onChain: read.job,
-        manifest: delivery ? JSON.parse(delivery.manifest_jcs) : null,
+        manifest,
         files,
-        target: networkTarget({
-          baseUrl: target!.base_url,
-          allowPrivate,
-          probeRevision: probe(target!.base_url, allowPrivate),
-        }),
+        environment: environment as never,
         now: chainNow,
-        verdictTtlSeconds: opts.verdictTtlSeconds ?? 300,
-      },
-      opts.budgetMs ?? 60_000,
-    );
+        verdictTtlSeconds: ttl,
+        budgetMs,
+      });
+      signed =
+        v.deliveryDecision === "INCONCLUSIVE"
+          ? null
+          : await signVerdictV2({
+              record: v,
+              agreement,
+              onChainEvidenceHash: read.job.evidenceHash,
+              now: chainNow,
+              chainId: opts.chainId,
+              escrow: opts.escrow,
+              privateKey: opts.privateKey,
+            });
+      r = {
+        decision: v.deliveryDecision,
+        reasonCode: v.reasonCode,
+        subjectOutcome: v.subjectOutcome ? canonicalize(v.subjectOutcome) : "NOT_ASSESSED",
+        record: v,
+        validUntil: v.validUntil,
+      };
+    } else {
+      throw new Error("dispatch and agreement version disagree");
+    }
 
-    const r = evaluation.record;
-    const signed =
-      r.decision === "INCONCLUSIVE"
-        ? null
-        : await signVerdict({
-            record: r,
-            chainId: opts.chainId,
-            escrow: opts.escrow,
-            privateKey: opts.privateKey,
-          });
     const id = newId("eval");
     await sql.begin(async (tx) => {
       await tx`INSERT INTO evaluations (id, job_row_id, evaluator, evidence_hash, run_no, decision, reason_code,
                                         subject_outcome, record, reason_hash, signature, valid_until)
                VALUES (${id}, ${jobRowId}, ${me.toLowerCase()}, ${read.job.evidenceHash.toLowerCase()}, ${runs + 1},
-                       ${r.decision}, ${r.reasonCode}, ${r.subjectOutcome}, ${tx.json(r as never)},
+                       ${r.decision}, ${r.reasonCode}, ${r.subjectOutcome}, ${tx.json(r.record as never)},
                        ${signed?.reasonHash ?? null}, ${signed?.signature ?? null},
                        ${signed ? r.validUntil : null})`;
       await outbox(tx, {

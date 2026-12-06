@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fedora:schema:category:2",
+  "title": "Service category definition (PRD v2 §4, §7). Reviewed metadata; its catalog status is held by the registry, not in this document.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "schemaVersion",
+    "categoryId",
+    "displayName",
+    "description",
+    "allowedRiskTiers",
+    "capabilities",
+    "defaultProfileId",
+    "namespaceOwner"
+  ],
+  "properties": {
+    "type": { "const": "fedora.category" },
+    "schemaVersion": { "$ref": "urn:fedora:schema:common:2#/$defs/schemaVersion" },
+    "categoryId": { "$ref": "urn:fedora:schema:common:2#/$defs/categoryId" },
+    "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "description": { "type": "string", "minLength": 1, "maxLength": 1000 },
+    "allowedRiskTiers": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "urn:fedora:schema:common:2#/$defs/riskTier" }
+    },
+    "capabilities": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["capabilityId", "description"],
+        "properties": {
+          "capabilityId": { "$ref": "urn:fedora:schema:common:2#/$defs/capabilityId" },
+          "description": { "type": "string", "minLength": 1, "maxLength": 500 }
+        }
+      }
+    },
+    "defaultProfileId": { "$ref": "urn:fedora:schema:common:2#/$defs/profileId" },
+    "namespaceOwner": {
+      "type": "string",
+      "pattern": "^(platform|org_[A-Za-z0-9_]{1,64})$",
+      "description": "Who may publish profiles in this namespace."
+    }
+  }
+}

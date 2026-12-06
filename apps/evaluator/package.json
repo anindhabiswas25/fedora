@@ -12,9 +12,12 @@
   },
   "dependencies": {
     "@fedora/api": "workspace:*",
+    "@fedora/catalog": "workspace:*",
+    "@fedora/category-software-api": "workspace:*",
     "@fedora/domain": "workspace:*",
     "@fedora/netguard": "workspace:*",
     "@fedora/orchestrator": "workspace:*",
+    "@fedora/plugin-sdk": "workspace:*",
     "@fedora/profiles": "workspace:*",
     "@fedora/qday": "workspace:*",
     "@fedora/reference-api": "workspace:*",
@@ -23,5 +26,8 @@
     "bullmq": "6.7.10",
     "ioredis": "6.1.1",
     "viem": "2.58.8"
+  },
+  "devDependencies": {
+    "@fedora/test-fixtures": "workspace:*"
   }
 }

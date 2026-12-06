@@ -345,6 +345,373 @@ components:
           $ref: "#/components/schemas/urn_fedora_schema_common_1-unixSeconds"
         commitmentSalt:
           $ref: "#/components/schemas/urn_fedora_schema_common_1-bytes32"
+    urn_fedora_schema_common_2:
+      title: Fedora v2 shared definitions (PRD v2 §7, ADR-010). v1 definitions are
+        reused by reference, never edited.
+    urn_fedora_schema_common_2-schemaVersion:
+      enum:
+        - "2.0"
+    urn_fedora_schema_common_2-categoryId:
+      type: string
+      pattern: ^[a-z][a-z0-9]{0,31}(\.[a-z][a-z0-9-]{0,31}){1,3}$
+      description: Namespaced category, such as data.transform or software.api.
+    urn_fedora_schema_common_2-capabilityId:
+      type: string
+      pattern: ^[a-z][a-z0-9-]{0,31}(\.[a-z][a-z0-9-]{0,31}){1,3}$
+      description: Namespaced capability, such as csv.normalize or api.validate.
+    urn_fedora_schema_common_2-profileId:
+      type: string
+      pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*-v[0-9]+$
+      description: Evaluation profile family, such as api-replay-v1 or data-transform-v1.
+    urn_fedora_schema_common_2-profileRef:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - version
+        - hash
+      properties:
+        id:
+          $ref: "#/components/schemas/urn_fedora_schema_common_2-profileId"
+        version:
+          $ref: "#/components/schemas/urn_fedora_schema_common_1-semver"
+        hash:
+          $ref: "#/components/schemas/urn_fedora_schema_common_1-bytes32"
+    urn_fedora_schema_common_2-schemaRef:
+      $ref: "#/components/schemas/urn_fedora_schema_common_1-sha256Label"
+    urn_fedora_schema_common_2-riskTier:
+      enum:
+        - low
+        - supervised
+        - restricted
+    urn_fedora_schema_common_2-runtimeTier:
+      enum:
+        - external
+        - managed
+        - private
+    urn_fedora_schema_common_2-assuranceMode:
+      enum:
+        - a0-integrity
+        - a1-deterministic
+        - a2-source-grounded
+        - a3-assisted-review
+        - a4-human-review
+      description: PRD v2 §12.1. Modes compose; none implies another.
+    urn_fedora_schema_common_2-catalogStatus:
+      enum:
+        - planned
+        - implemented
+        - tested_local
+        - tested_aevum
+        - active_testnet
+        - approved_pilot
+        - suspended
+    urn_fedora_schema_common_2-deliveryDecision:
+      enum:
+        - ACCEPT
+        - REJECT
+        - INCONCLUSIVE
+    urn_fedora_schema_common_2-reasonCode:
+      type: string
+      pattern: ^[A-Z][A-Z0-9_]{1,63}$
+      description: Generic codes are listed in the verdict schema; profiles may add
+        their own.
+    urn_fedora_schema_common_2-settlementMode:
+      description: The deployed v1 escrow. New modes need a new contract version
+        (ADR-010 §1).
+      enum:
+        - fixed-job-v1
+    urn_fedora_schema_common_2-mediaType:
+      enum:
+        - application/json
+        - text/plain
+        - text/csv
+        - text/markdown
+        - image/png
+        - application/pdf
+        - application/zip
+    urn_fedora_schema_common_2-evidenceFile:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - sha256
+        - bytes
+        - mediaType
+      properties:
+        name:
+          $ref: "#/components/schemas/urn_fedora_schema_common_1-fileName"
+        sha256:
+          $ref: "#/components/schemas/urn_fedora_schema_common_1-sha256Label"
+        bytes:
+          type: integer
+          minimum: 0
+          maximum: 104857600
+        mediaType:
+          $ref: "#/components/schemas/urn_fedora_schema_common_2-mediaType"
+    urn_fedora_schema_common_2-payload:
+      type: object
+      maxProperties: 64
+      description: Profile-defined content. The core checks only that it is an object;
+        the profile validates it against its own content-addressed schema.
+    urn_fedora_schema_error_2:
+      title: "API error object for /v2 (PRD v2 §21): every v1 code plus the v2
+        taxonomy. /v1 responses keep the v1 codes (see v1ErrorCode in
+        @fedora/domain)."
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - requestId
+        - retryable
+      properties:
+        code:
+          enum:
+            - VALIDATION_FAILED
+            - AUTH_REQUIRED
+            - FORBIDDEN
+            - TARGET_NOT_APPROVED
+            - BUDGET_EXCEEDED
+            - NOT_FOUND
+            - STATE_CONFLICT
+            - IDEMPOTENCY_CONFLICT
+            - QUOTE_EXPIRED
+            - DEADLINE_EXPIRED
+            - NO_ELIGIBLE_SERVICE
+            - EVIDENCE_MISMATCH
+            - RATE_LIMITED
+            - CHAIN_UNAVAILABLE
+            - INTERNAL_ERROR
+            - UNKNOWN_CATEGORY
+            - PROFILE_NOT_ENABLED
+            - SERVICE_NOT_QUALIFIED
+            - QUALIFICATION_EXPIRED
+            - DATA_SCOPE_DENIED
+            - MANDATE_REVOKED
+            - FUNDING_UNCONFIRMED
+            - PROVIDER_TIMEOUT
+            - REVIEW_REQUIRED
+            - EVALUATOR_UNAVAILABLE
+            - CLARIFICATION_REQUIRED
+            - UNSUPPORTED_FEATURE
+        message:
+          type: string
+          maxLength: 1000
+        requestId:
+          type: string
+          minLength: 1
+        retryable:
+          type: boolean
+        details:
+          type: object
+    urn_fedora_schema_service-manifest_2:
+      title: Provider service manifest v2 (PRD v2 §9). serviceVersionHash =
+        keccak256(UTF8(JCS(manifest))), the same rule as v1, so it fits the
+        existing Quote and vault allow list.
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - schemaVersion
+        - serviceId
+        - version
+        - providerId
+        - categoryId
+        - capabilities
+        - profiles
+        - inputSchemaRef
+        - outputSchemaRef
+        - runtime
+        - riskTier
+        - pricing
+        - limits
+        - dataPolicy
+        - payoutAddress
+        - modelConfigDeclared
+      properties:
+        type:
+          enum:
+            - fedora.service-manifest
+        schemaVersion:
+          $ref: "#/components/schemas/urn_fedora_schema_common_2-schemaVersion"
+        serviceId:
+          type: string
+          pattern: ^svc_[A-Za-z0-9_]{1,64}$
+        version:
+          $ref: "#/components/schemas/urn_fedora_schema_common_1-semver"
+        providerId:
+          type: string
+          pattern: ^(org|prv)_[A-Za-z0-9_]{1,64}$
+        agentId:
+          type: string
+          pattern: ^agent_[A-Za-z0-9_]{1,64}$
+          description: Optional provider-owned logical agent identity. One agent may
+            publish several services.
+        categoryId:
+          $ref: "#/components/schemas/urn_fedora_schema_common_2-categoryId"
+        capabilities:
+          type: array
+          minItems: 1
+          maxItems: 16
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/urn_fedora_schema_common_2-capabilityId"
+        profiles:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items:
+            $ref: "#/components/schemas/urn_fedora_schema_common_2-profileRef"
+          description: Exact evaluation profile versions this service supports.
+        inputSchemaRef:
+          $ref: "#/components/schemas/urn_fedora_schema_common_2-schemaRef"
+        outputSchemaRef:
+          $ref: "#/components/schemas/urn_fedora_schema_common_2-schemaRef"
+        runtime:
+          type: object
+          additionalProperties: false
+          required:
+            - tier
+          properties:
+            tier:
+              $ref: "#/components/schemas/urn_fedora_schema_common_2-runtimeTier"
+            endpoint:
+              type: string
+              format: uri
+              pattern: ^https://
+              maxLength: 2048
+          if:
+            properties:
+              tier:
+                enum:
+                  - external
+          then:
+            properties:
+              endpoint:
+                type: string
+            required:
+              - endpoint
+        riskTier:
+          $ref: "#/components/schemas/urn_fedora_schema_common_2-riskTier"
+        pricing:
+          type: object
+          additionalProperties: false
+          required:
+            - mode
+            - token
+            - baseUnits
+          properties:
+            mode:
+              enum:
+                - fixed_job
+            token:
+              $ref: "#/components/schemas/urn_fedora_schema_common_1-address"
+            baseUnits:
+              $ref: "#/components/schemas/urn_fedora_schema_common_1-uint256String"
+        limits:
+          type: object
+          additionalProperties: false
+          required:
+            - maxRuntimeSeconds
+            - maxConcurrency
+          properties:
+            maxRuntimeSeconds:
+              type: integer
+              minimum: 1
+              maximum: 3600
+            maxConcurrency:
+              type: integer
+              minimum: 1
+              maximum: 1000
+        dataPolicy:
+          type: object
+          additionalProperties: false
+          required:
+            - maxClass
+            - retentionDays
+            - trainingAllowed
+          properties:
+            maxClass:
+              $ref: "#/components/schemas/urn_fedora_schema_common_1-dataClass"
+            retentionDays:
+              type: integer
+              minimum: 0
+              maximum: 3650
+            trainingAllowed:
+              type: boolean
+        payoutAddress:
+          $ref: "#/components/schemas/urn_fedora_schema_common_1-address"
+        modelConfigDeclared:
+          type:
+            - string
+            - "null"
+          maxLength: 2000
+          description: Self-declared by the provider and not attested.
+    urn_fedora_schema_intent_2:
+      title: "Buyer intent (PRD v2 §10): what a human, CI job or buyer agent wants.
+        Validated before discovery; an ambiguous intent gets a clarification
+        request, never a guessed quote."
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - schemaVersion
+        - requiredCapabilities
+        - input
+        - dataClass
+        - maxTotalBaseUnits
+        - maxDurationSeconds
+        - mandateId
+      properties:
+        type:
+          enum:
+            - fedora.intent
+        schemaVersion:
+          $ref: "#/components/schemas/urn_fedora_schema_common_2-schemaVersion"
+        categoryId:
+          $ref: "#/components/schemas/urn_fedora_schema_common_2-categoryId"
+        requiredCapabilities:
+          type: array
+          minItems: 1
+          maxItems: 8
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/urn_fedora_schema_common_2-capabilityId"
+        requiredProfileId:
+          $ref: "#/components/schemas/urn_fedora_schema_common_2-profileId"
+        requiredAssuranceModes:
+          type: array
+          uniqueItems: true
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/urn_fedora_schema_common_2-assuranceMode"
+          description: Only services whose profile version provides every listed mode are
+            eligible (PRD v2 G-05).
+        serviceVersionId:
+          type: string
+          pattern: ^sv_[A-Za-z0-9_]{1,64}$
+          description: "Optional: ask for one specific service version. Eligibility rules
+            still apply."
+        input:
+          $ref: "#/components/schemas/urn_fedora_schema_common_2-payload"
+        acceptance:
+          $ref: "#/components/schemas/urn_fedora_schema_common_2-payload"
+        dataClass:
+          $ref: "#/components/schemas/urn_fedora_schema_common_1-dataClass"
+        maxTotalBaseUnits:
+          $ref: "#/components/schemas/urn_fedora_schema_common_1-uint256String"
+        maxDurationSeconds:
+          type: integer
+          minimum: 60
+          maximum: 604800
+        mandateId:
+          $ref: "#/components/schemas/urn_fedora_schema_common_1-bytes32"
+        selectionPreference:
+          enum:
+            - price
+            - reliability
+            - latency
 paths:
   /v1/auth/wallet/challenge:
     post:
@@ -2769,5 +3136,1596 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/urn_fedora_schema_error_1"
+  /v2/categories:
+    get:
+      summary: Registered categories with their evidenced status and hireable service
+        count
+      tags:
+        - registry-v2
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/urn_fedora_schema_common_2-catalogStatus"
+          in: query
+          name: status
+          required: false
+        - schema:
+            type: boolean
+          in: query
+          name: hireable
+          required: false
+      responses:
+        "400":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/categories/{categoryId}:
+    get:
+      summary: One category, its status history and its profile versions
+      tags:
+        - registry-v2
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/urn_fedora_schema_common_2-categoryId"
+          in: path
+          name: categoryId
+          required: true
+      responses:
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "422":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/categories/{categoryId}/status:
+    post:
+      summary: Move a category one evidenced status step (platform only)
+      tags:
+        - registry-v2
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - status
+              properties:
+                status:
+                  $ref: "#/components/schemas/urn_fedora_schema_common_2-catalogStatus"
+                evidence:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+                  description: Test run, release-evidence file or transaction that justifies the
+                    new status.
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/urn_fedora_schema_common_2-categoryId"
+          in: path
+          name: categoryId
+          required: true
+      responses:
+        "400":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "409":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "422":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/profiles:
+    get:
+      summary: Registered evaluation profile versions (immutable; identified by id,
+        version and hash)
+      tags:
+        - registry-v2
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/urn_fedora_schema_common_2-categoryId"
+          in: query
+          name: categoryId
+          required: false
+        - schema:
+            $ref: "#/components/schemas/urn_fedora_schema_common_2-profileId"
+          in: query
+          name: profileId
+          required: false
+      responses:
+        "400":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "422":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/profiles/{profileId}/versions/{version}:
+    get:
+      summary: "One profile version: its document (schemas, assurance modes, limits)
+        and status"
+      tags:
+        - registry-v2
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/urn_fedora_schema_common_2-profileId"
+          in: path
+          name: profileId
+          required: true
+        - schema:
+            $ref: "#/components/schemas/urn_fedora_schema_common_1-semver"
+          in: path
+          name: version
+          required: true
+      responses:
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "422":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/profiles/{profileId}/versions/{version}/status:
+    post:
+      summary: Move a profile version one evidenced status step (platform only)
+      tags:
+        - registry-v2
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - status
+              properties:
+                status:
+                  $ref: "#/components/schemas/urn_fedora_schema_common_2-catalogStatus"
+                evidence:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+                  description: Test run, release-evidence file or transaction that justifies the
+                    new status.
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/urn_fedora_schema_common_2-profileId"
+          in: path
+          name: profileId
+          required: true
+        - schema:
+            $ref: "#/components/schemas/urn_fedora_schema_common_1-semver"
+          in: path
+          name: version
+          required: true
+      responses:
+        "400":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "409":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "422":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/services:
+    post:
+      summary: Create a service in a registered category; versions are published under
+        it
+      tags:
+        - registry-v2
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - slug
+                - categoryId
+              properties:
+                slug:
+                  type: string
+                  pattern: ^[a-z0-9][a-z0-9_-]{0,63}$
+                categoryId:
+                  $ref: "#/components/schemas/urn_fedora_schema_common_2-categoryId"
+      responses:
+        "400":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "409":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "422":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+    get:
+      summary: Hireable service versions in any category, filtered, cheapest first
+      tags:
+        - registry-v2
+      description: Only versions whose category and profile versions are tested and
+        whose own qualification is unexpired are listed (PRD v2 M-02). An
+        unknown category is an error, never an empty success.
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/urn_fedora_schema_common_2-categoryId"
+          in: query
+          name: categoryId
+          required: false
+        - schema:
+            $ref: "#/components/schemas/urn_fedora_schema_common_2-capabilityId"
+          in: query
+          name: capability
+          required: false
+        - schema:
+            $ref: "#/components/schemas/urn_fedora_schema_common_2-profileId"
+          in: query
+          name: profileId
+          required: false
+        - schema:
+            enum:
+              - public
+              - internal
+              - confidential
+              - restricted
+          in: query
+          name: dataClass
+          required: false
+        - schema:
+            type: string
+            maxLength: 200
+          in: query
+          name: cursor
+          required: false
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+          in: query
+          name: limit
+          required: false
+      responses:
+        "400":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "422":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/services/{id}/versions:
+    post:
+      summary: Publish an immutable, signed v2 manifest version
+      tags:
+        - registry-v2
+      description: signature = EIP-191 personal_sign by manifest.payoutAddress over
+        the 32 raw bytes of serviceVersionHash = keccak256(JCS(manifest)). Every
+        profile must be registered with the exact hash, enabled for the
+        category, allow the risk and runtime tiers, and declare the manifest's
+        input and output schemas. Versions must increase (semver).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - manifest
+                - signature
+              properties:
+                manifest:
+                  $ref: "#/components/schemas/urn_fedora_schema_service-manifest_2"
+                signature:
+                  type: string
+                  pattern: ^0x[0-9a-fA-F]{130}$
+      parameters:
+        - schema:
+            type: string
+            pattern: ^svc_[0-9A-HJKMNP-TV-Z]{26}$
+          in: path
+          name: id
+          required: true
+      responses:
+        "400":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "409":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "422":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/service-versions/{id}:
+    get:
+      summary: Read any categorized service version (v1 backfilled or v2), with why it
+        is or is not hireable
+      tags:
+        - registry-v2
+      parameters:
+        - schema:
+            type: string
+            pattern: ^sv_[0-9A-HJKMNP-TV-Z]{26}$
+          in: path
+          name: id
+          required: true
+      responses:
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/service-versions/{id}/qualifications:
+    post:
+      summary: Request qualification of a v2 version against its profile version's
+        gold set
+      tags:
+        - registry-v2
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/urn_fedora_schema_common_2-profileId"
+          in: query
+          name: profileId
+          required: false
+        - schema:
+            type: string
+            pattern: ^sv_[0-9A-HJKMNP-TV-Z]{26}$
+          in: path
+          name: id
+          required: true
+      responses:
+        "400":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "409":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "422":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "501":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/qualifications/{id}/result:
+    post:
+      summary: Record a v2 qualification result (platform qualification runner only)
+      tags:
+        - registry-v2
+      description: The result must name the exact profile version that was qualified
+        and its gold set, with at least minCases cases repeated minRepeats
+        times. QUALIFIED requires every trial to be a valid delivery.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - status
+                - profile
+                - goldSetHash
+                - report
+              properties:
+                status:
+                  enum:
+                    - QUALIFIED
+                    - FAILED
+                profile:
+                  $ref: "#/components/schemas/urn_fedora_schema_common_2-profileRef"
+                goldSetHash:
+                  $ref: "#/components/schemas/urn_fedora_schema_common_1-sha256Label"
+                report:
+                  type: object
+                  additionalProperties: false
+                  required:
+                    - cases
+                    - repeats
+                    - trials
+                    - validDeliveries
+                  properties:
+                    cases:
+                      type: integer
+                      minimum: 1
+                      maximum: 10000
+                    repeats:
+                      type: integer
+                      minimum: 1
+                      maximum: 100
+                    trials:
+                      type: integer
+                      minimum: 1
+                    validDeliveries:
+                      type: integer
+                      minimum: 0
+                    startedAt:
+                      type: string
+                      format: date-time
+                    endedAt:
+                      type: string
+                      format: date-time
+      parameters:
+        - schema:
+            type: string
+            pattern: ^qual_[0-9A-HJKMNP-TV-Z]{26}$
+          in: path
+          name: id
+          required: true
+      responses:
+        "400":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "409":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "422":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/service-versions/{id}/publish:
+    post:
+      summary: Publish a QUALIFIED v2 version (it is hireable only if its category and
+        profiles are too)
+      tags:
+        - registry-v2
+      parameters:
+        - schema:
+            type: string
+            pattern: ^sv_[0-9A-HJKMNP-TV-Z]{26}$
+          in: path
+          name: id
+          required: true
+      responses:
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "409":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/provider/quotes:
+    get:
+      summary: Quotes waiting for this provider's signature (oldest first)
+      tags:
+        - provider
+      parameters:
+        - schema:
+            type: string
+            maxLength: 200
+          in: query
+          name: cursor
+          required: false
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+          in: query
+          name: limit
+          required: false
+      responses:
+        "400":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "401":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "403":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+  /v2/quotes/{id}/signature:
+    post:
+      summary: Submit the provider's EIP-712 Quote signature (signer must be the
+        payout address)
+      tags:
+        - provider
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - signature
+              properties:
+                signature:
+                  type: string
+                  pattern: ^0x[0-9a-fA-F]{130}$
+      parameters:
+        - schema:
+            type: string
+            pattern: ^quote_[0-9A-HJKMNP-TV-Z]{26}$
+          in: path
+          name: id
+          required: true
+      responses:
+        "400":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "401":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "403":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "404":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "409":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+  /v2/quotes/{id}/decline:
+    post:
+      summary: Decline an unsigned quote
+      tags:
+        - provider
+      parameters:
+        - schema:
+            type: string
+            pattern: ^quote_[0-9A-HJKMNP-TV-Z]{26}$
+          in: path
+          name: id
+          required: true
+      responses:
+        "401":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "403":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "404":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "409":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+  /v2/jobs/prepare:
+    post:
+      summary: Prepare the fundJob transaction for a signed, unexpired quote
+      tags:
+        - procurement
+      description: Returns calldata for FedoraVault.fundJob. The mandate agent or the
+        vault owner signs and sends it. A job is never treated as funded because
+        a transaction hash exists; Step 5 confirms it from chain events.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - quoteId
+                - mandateId
+              properties:
+                quoteId:
+                  type: string
+                  pattern: ^quote_[A-Za-z0-9]{1,64}$
+                mandateId:
+                  $ref: "#/components/schemas/urn_fedora_schema_common_1-bytes32"
+      responses:
+        "400":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "401":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "403":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "404":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "409":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "422":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "503":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+  /v2/jobs/{jobId}/fund:
+    post:
+      summary: Report a fundJob transaction hash for tracking (202; never marks the
+        job funded)
+      tags:
+        - execution
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - txHash
+              properties:
+                txHash:
+                  type: string
+                  pattern: ^0x[0-9a-fA-F]{64}$
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/urn_fedora_schema_common_1-bytes32"
+          in: path
+          name: jobId
+          required: true
+      responses:
+        "400":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "401":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "403":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "404":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "409":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+  /v2/jobs/{jobId}:
+    get:
+      summary: Job status (projection of confirmed chain state)
+      tags:
+        - execution
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/urn_fedora_schema_common_1-bytes32"
+          in: path
+          name: jobId
+          required: true
+      responses:
+        "401":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "403":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "404":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+  /v2/jobs:
+    get:
+      summary: List jobs where the caller's organization is the buyer or the provider
+      tags:
+        - execution
+      parameters:
+        - schema:
+            type: string
+            maxLength: 200
+          in: query
+          name: cursor
+          required: false
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+          in: query
+          name: limit
+          required: false
+        - schema:
+            enum:
+              - FUNDING_PENDING
+              - FUNDED
+              - SUBMITTED
+              - COMPLETED
+              - REJECTED
+              - EXPIRED
+          in: query
+          name: status
+          required: false
+      responses:
+        "400":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "401":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "403":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+  /v2/jobs/{jobId}/receipt:
+    get:
+      summary: "Commercial receipt: commitments, fees, verdict and subject outcome,
+        claims, tx hashes"
+      tags:
+        - execution
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/urn_fedora_schema_common_1-bytes32"
+          in: path
+          name: jobId
+          required: true
+      responses:
+        "401":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "403":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "404":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+  /v2/jobs/{jobId}/artifacts:
+    get:
+      summary: List the verified evidence files of the committed delivery
+      tags:
+        - execution
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/urn_fedora_schema_common_1-bytes32"
+          in: path
+          name: jobId
+          required: true
+      responses:
+        "401":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "403":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "404":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+  /v2/jobs/{jobId}/artifacts/{name}/url:
+    get:
+      summary: Short-lived download URL for one evidence file (access is audited)
+      tags:
+        - execution
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/urn_fedora_schema_common_1-bytes32"
+          in: path
+          name: jobId
+          required: true
+        - schema:
+            type: string
+            pattern: ^[a-z0-9][a-z0-9._-]{0,62}$
+          in: path
+          name: name
+          required: true
+      responses:
+        "401":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "403":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "404":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+  /v2/artifacts/{token}:
+    put:
+      summary: Upload one evidence file to a presigned URL
+      tags:
+        - execution
+      parameters:
+        - schema:
+            type: string
+            maxLength: 2000
+          in: path
+          name: token
+          required: true
+      security: []
+      responses:
+        "400":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "403":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "404":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "409":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "413":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+    get:
+      summary: Download one evidence file from a presigned URL
+      tags:
+        - execution
+      parameters:
+        - schema:
+            type: string
+            maxLength: 2000
+          in: path
+          name: token
+          required: true
+      security: []
+      responses:
+        "403":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "404":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+  /v2/provider/jobs/lease:
+    post:
+      summary: Lease the next dispatched job (outbound polling)
+      tags:
+        - execution
+      description: Returns 204 when nothing is ready. The response carries the
+        agreement snapshot, the approved target and a job-scoped lease token
+        (shown once). Verify FUNDED and the terms on chain before running.
+      responses:
+        "401":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "403":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+  /v2/provider/jobs/{jobId}/ack:
+    post:
+      summary: Acknowledge (and extend) the lease after verifying funding on chain
+      tags:
+        - execution
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/urn_fedora_schema_common_1-bytes32"
+          in: path
+          name: jobId
+          required: true
+        - schema:
+            type: string
+            minLength: 20
+            maxLength: 100
+          in: header
+          name: fedora-lease
+          required: true
+      responses:
+        "401":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "403":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "404":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "409":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+  /v2/provider/jobs/{jobId}/refuse:
+    post:
+      summary: Refuse a leased job (no work done). The job is not re-offered; it
+        expires into a refund.
+      tags:
+        - execution
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - reasons
+              properties:
+                reasons:
+                  type: array
+                  minItems: 1
+                  maxItems: 10
+                  items:
+                    type: string
+                    pattern: ^[A-Z][A-Z0-9_]{1,63}$
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/urn_fedora_schema_common_1-bytes32"
+          in: path
+          name: jobId
+          required: true
+        - schema:
+            type: string
+            minLength: 20
+            maxLength: 100
+          in: header
+          name: fedora-lease
+          required: true
+      responses:
+        "400":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "401":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "403":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "404":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "409":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+  /v2/provider/jobs/{jobId}/artifacts:
+    post:
+      summary: Declare evidence files and get presigned upload URLs
+      tags:
+        - execution
+      description: "Each file: name, SHA-256 of the exact bytes, byte length (≤
+        1048576) and media type (application/json, text/plain). Upload with PUT
+        to the returned URL before it expires. Archives and executables are
+        refused."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - files
+              properties:
+                files:
+                  type: array
+                  minItems: 1
+                  maxItems: 16
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - name
+                      - sha256
+                      - bytes
+                      - mediaType
+                    properties:
+                      name:
+                        type: string
+                        maxLength: 63
+                      sha256:
+                        $ref: "#/components/schemas/urn_fedora_schema_common_1-sha256Label"
+                      bytes:
+                        type: integer
+                        minimum: 0
+                        maximum: 1048576
+                      mediaType:
+                        type: string
+                        maxLength: 100
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/urn_fedora_schema_common_1-bytes32"
+          in: path
+          name: jobId
+          required: true
+        - schema:
+            type: string
+            minLength: 20
+            maxLength: 100
+          in: header
+          name: fedora-lease
+          required: true
+      responses:
+        "400":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "401":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "403":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "404":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "409":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "422":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+  /v2/provider/jobs/{jobId}/delivery:
+    post:
+      summary: Register the evidence manifest; returns evidenceHash and the submit
+        transaction
+      tags:
+        - execution
+      description: Every file in the manifest must already be uploaded and verified
+        for this attempt, and every required artifact must be present. Then call
+        JobEscrow.submit(jobId, evidenceHash) from the provider address before
+        the delivery deadline. An optional EIP-712 Delivery signature is
+        verified and recorded.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - manifest
+              properties:
+                manifest:
+                  type: object
+                deliverySignature:
+                  type: string
+                  pattern: ^0x[0-9a-fA-F]{130}$
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/urn_fedora_schema_common_1-bytes32"
+          in: path
+          name: jobId
+          required: true
+        - schema:
+            type: string
+            minLength: 20
+            maxLength: 100
+          in: header
+          name: fedora-lease
+          required: true
+      responses:
+        "400":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "401":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "403":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "404":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "409":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "422":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+  /v2/intents/normalize:
+    post:
+      summary: Resolve an intent to a category, profile and the eligible services (no
+        quote, no transfer)
+      tags:
+        - procurement-v2
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/urn_fedora_schema_intent_2"
+      responses:
+        "400":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "422":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/quotes:
+    post:
+      summary: Request a fixed, provider-signed quote from an intent (202; the
+        provider signs asynchronously)
+      tags:
+        - procurement-v2
+      description: The intent is normalized first; an explicitly named service that is
+        not eligible is refused with its reason (for example DATA_SCOPE_DENIED).
+        Then the profile's own input authorization, the mandate tuple and the
+        on-chain mandate are checked. Every refusal is audited and nothing is
+        sent to any provider.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/urn_fedora_schema_intent_2"
+      responses:
+        "400":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "409":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "422":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "503":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/quotes/{id}:
+    get:
+      summary: Read a v2 quote (buyer or provider)
+      tags:
+        - procurement-v2
+      parameters:
+        - schema:
+            type: string
+            pattern: ^quote_[0-9A-HJKMNP-TV-Z]{26}$
+          in: path
+          name: id
+          required: true
+      responses:
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
 security:
   - bearer: []

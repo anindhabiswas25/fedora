@@ -1,11 +1,12 @@
 import { buildApp } from "./app.ts";
+import { prepareDatabase } from "./catalog-registry.ts";
 import { createChain } from "./chain.ts";
 import { loadConfig } from "./config.ts";
-import { connect, migrate } from "./db.ts";
+import { connect } from "./db.ts";
 
 const config = loadConfig();
 const sql = connect(config.databaseUrl);
-await migrate(sql);
+await prepareDatabase(sql);
 const chain = createChain(config);
 
 // Fail fast on a misconfigured platform fee recipient: quotes would be rejected by the escrow.

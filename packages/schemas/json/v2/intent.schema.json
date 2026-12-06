@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fedora:schema:intent:2",
+  "title": "Buyer intent (PRD v2 \u00a710): what a human, CI job or buyer agent wants. Validated before discovery; an ambiguous intent gets a clarification request, never a guessed quote.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "schemaVersion",
+    "requiredCapabilities",
+    "input",
+    "dataClass",
+    "maxTotalBaseUnits",
+    "maxDurationSeconds",
+    "mandateId"
+  ],
+  "properties": {
+    "type": {
+      "const": "fedora.intent"
+    },
+    "schemaVersion": {
+      "$ref": "urn:fedora:schema:common:2#/$defs/schemaVersion"
+    },
+    "categoryId": {
+      "$ref": "urn:fedora:schema:common:2#/$defs/categoryId"
+    },
+    "requiredCapabilities": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "urn:fedora:schema:common:2#/$defs/capabilityId"
+      }
+    },
+    "requiredProfileId": {
+      "$ref": "urn:fedora:schema:common:2#/$defs/profileId"
+    },
+    "requiredAssuranceModes": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 5,
+      "items": {
+        "$ref": "urn:fedora:schema:common:2#/$defs/assuranceMode"
+      },
+      "description": "Only services whose profile version provides every listed mode are eligible (PRD v2 G-05)."
+    },
+    "serviceVersionId": {
+      "type": "string",
+      "pattern": "^sv_[A-Za-z0-9_]{1,64}$",
+      "description": "Optional: ask for one specific service version. Eligibility rules still apply."
+    },
+    "input": {
+      "$ref": "urn:fedora:schema:common:2#/$defs/payload"
+    },
+    "acceptance": {
+      "$ref": "urn:fedora:schema:common:2#/$defs/payload"
+    },
+    "dataClass": {
+      "$ref": "urn:fedora:schema:common:1#/$defs/dataClass"
+    },
+    "maxTotalBaseUnits": {
+      "$ref": "urn:fedora:schema:common:1#/$defs/uint256String"
+    },
+    "maxDurationSeconds": {
+      "type": "integer",
+      "minimum": 60,
+      "maximum": 604800
+    },
+    "mandateId": {
+      "$ref": "urn:fedora:schema:common:1#/$defs/bytes32"
+    },
+    "selectionPreference": {
+      "enum": ["price", "reliability", "latency"]
+    }
+  }
+}

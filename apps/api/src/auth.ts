@@ -34,7 +34,7 @@ export const SCOPES = {
     "jobs:read",
     "audit:read",
   ],
-  platform: ["qualifications:record", "audit:read"],
+  platform: ["qualifications:record", "audit:read", "catalog:write"],
 } as const satisfies Record<OrgKind, readonly string[]>;
 export type Scope = (typeof SCOPES)[OrgKind][number] | "principals:write";
 

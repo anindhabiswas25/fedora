@@ -8,6 +8,7 @@ import { requireTenant } from "../auth.ts";
 import { loadCatalog } from "../catalog.ts";
 import type { TxRequest } from "../chain.ts";
 import { errors, idParam, ref } from "../schemas.ts";
+import { loadVersions, notHireableReason } from "./v2-registry.ts";
 
 export interface AllowedTuple {
   serviceVersionId: string;
@@ -170,10 +171,27 @@ export async function mandateRoutes(app: FastifyInstance, ctx: AppContext) {
       const allowed: AllowedTuple[] = [];
       for (const svId of b.allowedServiceVersionIds) {
         const [c] = await loadCatalog(sql, { serviceVersionId: svId });
-        const e = c
-          ? checkEligibility(c, { now })
-          : { eligible: false as const, reasons: ["SERVICE_NOT_ACTIVE"] };
-        if (!c || !e.eligible) {
+        if (!c) {
+          // A v2 version (any category): approvable only while hireable (PRD v2 M-02).
+          const [v] = await loadVersions(sql, { id: svId });
+          const why =
+            v && v.schema_version === "2.0" ? notHireableReason(v, now) : "SERVICE_NOT_ACTIVE";
+          if (!v || why !== null) {
+            throw new FedoraError("NO_ELIGIBLE_SERVICE", "a service version cannot be approved", {
+              serviceVersionId: svId,
+              reasons: [why ?? "SERVICE_NOT_ACTIVE"],
+            });
+          }
+          allowed.push({
+            serviceVersionId: svId,
+            serviceVersionHash: v.service_version_hash as Hex,
+            provider: v.payout_address as Address,
+            evaluator: config.evaluator,
+          });
+          continue;
+        }
+        const e = checkEligibility(c, { now });
+        if (!e.eligible) {
           throw new FedoraError("NO_ELIGIBLE_SERVICE", "a service version cannot be approved", {
             serviceVersionId: svId,
             reasons: e.eligible ? [] : e.reasons,

@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fedora:schema:profile-version:2",
+  "title": "Evaluation profile version (PRD v2 §7, §8). Immutable once published. profileVersionHash = keccak256(UTF8(JCS(document))).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "schemaVersion",
+    "profileId",
+    "version",
+    "categoryIds",
+    "description",
+    "assuranceModes",
+    "maxRisk",
+    "supportedRuntimes",
+    "schemas",
+    "requiredArtifacts",
+    "allowedOperations",
+    "qualification",
+    "implementation"
+  ],
+  "properties": {
+    "type": { "const": "fedora.profile-version" },
+    "schemaVersion": { "$ref": "urn:fedora:schema:common:2#/$defs/schemaVersion" },
+    "profileId": { "$ref": "urn:fedora:schema:common:2#/$defs/profileId" },
+    "version": { "$ref": "urn:fedora:schema:common:1#/$defs/semver" },
+    "categoryIds": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "urn:fedora:schema:common:2#/$defs/categoryId" }
+    },
+    "description": { "type": "string", "minLength": 1, "maxLength": 2000 },
+    "assuranceModes": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "urn:fedora:schema:common:2#/$defs/assuranceMode" },
+      "contains": { "const": "a0-integrity" },
+      "description": "Every profile includes a0-integrity; it is never sufficient alone for truth."
+    },
+    "maxRisk": { "$ref": "urn:fedora:schema:common:2#/$defs/riskTier" },
+    "supportedRuntimes": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "urn:fedora:schema:common:2#/$defs/runtimeTier" }
+    },
+    "schemas": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input", "acceptance", "output", "evidence", "subjectOutcome"],
+      "properties": {
+        "input": { "$ref": "urn:fedora:schema:common:2#/$defs/schemaRef" },
+        "acceptance": { "$ref": "urn:fedora:schema:common:2#/$defs/schemaRef" },
+        "output": { "$ref": "urn:fedora:schema:common:2#/$defs/schemaRef" },
+        "evidence": { "$ref": "urn:fedora:schema:common:2#/$defs/schemaRef" },
+        "subjectOutcome": { "$ref": "urn:fedora:schema:common:2#/$defs/schemaRef" }
+      }
+    },
+    "requiredArtifacts": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "uniqueItems": true,
+      "items": { "$ref": "urn:fedora:schema:common:1#/$defs/fileName" }
+    },
+    "allowedOperations": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+      "description": "The operations an agreement under this profile may authorize, such as approved_test or transform."
+    },
+    "qualification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["goldSetHash", "minCases", "minRepeats"],
+      "properties": {
+        "goldSetHash": { "$ref": "urn:fedora:schema:common:1#/$defs/sha256Label" },
+        "minCases": { "type": "integer", "minimum": 1, "maximum": 10000 },
+        "minRepeats": { "type": "integer", "minimum": 1, "maximum": 100 }
+      }
+    },
+    "implementation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["package", "codeHash"],
+      "properties": {
+        "package": { "type": "string", "pattern": "^@fedora/[a-z0-9-]{1,64}$" },
+        "codeHash": {
+          "$ref": "urn:fedora:schema:common:1#/$defs/sha256Label",
+          "description": "Hash of the reviewed plugin sources that implement this version."
+        }
+      }
+    }
+  }
+}

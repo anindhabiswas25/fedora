@@ -7,6 +7,7 @@ export default defineConfig({
       "apps/*/test/**/*.test.ts",
       "fixtures/*/test/**/*.test.ts",
       "providers/*/test/**/*.test.ts",
+      "categories/*/test/**/*.test.ts",
     ],
   },
 });

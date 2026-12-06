@@ -1,5 +1,5 @@
 import { newId } from "@fedora/domain";
-import type { Agreement } from "@fedora/schemas";
+import type { Agreement, AnyAgreement } from "@fedora/schemas";
 import type { Db } from "../db.ts";
 
 /**
@@ -72,6 +72,14 @@ export async function ensureJobRow(db: Db, chainJobId: string): Promise<JobRow |
 /** The agreement snapshot a job was funded under. */
 export async function jobAgreement(db: Db, jobRowId: string): Promise<Agreement> {
   const [r] = await db<{ agreement: Agreement }[]>`
+    SELECT q.agreement FROM jobs j JOIN quotes q ON q.id = j.quote_id WHERE j.id = ${jobRowId}`;
+  if (!r) throw new Error(`job ${jobRowId} has no quote`);
+  return r.agreement;
+}
+
+/** The agreement snapshot of any job, v1 or v2 (ADR-010 §2: the money path reads only shared fields). */
+export async function jobAgreementAny(db: Db, jobRowId: string): Promise<AnyAgreement> {
+  const [r] = await db<{ agreement: AnyAgreement }[]>`
     SELECT q.agreement FROM jobs j JOIN quotes q ON q.id = j.quote_id WHERE j.id = ${jobRowId}`;
   if (!r) throw new Error(`job ${jobRowId} has no quote`);
   return r.agreement;

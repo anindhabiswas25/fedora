@@ -11,7 +11,8 @@
     "./config": "./src/config.ts",
     "./db": "./src/db.ts",
     "./jobs": "./src/jobs/index.ts",
-    "./artifacts": "./src/artifacts.ts"
+    "./artifacts": "./src/artifacts.ts",
+    "./catalog-registry": "./src/catalog-registry.ts"
   },
   "scripts": {
     "start": "node src/main.ts",
@@ -21,8 +22,10 @@
   },
   "dependencies": {
     "@fastify/swagger": "9.9.5",
+    "@fedora/catalog": "workspace:*",
     "@fedora/domain": "workspace:*",
     "@fedora/netguard": "workspace:*",
+    "@fedora/plugin-sdk": "workspace:*",
     "@fedora/policy": "workspace:*",
     "@fedora/qday": "workspace:*",
     "@fedora/schemas": "workspace:*",
@@ -33,5 +36,8 @@
     "undici": "8.14.0",
     "viem": "2.58.8",
     "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@fedora/category-software-api": "workspace:*"
   }
 }

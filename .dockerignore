@@ -12,4 +12,4 @@ contracts/broadcast
 contracts/deployments/localnet
 contracts/deployments/fork-*
 coverage
-Fedora_PRD.docx
+docs/PRD-v1.docx

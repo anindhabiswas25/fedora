@@ -10,6 +10,7 @@
     "start": "node src/cli.ts"
   },
   "dependencies": {
+    "@fedora/category-software-api": "workspace:*",
     "@fedora/domain": "workspace:*",
     "@fedora/netguard": "workspace:*",
     "@fedora/profiles": "workspace:*",

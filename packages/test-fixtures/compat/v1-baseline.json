@@ -1,0 +1,91 @@
+{
+  "type": "fedora.compat-baseline",
+  "description": "Frozen v1 surface: schemas, EIP-712 types, contract ABIs, golden vectors and /v1 routes. See AGENTS.md.",
+  "schemas": {
+    "agreement": "sha256:672cb25e61f3b01bb925f588f9f330ca57e741ffe9456afc4921bb7b29c83805",
+    "common": "sha256:ba1bc3f742acf0c7da4e40bd950c97bb4495d0177ae1de5f5cf977f1fa469c96",
+    "error": "sha256:bcaa40a92c41e64f570f1b539559e81897adab9e2b4f05937e898741befe99d8",
+    "event": "sha256:a7676f10700b2895c7e8e2c4a2b480d13dad29cd1b29da3eb7b85270e49ef6d2",
+    "evidence-manifest": "sha256:f408ab75f0accbd39f3ad30ffc7092ba98a79b97544b79cc2ecebaf36f0d12dd",
+    "quote-request": "sha256:c1fa170fe578844b9e61484f4daf132c2c503f5b2042f7c36fed3f4e3ac6a8ee",
+    "service-manifest": "sha256:860294e9d3e2774c62695c2e4a3a3fcb10a04c5438a69661e113ea57af479104",
+    "verdict": "sha256:4e162b1d8f02d03dac7d0c352eee8850208717026f5430d27c60866b38c91dfe"
+  },
+  "eip712": {
+    "domain": {
+      "name": "Fedora",
+      "version": "1"
+    },
+    "typeStrings": {
+      "Quote": "Quote(bytes32 jobId,address vault,bytes32 mandateId,address provider,address evaluator,address platform,address token,bytes32 serviceVersionHash,bytes32 termsHash,uint256 workerFee,uint256 evaluatorFee,uint256 platformFee,uint64 quoteExpiry,uint64 deliveryDeadline,uint64 reviewDeadline)",
+      "Verdict": "Verdict(bytes32 jobId,bytes32 evidenceHash,uint8 decision,bytes32 reasonHash,uint64 validUntil)",
+      "Delivery": "Delivery(bytes32 jobId,bytes32 termsHash,bytes32 evidenceHash)"
+    },
+    "typeHashes": {
+      "Quote": "0x128dcb48e02ade8b4b3fb89004484ddd743a44697c407f49c7d11b80a25c2b49",
+      "Verdict": "0x64f0dde827d6f305a35409b3140ef940dfe63762894a184e6ba8248789d124cc",
+      "Delivery": "0xdcd6bd2a0db25a35ad42302e66109b346d6c98dcd8ab4a0df004dc3036fafdcd"
+    }
+  },
+  "abis": {
+    "JobEscrow": "sha256:bdc5f62372d8e8063f3ccef737451e53c6da74555bd7259022bcee95fc82bd31",
+    "VaultFactory": "sha256:4f024f42656bd39c4de0d3ed136dff84e4b9cc5b0a983eb606d5ec8de6347f2e",
+    "FedoraVault": "sha256:0902db45c07f0ada31400bf380691c56318f37f110b497eaaa63f57cd812bf99"
+  },
+  "goldenVectors": "sha256:c93f8f35cfa9f47d1c6328318172d8dcd0602f1c86060477d4dee5cd3f15c182",
+  "routes": [
+    "GET /v1/artifacts/{token}",
+    "GET /v1/audit/events",
+    "GET /v1/jobs",
+    "GET /v1/jobs/{jobId}",
+    "GET /v1/jobs/{jobId}/artifacts",
+    "GET /v1/jobs/{jobId}/artifacts/{name}/url",
+    "GET /v1/jobs/{jobId}/receipt",
+    "GET /v1/mandates/{id}",
+    "GET /v1/me",
+    "GET /v1/organizations/{id}",
+    "GET /v1/provider/quotes",
+    "GET /v1/qualification-trials/{id}",
+    "GET /v1/qualifications",
+    "GET /v1/qualifications/{id}",
+    "GET /v1/quotes/{id}",
+    "GET /v1/service-versions/{id}",
+    "GET /v1/services",
+    "GET /v1/targets",
+    "GET /v1/targets/{id}",
+    "POST /v1/auth/token",
+    "POST /v1/auth/wallet/challenge",
+    "POST /v1/auth/wallet/verify",
+    "POST /v1/jobs/prepare",
+    "POST /v1/jobs/{jobId}/fund",
+    "POST /v1/mandates/prepare",
+    "POST /v1/mandates/{id}/revoke",
+    "POST /v1/mandates/{id}/sync",
+    "POST /v1/organizations",
+    "POST /v1/principals",
+    "POST /v1/principals/{id}/revoke",
+    "POST /v1/provider/jobs/lease",
+    "POST /v1/provider/jobs/{jobId}/ack",
+    "POST /v1/provider/jobs/{jobId}/artifacts",
+    "POST /v1/provider/jobs/{jobId}/delivery",
+    "POST /v1/provider/jobs/{jobId}/refuse",
+    "POST /v1/provider/trials/lease",
+    "POST /v1/provider/trials/{id}/delivery",
+    "POST /v1/provider/trials/{id}/refuse",
+    "POST /v1/providers",
+    "POST /v1/providers/{id}/challenge",
+    "POST /v1/providers/{id}/challenge/{challengeId}/verify",
+    "POST /v1/qualifications/{id}/result",
+    "POST /v1/qualifications/{id}/trials",
+    "POST /v1/quotes",
+    "POST /v1/quotes/{id}/decline",
+    "POST /v1/quotes/{id}/signature",
+    "POST /v1/service-versions/{id}/publish",
+    "POST /v1/service-versions/{id}/qualifications",
+    "POST /v1/service-versions/{id}/retire",
+    "POST /v1/services",
+    "POST /v1/services/{id}/versions",
+    "POST /v1/targets",
+    "PUT /v1/artifacts/{token}"
+  ]
+}

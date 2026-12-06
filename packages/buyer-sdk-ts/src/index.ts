@@ -221,11 +221,13 @@ export interface Receipt {
   outcome: {
     settlementPath: "ACCEPTED" | "REJECTED" | "EXPIRED" | null;
     deliveryVerdict: "ACCEPT" | "REJECT" | null;
-    subjectOutcome: string;
+    /** v1: a label; v2: the profile's outcome object (or NOT_ASSESSED). */
+    subjectOutcome: string | Record<string, unknown>;
     reasonCode: string | null;
     evaluatedAt: string | null;
     inconclusiveEvaluations: number;
-    profile: string;
+    /** v1: the profile id; v2: the exact profile version. */
+    profile: string | ProfileRefV2;
     evaluator: Address;
     meaning: string;
   };
@@ -250,6 +252,80 @@ export interface Mandate {
   status: string;
   vault: Address;
   [k: string]: unknown;
+}
+
+export interface CategoryEntry {
+  categoryId: string;
+  displayName: string;
+  status: string;
+  hireable: boolean;
+  capabilities: { capabilityId: string; description?: string }[];
+  hireableServiceVersions: number;
+}
+
+/** A v2 intent (urn:fedora:schema:intent:2). */
+export interface IntentV2 {
+  type: "fedora.intent";
+  schemaVersion: "2.0";
+  categoryId?: string;
+  requiredCapabilities: string[];
+  requiredProfileId?: string;
+  requiredAssuranceModes?: string[];
+  serviceVersionId?: string;
+  input: Record<string, unknown>;
+  acceptance?: Record<string, unknown>;
+  dataClass: "public" | "internal" | "confidential" | "restricted";
+  maxTotalBaseUnits: string;
+  maxDurationSeconds: number;
+  mandateId: Hex;
+  selectionPreference?: "price" | "reliability" | "latency";
+}
+
+export interface ProfileRefV2 {
+  id: string;
+  version: string;
+  hash: Hex;
+}
+
+export interface NormalizedIntent {
+  categoryId: string;
+  capabilities: string[];
+  dataClass: string;
+  rankedBy: string;
+  notes: string[];
+  eligible: {
+    serviceVersionId: string;
+    version: string;
+    provider: { id: string; name: string; firstParty: boolean };
+    profile: ProfileRefV2;
+    assuranceModes: string[];
+    runtimeTier: string;
+    riskTier: string;
+    priceBaseUnits: string;
+    totalBaseUnits: string;
+  }[];
+  excluded: { serviceVersionId: string; reasons: string[] }[];
+}
+
+export interface QuoteV2 {
+  quoteId: string;
+  schemaVersion: "2.0";
+  status: QuoteStatus;
+  serviceVersionId: string;
+  jobId: Hex;
+  categoryId: string;
+  capability: string;
+  profile: ProfileRefV2;
+  agreement: Record<string, unknown>;
+  termsHash: Hex;
+  typedData: Record<string, unknown>;
+  signature: Hex | null;
+  totals: { provider: string; evaluator: string; platform: string; total: string };
+  quoteExpiry: number;
+  deliveryDeadline: number;
+  reviewDeadline: number;
+  assuranceLimitations: string[];
+  createdAt: string;
 }
 
 export interface BuyerClientOptions {
@@ -287,7 +363,8 @@ export function createBuyerClient(opts: BuyerClientOptions) {
   if (!opts.token && !(opts.principalId && opts.clientSecret)) {
     throw new Error("give either token or principalId + clientSecret");
   }
-  const base = `${opts.apiUrl.replace(/\/$/, "")}/v1`;
+  const root = opts.apiUrl.replace(/\/$/, "");
+  const base = `${root}/v1`;
   const doFetch = opts.fetch ?? fetch;
   const maxAttempts = opts.maxAttempts ?? 4;
   let cached: { value: string; expiresAt: number } | null = opts.token
@@ -327,7 +404,8 @@ export function createBuyerClient(opts: BuyerClientOptions) {
           .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
           .join("&")
       : "";
-    const url = `${base}${path}${qs ? `?${qs}` : ""}`;
+    // Paths are relative to /v1 unless they name another version ("/v2/...").
+    const url = `${path.startsWith("/v2/") ? root : base}${path}${qs ? `?${qs}` : ""}`;
     for (let attempt = 1; ; attempt++) {
       let status = 0;
       let parsed: unknown = null;
@@ -450,6 +528,57 @@ export function createBuyerClient(opts: BuyerClientOptions) {
       const r = await doFetch(url);
       if (r.status !== 200) throw new FedoraApiError(r.status, await r.json().catch(() => null));
       return new Uint8Array(await r.arrayBuffer());
+    },
+
+    /**
+     * v2 (any category; PRD v2 §9–§11). Intents are normalized deterministically by the API; a quote
+     * pins the exact profile version. Funding, jobs and receipts are the same money path as v1.
+     */
+    v2: {
+      categories: (q: { status?: string; hireable?: boolean } = {}) =>
+        call<{ data: CategoryEntry[] }>("GET", "/v2/categories", undefined, { query: q }),
+      normalizeIntent: (intent: IntentV2) =>
+        call<NormalizedIntent>("POST", "/v2/intents/normalize", intent),
+      requestQuote: (intent: IntentV2, o: CallOptions = {}) =>
+        call<QuoteV2>("POST", "/v2/quotes", intent, o),
+      getQuote: (quoteId: string) =>
+        call<QuoteV2>("GET", `/v2/quotes/${encodeURIComponent(quoteId)}`),
+      async waitForSignedQuote(
+        quoteId: string,
+        o: { timeoutMs?: number; intervalMs?: number; signal?: AbortSignal } = {},
+      ): Promise<QuoteV2> {
+        const q = await poll(
+          () => this.getQuote(quoteId),
+          (v) => v.status !== "PENDING_SIGNATURE",
+          { ...o, what: `quote ${quoteId} signature` },
+        );
+        if (q.status !== "SIGNED") {
+          throw new FedoraApiError(409, {
+            code: q.status === "EXPIRED" ? "QUOTE_EXPIRED" : "STATE_CONFLICT",
+            message: `quote is ${q.status}`,
+            retryable: false,
+          });
+        }
+        return q;
+      },
+      prepareJob: (quoteId: string, mandateId: Hex, o: CallOptions = {}) =>
+        call<PreparedJob>("POST", "/v2/jobs/prepare", { quoteId, mandateId }, o),
+      reportFunding: (jobId: Hex, txHash: Hex, o: CallOptions = {}) =>
+        call<{ jobId: Hex; status: JobStatusName }>(
+          "POST",
+          `/v2/jobs/${jobId}/fund`,
+          { txHash },
+          o,
+        ),
+      getJob: (jobId: Hex) => call<JobStatus>("GET", `/v2/jobs/${jobId}`),
+      waitForJob(
+        jobId: Hex,
+        done: (j: JobStatus) => boolean,
+        o: { timeoutMs?: number; intervalMs?: number; signal?: AbortSignal } = {},
+      ) {
+        return poll(() => this.getJob(jobId), done, { ...o, what: `job ${jobId}` });
+      },
+      getReceipt: (jobId: Hex) => call<Receipt>("GET", `/v2/jobs/${jobId}/receipt`),
     },
 
     /** Escape hatch for routes this SDK does not wrap yet. */

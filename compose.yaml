@@ -27,6 +27,8 @@ x-after-init: &after-init
 services:
   postgres:
     image: postgres:17-alpine
+    # Same policy as the services that depend on it, so a host reboot brings the stack back whole.
+    restart: unless-stopped
     environment:
       POSTGRES_USER: fedora
       POSTGRES_PASSWORD: fedora-local-only
@@ -39,6 +41,8 @@ services:
 
   redis:
     image: redis:7-alpine
+    # Same policy as the services that depend on it, so a host reboot brings the stack back whole.
+    restart: unless-stopped
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 2s

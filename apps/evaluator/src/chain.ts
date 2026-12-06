@@ -1,5 +1,5 @@
 import { jobEscrowAbi, quoteFromAgreement } from "@fedora/qday";
-import type { Agreement } from "@fedora/schemas";
+import type { AnyAgreement } from "@fedora/schemas";
 import { type Address, encodeFunctionData, type Hex, type PublicClient } from "viem";
 import type { SignedVerdict } from "./signer.ts";
 
@@ -28,7 +28,7 @@ export type OnChainRead =
 export async function readSubmittedJob(
   client: PublicClient,
   escrow: Address,
-  agreement: Agreement,
+  agreement: AnyAgreement,
   evaluator: Address,
 ): Promise<OnChainRead> {
   const job = await client.readContract({

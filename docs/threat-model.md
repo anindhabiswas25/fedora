@@ -2,7 +2,7 @@
 
 Scope: the P0 testnet system in this repository: contracts (`JobEscrow`, `FedoraVault`, `VaultFactory`), the API, indexer, orchestrator and keeper, evaluator, artifact store, scoped signer, buyer agent, CLI and SDKs. The trust assumptions these controls rely on are in [`trust-assumptions.md`](trust-assumptions.md). What to do when something goes wrong is in [`runbooks.md`](runbooks.md).
 
-Status: **testnet only, unaudited.** The on-chain token (tUSD8) has no value. No real funds may be used before the gates in `Fedora_Execution_Plan.md` Step 9 (independent audit, penetration test, ADR-006/007, privacy review).
+Status: **testnet only, unaudited.** The on-chain token (tUSD8) has no value. No real funds may be used before the gates in `docs/execution-plan-v1.md` Step 9 (independent audit, penetration test, ADR-006/007, privacy review).
 
 Each row names the controls, the tests that exercise them (test names are searchable), and what remains.
 

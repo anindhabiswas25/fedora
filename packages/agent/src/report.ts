@@ -1,4 +1,5 @@
 import type { Receipt } from "@fedora/buyer-sdk";
+import { canonicalize } from "@fedora/domain";
 import type { ToolCallLog, VerifiedEvidence } from "./gateway.ts";
 import type { PlannerUsage } from "./planner.ts";
 
@@ -90,7 +91,11 @@ export function buildReport(input: {
       reasonCode: r.outcome.reasonCode,
       meaning: r.outcome.meaning,
       evaluator: r.outcome.evaluator,
-      profile: r.outcome.profile,
+      // v1 receipts name the profile id; v2 receipts the exact version (shown as id@version).
+      profile:
+        typeof r.outcome.profile === "string"
+          ? r.outcome.profile
+          : `${r.outcome.profile.id}@${r.outcome.profile.version}`,
       evidenceHash: (r.commitments.evidenceHash as string | null) ?? null,
       evidenceFiles: r.evidence.files.map((f) => ({
         name: f.name,
@@ -99,7 +104,10 @@ export function buildReport(input: {
       })),
     },
     applicationFindings: {
-      subjectOutcome: r.outcome.subjectOutcome,
+      subjectOutcome:
+        typeof r.outcome.subjectOutcome === "string"
+          ? r.outcome.subjectOutcome
+          : canonicalize(r.outcome.subjectOutcome),
       source: results ? { file: "results.json", sha256: results.sha256 } : null,
       counts,
       failing: obs

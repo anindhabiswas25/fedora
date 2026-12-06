@@ -1,0 +1,391 @@
+{
+  "meta": {
+    "description": "Fedora v2 golden vectors (ADR-010). The v1 EIP-712 types commit to v2 documents. Solidity (contracts/test/unit/TypedDataVectorsV2.t.sol) and TypeScript must both reproduce every value. example.vector is fictional.",
+    "warning": "Test-only keys derived from public strings. Never fund these addresses.",
+    "version": 1
+  },
+  "domain": {
+    "chainId": 44005,
+    "vault": "0x5364e622d776ad896b0da7a1bb1c6b452f0c51d5",
+    "escrow": "0xb54782184c512d0693f6aba7ee46955b5670fae8",
+    "vaultDomainSeparator": "0x35c9c9b7020256f6b85bc52511de82ad354bae83741f2c8c67604d37b58dfa4f",
+    "escrowDomainSeparator": "0xccf21753205cdec87e94745e76d9f5645bb7f8eee973ca67db1a5f2ef80a0e47"
+  },
+  "documents": {
+    "category": {
+      "json": {
+        "type": "fedora.category",
+        "schemaVersion": "2.0",
+        "categoryId": "example.vector",
+        "displayName": "Example (test vector only)",
+        "description": "A fictional category used only by the golden vectors. Never registered.",
+        "allowedRiskTiers": [
+          "low"
+        ],
+        "capabilities": [
+          {
+            "capabilityId": "example.sum",
+            "description": "Sum the input rows."
+          }
+        ],
+        "defaultProfileId": "example-vector-v1",
+        "namespaceOwner": "platform"
+      },
+      "jcs": "{\"allowedRiskTiers\":[\"low\"],\"capabilities\":[{\"capabilityId\":\"example.sum\",\"description\":\"Sum the input rows.\"}],\"categoryId\":\"example.vector\",\"defaultProfileId\":\"example-vector-v1\",\"description\":\"A fictional category used only by the golden vectors. Never registered.\",\"displayName\":\"Example (test vector only)\",\"namespaceOwner\":\"platform\",\"schemaVersion\":\"2.0\",\"type\":\"fedora.category\"}",
+      "categoryHash": "0xad2ff75fd1f3cebb5044a439478025632ac5b76eaf1883c4bdf09a7447acadf1"
+    },
+    "profileVersion": {
+      "json": {
+        "type": "fedora.profile-version",
+        "schemaVersion": "2.0",
+        "profileId": "example-vector-v1",
+        "version": "1.0.0",
+        "categoryIds": [
+          "example.vector"
+        ],
+        "description": "Fictional deterministic profile for the golden vectors.",
+        "assuranceModes": [
+          "a0-integrity",
+          "a1-deterministic"
+        ],
+        "maxRisk": "low",
+        "supportedRuntimes": [
+          "external"
+        ],
+        "schemas": {
+          "input": "sha256:95561d6062948f6c210f972c8836bd99da2cba0b9eecd20e507e0468aac3cdcb",
+          "acceptance": "sha256:83ab8aacb297a236df9137f8bd2c5fbddae41ea3bb10b1f789106ea37380ce4f",
+          "output": "sha256:2d9d36396dacb32e8e8a1f8b7a813293868d4c38e063f8868730b03b1dbbc75a",
+          "evidence": "sha256:22e496471cea17d99c87de2a5d5d3d148c5c1afe00fce7a510ed0f16d3654eed",
+          "subjectOutcome": "sha256:7efe8531e2d1b856614376dd3a96b9a919965c98277c1e691f2a64f1b494ea71"
+        },
+        "requiredArtifacts": [
+          "output.json"
+        ],
+        "allowedOperations": [
+          "compute"
+        ],
+        "qualification": {
+          "goldSetHash": "sha256:7454012be0b5ffe3f598749aa2535cee355718f968c9f0fd71295d96f8715442",
+          "minCases": 12,
+          "minRepeats": 3
+        },
+        "implementation": {
+          "package": "@fedora/category-example",
+          "codeHash": "sha256:80f32e93b2b10540c719a5788a7586250121c2aa8df7ec2f7e968c65c6cf7ddc"
+        }
+      },
+      "jcs": "{\"allowedOperations\":[\"compute\"],\"assuranceModes\":[\"a0-integrity\",\"a1-deterministic\"],\"categoryIds\":[\"example.vector\"],\"description\":\"Fictional deterministic profile for the golden vectors.\",\"implementation\":{\"codeHash\":\"sha256:80f32e93b2b10540c719a5788a7586250121c2aa8df7ec2f7e968c65c6cf7ddc\",\"package\":\"@fedora/category-example\"},\"maxRisk\":\"low\",\"profileId\":\"example-vector-v1\",\"qualification\":{\"goldSetHash\":\"sha256:7454012be0b5ffe3f598749aa2535cee355718f968c9f0fd71295d96f8715442\",\"minCases\":12,\"minRepeats\":3},\"requiredArtifacts\":[\"output.json\"],\"schemaVersion\":\"2.0\",\"schemas\":{\"acceptance\":\"sha256:83ab8aacb297a236df9137f8bd2c5fbddae41ea3bb10b1f789106ea37380ce4f\",\"evidence\":\"sha256:22e496471cea17d99c87de2a5d5d3d148c5c1afe00fce7a510ed0f16d3654eed\",\"input\":\"sha256:95561d6062948f6c210f972c8836bd99da2cba0b9eecd20e507e0468aac3cdcb\",\"output\":\"sha256:2d9d36396dacb32e8e8a1f8b7a813293868d4c38e063f8868730b03b1dbbc75a\",\"subjectOutcome\":\"sha256:7efe8531e2d1b856614376dd3a96b9a919965c98277c1e691f2a64f1b494ea71\"},\"supportedRuntimes\":[\"external\"],\"type\":\"fedora.profile-version\",\"version\":\"1.0.0\"}",
+      "profileVersionHash": "0x4f3c1d36beb02b90176ae9b82842f1758db9ec846e41f6e94cce2bdd54121cb4"
+    },
+    "serviceManifest": {
+      "json": {
+        "type": "fedora.service-manifest",
+        "schemaVersion": "2.0",
+        "serviceId": "svc_example_vector",
+        "version": "1.0.0",
+        "providerId": "org_provider_01",
+        "agentId": "agent_example",
+        "categoryId": "example.vector",
+        "capabilities": [
+          "example.sum"
+        ],
+        "profiles": [
+          {
+            "id": "example-vector-v1",
+            "version": "1.0.0",
+            "hash": "0x4f3c1d36beb02b90176ae9b82842f1758db9ec846e41f6e94cce2bdd54121cb4"
+          }
+        ],
+        "inputSchemaRef": "sha256:95561d6062948f6c210f972c8836bd99da2cba0b9eecd20e507e0468aac3cdcb",
+        "outputSchemaRef": "sha256:2d9d36396dacb32e8e8a1f8b7a813293868d4c38e063f8868730b03b1dbbc75a",
+        "runtime": {
+          "tier": "external",
+          "endpoint": "https://provider.example.test/jobs"
+        },
+        "riskTier": "low",
+        "pricing": {
+          "mode": "fixed_job",
+          "token": "0x456569838f1d43009A91ebA4263147Afd7233483",
+          "baseUnits": "1600000"
+        },
+        "limits": {
+          "maxRuntimeSeconds": 120,
+          "maxConcurrency": 2
+        },
+        "dataPolicy": {
+          "maxClass": "public",
+          "retentionDays": 7,
+          "trainingAllowed": false
+        },
+        "payoutAddress": "0xa423780Ee8e2460306BD1061DD76155Abb59B66a",
+        "modelConfigDeclared": null
+      },
+      "jcs": "{\"agentId\":\"agent_example\",\"capabilities\":[\"example.sum\"],\"categoryId\":\"example.vector\",\"dataPolicy\":{\"maxClass\":\"public\",\"retentionDays\":7,\"trainingAllowed\":false},\"inputSchemaRef\":\"sha256:95561d6062948f6c210f972c8836bd99da2cba0b9eecd20e507e0468aac3cdcb\",\"limits\":{\"maxConcurrency\":2,\"maxRuntimeSeconds\":120},\"modelConfigDeclared\":null,\"outputSchemaRef\":\"sha256:2d9d36396dacb32e8e8a1f8b7a813293868d4c38e063f8868730b03b1dbbc75a\",\"payoutAddress\":\"0xa423780Ee8e2460306BD1061DD76155Abb59B66a\",\"pricing\":{\"baseUnits\":\"1600000\",\"mode\":\"fixed_job\",\"token\":\"0x456569838f1d43009A91ebA4263147Afd7233483\"},\"profiles\":[{\"hash\":\"0x4f3c1d36beb02b90176ae9b82842f1758db9ec846e41f6e94cce2bdd54121cb4\",\"id\":\"example-vector-v1\",\"version\":\"1.0.0\"}],\"providerId\":\"org_provider_01\",\"riskTier\":\"low\",\"runtime\":{\"endpoint\":\"https://provider.example.test/jobs\",\"tier\":\"external\"},\"schemaVersion\":\"2.0\",\"serviceId\":\"svc_example_vector\",\"type\":\"fedora.service-manifest\",\"version\":\"1.0.0\"}",
+      "serviceVersionHash": "0xadb02e31b6eac4cb13198368c10f8b82582735bdddcfba19008b6069f69b246d"
+    },
+    "agreement": {
+      "json": {
+        "type": "fedora.agreement",
+        "schemaVersion": "2.0",
+        "termsVersion": "fedora-v2-terms-1",
+        "settlementMode": "fixed-job-v1",
+        "chainId": 44005,
+        "token": "0x456569838f1d43009A91ebA4263147Afd7233483",
+        "vault": "0x5364e622d776ad896b0da7a1bb1c6b452f0c51d5",
+        "mandateId": "0x04c223f8063185f836fdde31249854ccb96810ff3da540afa97950c891ffce9e",
+        "jobId": "0xb75b88342df49a867e55b1c769238d5a454f97b179c9bec8ad965472a44f4bf9",
+        "quoteId": "quote_01JFEDORAVECTORV2000000000",
+        "provider": "0xa423780Ee8e2460306BD1061DD76155Abb59B66a",
+        "evaluator": "0x57D69668D2b4c9C6726bB6d6C18C044A240e1D46",
+        "platform": "0x8b2564AFfEB1bbD282FCAddc6094e5BC31c89360",
+        "serviceVersionHash": "0xadb02e31b6eac4cb13198368c10f8b82582735bdddcfba19008b6069f69b246d",
+        "categoryId": "example.vector",
+        "capability": "example.sum",
+        "profile": {
+          "id": "example-vector-v1",
+          "version": "1.0.0",
+          "hash": "0x4f3c1d36beb02b90176ae9b82842f1758db9ec846e41f6e94cce2bdd54121cb4"
+        },
+        "input": {
+          "rows": 3
+        },
+        "acceptance": {
+          "tolerance": 0
+        },
+        "outputSchemaRef": "sha256:2d9d36396dacb32e8e8a1f8b7a813293868d4c38e063f8868730b03b1dbbc75a",
+        "requiredArtifacts": [
+          "output.json"
+        ],
+        "scope": {
+          "allowedOperations": [
+            "compute"
+          ],
+          "production": false
+        },
+        "riskTier": "low",
+        "runtimeTier": "external",
+        "retryLimit": 1,
+        "price": {
+          "worker": "1600000",
+          "evaluator": "250000",
+          "platform": "150000"
+        },
+        "refundPolicy": "refund-less-completed-reject-evaluation",
+        "dataPolicy": {
+          "class": "public",
+          "retentionDays": 7
+        },
+        "quoteExpiry": 1796299820,
+        "deliveryDeadline": 1796300000,
+        "reviewDeadline": 1796300300,
+        "commitmentSalt": "0xe624fab91db8bd200f077224bcf10492fa71fdd9a20f6028e19666e2692149e7"
+      },
+      "jcs": "{\"acceptance\":{\"tolerance\":0},\"capability\":\"example.sum\",\"categoryId\":\"example.vector\",\"chainId\":44005,\"commitmentSalt\":\"0xe624fab91db8bd200f077224bcf10492fa71fdd9a20f6028e19666e2692149e7\",\"dataPolicy\":{\"class\":\"public\",\"retentionDays\":7},\"deliveryDeadline\":1796300000,\"evaluator\":\"0x57D69668D2b4c9C6726bB6d6C18C044A240e1D46\",\"input\":{\"rows\":3},\"jobId\":\"0xb75b88342df49a867e55b1c769238d5a454f97b179c9bec8ad965472a44f4bf9\",\"mandateId\":\"0x04c223f8063185f836fdde31249854ccb96810ff3da540afa97950c891ffce9e\",\"outputSchemaRef\":\"sha256:2d9d36396dacb32e8e8a1f8b7a813293868d4c38e063f8868730b03b1dbbc75a\",\"platform\":\"0x8b2564AFfEB1bbD282FCAddc6094e5BC31c89360\",\"price\":{\"evaluator\":\"250000\",\"platform\":\"150000\",\"worker\":\"1600000\"},\"profile\":{\"hash\":\"0x4f3c1d36beb02b90176ae9b82842f1758db9ec846e41f6e94cce2bdd54121cb4\",\"id\":\"example-vector-v1\",\"version\":\"1.0.0\"},\"provider\":\"0xa423780Ee8e2460306BD1061DD76155Abb59B66a\",\"quoteExpiry\":1796299820,\"quoteId\":\"quote_01JFEDORAVECTORV2000000000\",\"refundPolicy\":\"refund-less-completed-reject-evaluation\",\"requiredArtifacts\":[\"output.json\"],\"retryLimit\":1,\"reviewDeadline\":1796300300,\"riskTier\":\"low\",\"runtimeTier\":\"external\",\"schemaVersion\":\"2.0\",\"scope\":{\"allowedOperations\":[\"compute\"],\"production\":false},\"serviceVersionHash\":\"0xadb02e31b6eac4cb13198368c10f8b82582735bdddcfba19008b6069f69b246d\",\"settlementMode\":\"fixed-job-v1\",\"termsVersion\":\"fedora-v2-terms-1\",\"token\":\"0x456569838f1d43009A91ebA4263147Afd7233483\",\"type\":\"fedora.agreement\",\"vault\":\"0x5364e622d776ad896b0da7a1bb1c6b452f0c51d5\"}",
+      "termsHash": "0x65fdc8ef042106617ae7e82eb43a82ee79937a1d43606f66fe010a26a299e8da"
+    },
+    "evidenceManifest": {
+      "json": {
+        "type": "fedora.evidence-manifest",
+        "schemaVersion": "2.0",
+        "jobId": "0xb75b88342df49a867e55b1c769238d5a454f97b179c9bec8ad965472a44f4bf9",
+        "termsHash": "0x65fdc8ef042106617ae7e82eb43a82ee79937a1d43606f66fe010a26a299e8da",
+        "serviceVersionHash": "0xadb02e31b6eac4cb13198368c10f8b82582735bdddcfba19008b6069f69b246d",
+        "profile": {
+          "id": "example-vector-v1",
+          "version": "1.0.0",
+          "hash": "0x4f3c1d36beb02b90176ae9b82842f1758db9ec846e41f6e94cce2bdd54121cb4"
+        },
+        "attemptId": "attempt_01",
+        "inputHash": "sha256:2bafd4629cc04e701c66d3854982e073924fa77d4fdc31b2803184ff5a42cecc",
+        "outputHash": "sha256:248ebeb0b683f0d77a826b33eaba67543c4f4d89e9b3495565300dae105fb838",
+        "startedAt": "2026-12-06T12:00:00Z",
+        "endedAt": "2026-12-06T12:00:05Z",
+        "runtimeDeclared": null,
+        "files": [
+          {
+            "name": "output.json",
+            "sha256": "sha256:248ebeb0b683f0d77a826b33eaba67543c4f4d89e9b3495565300dae105fb838",
+            "bytes": 13,
+            "mediaType": "application/json"
+          }
+        ],
+        "summary": {
+          "rowsIn": 3,
+          "rowsOut": 1
+        },
+        "commitmentSalt": "0x2b50d6f86277f7d8308a26aca80072a798cf16cc3ac76d1066d7338480318e6b"
+      },
+      "jcs": "{\"attemptId\":\"attempt_01\",\"commitmentSalt\":\"0x2b50d6f86277f7d8308a26aca80072a798cf16cc3ac76d1066d7338480318e6b\",\"endedAt\":\"2026-12-06T12:00:05Z\",\"files\":[{\"bytes\":13,\"mediaType\":\"application/json\",\"name\":\"output.json\",\"sha256\":\"sha256:248ebeb0b683f0d77a826b33eaba67543c4f4d89e9b3495565300dae105fb838\"}],\"inputHash\":\"sha256:2bafd4629cc04e701c66d3854982e073924fa77d4fdc31b2803184ff5a42cecc\",\"jobId\":\"0xb75b88342df49a867e55b1c769238d5a454f97b179c9bec8ad965472a44f4bf9\",\"outputHash\":\"sha256:248ebeb0b683f0d77a826b33eaba67543c4f4d89e9b3495565300dae105fb838\",\"profile\":{\"hash\":\"0x4f3c1d36beb02b90176ae9b82842f1758db9ec846e41f6e94cce2bdd54121cb4\",\"id\":\"example-vector-v1\",\"version\":\"1.0.0\"},\"runtimeDeclared\":null,\"schemaVersion\":\"2.0\",\"serviceVersionHash\":\"0xadb02e31b6eac4cb13198368c10f8b82582735bdddcfba19008b6069f69b246d\",\"startedAt\":\"2026-12-06T12:00:00Z\",\"summary\":{\"rowsIn\":3,\"rowsOut\":1},\"termsHash\":\"0x65fdc8ef042106617ae7e82eb43a82ee79937a1d43606f66fe010a26a299e8da\",\"type\":\"fedora.evidence-manifest\"}",
+      "evidenceHash": "0xce48ba5c18657b51a3810364970f5056789c886171b404adb04ac9921fee0203"
+    },
+    "verdictRecord": {
+      "json": {
+        "type": "fedora.verdict",
+        "schemaVersion": "2.0",
+        "jobId": "0xb75b88342df49a867e55b1c769238d5a454f97b179c9bec8ad965472a44f4bf9",
+        "termsHash": "0x65fdc8ef042106617ae7e82eb43a82ee79937a1d43606f66fe010a26a299e8da",
+        "evidenceHash": "0xce48ba5c18657b51a3810364970f5056789c886171b404adb04ac9921fee0203",
+        "profile": {
+          "id": "example-vector-v1",
+          "version": "1.0.0",
+          "hash": "0x4f3c1d36beb02b90176ae9b82842f1758db9ec846e41f6e94cce2bdd54121cb4"
+        },
+        "deliveryDecision": "ACCEPT",
+        "subjectOutcome": {
+          "result": "MATCHED"
+        },
+        "subjectOutcomeSchemaRef": "sha256:7efe8531e2d1b856614376dd3a96b9a919965c98277c1e691f2a64f1b494ea71",
+        "reasonCode": "DELIVERED",
+        "assuranceModes": [
+          "a0-integrity",
+          "a1-deterministic"
+        ],
+        "checks": [
+          {
+            "id": "integrity",
+            "result": "PASS",
+            "reasonCode": "HASHES_MATCH",
+            "evidenceRefs": [
+              "output.json"
+            ]
+          },
+          {
+            "id": "recompute",
+            "result": "PASS",
+            "reasonCode": "OUTPUT_MATCHED",
+            "evidenceRefs": [
+              "output.json"
+            ]
+          }
+        ],
+        "evaluatedAt": "2026-12-06T12:01:00Z",
+        "validUntil": 1796300300
+      },
+      "jcs": "{\"assuranceModes\":[\"a0-integrity\",\"a1-deterministic\"],\"checks\":[{\"evidenceRefs\":[\"output.json\"],\"id\":\"integrity\",\"reasonCode\":\"HASHES_MATCH\",\"result\":\"PASS\"},{\"evidenceRefs\":[\"output.json\"],\"id\":\"recompute\",\"reasonCode\":\"OUTPUT_MATCHED\",\"result\":\"PASS\"}],\"deliveryDecision\":\"ACCEPT\",\"evaluatedAt\":\"2026-12-06T12:01:00Z\",\"evidenceHash\":\"0xce48ba5c18657b51a3810364970f5056789c886171b404adb04ac9921fee0203\",\"jobId\":\"0xb75b88342df49a867e55b1c769238d5a454f97b179c9bec8ad965472a44f4bf9\",\"profile\":{\"hash\":\"0x4f3c1d36beb02b90176ae9b82842f1758db9ec846e41f6e94cce2bdd54121cb4\",\"id\":\"example-vector-v1\",\"version\":\"1.0.0\"},\"reasonCode\":\"DELIVERED\",\"schemaVersion\":\"2.0\",\"subjectOutcome\":{\"result\":\"MATCHED\"},\"subjectOutcomeSchemaRef\":\"sha256:7efe8531e2d1b856614376dd3a96b9a919965c98277c1e691f2a64f1b494ea71\",\"termsHash\":\"0x65fdc8ef042106617ae7e82eb43a82ee79937a1d43606f66fe010a26a299e8da\",\"type\":\"fedora.verdict\",\"validUntil\":1796300300}",
+      "reasonHash": "0xaa62b59512479352630ce4a1c73b1279d86e8e92e6d6b71fae1d8670a89c8eee"
+    },
+    "outputFile": {
+      "content": "{\"total\":42}\n",
+      "sha256": "sha256:248ebeb0b683f0d77a826b33eaba67543c4f4d89e9b3495565300dae105fb838"
+    },
+    "profileSchemas": {
+      "input": {
+        "json": {
+          "type": "object",
+          "required": [
+            "rows"
+          ],
+          "properties": {
+            "rows": {
+              "type": "integer"
+            }
+          }
+        },
+        "ref": "sha256:95561d6062948f6c210f972c8836bd99da2cba0b9eecd20e507e0468aac3cdcb"
+      },
+      "acceptance": {
+        "json": {
+          "type": "object",
+          "properties": {
+            "tolerance": {
+              "type": "integer"
+            }
+          }
+        },
+        "ref": "sha256:83ab8aacb297a236df9137f8bd2c5fbddae41ea3bb10b1f789106ea37380ce4f"
+      },
+      "output": {
+        "json": {
+          "type": "object",
+          "required": [
+            "total"
+          ],
+          "properties": {
+            "total": {
+              "type": "integer"
+            }
+          }
+        },
+        "ref": "sha256:2d9d36396dacb32e8e8a1f8b7a813293868d4c38e063f8868730b03b1dbbc75a"
+      },
+      "evidence": {
+        "json": {
+          "type": "object",
+          "required": [
+            "rowsIn",
+            "rowsOut"
+          ]
+        },
+        "ref": "sha256:22e496471cea17d99c87de2a5d5d3d148c5c1afe00fce7a510ed0f16d3654eed"
+      },
+      "subjectOutcome": {
+        "json": {
+          "type": "object",
+          "required": [
+            "result"
+          ]
+        },
+        "ref": "sha256:7efe8531e2d1b856614376dd3a96b9a919965c98277c1e691f2a64f1b494ea71"
+      }
+    }
+  },
+  "quote": {
+    "message": {
+      "jobId": "0xb75b88342df49a867e55b1c769238d5a454f97b179c9bec8ad965472a44f4bf9",
+      "vault": "0x5364e622d776ad896b0da7a1bb1c6b452f0c51d5",
+      "mandateId": "0x04c223f8063185f836fdde31249854ccb96810ff3da540afa97950c891ffce9e",
+      "provider": "0xa423780Ee8e2460306BD1061DD76155Abb59B66a",
+      "evaluator": "0x57D69668D2b4c9C6726bB6d6C18C044A240e1D46",
+      "platform": "0x8b2564AFfEB1bbD282FCAddc6094e5BC31c89360",
+      "token": "0x456569838f1d43009A91ebA4263147Afd7233483",
+      "serviceVersionHash": "0xadb02e31b6eac4cb13198368c10f8b82582735bdddcfba19008b6069f69b246d",
+      "termsHash": "0x65fdc8ef042106617ae7e82eb43a82ee79937a1d43606f66fe010a26a299e8da",
+      "workerFee": "1600000",
+      "evaluatorFee": "250000",
+      "platformFee": "150000",
+      "quoteExpiry": "1796299820",
+      "deliveryDeadline": "1796300000",
+      "reviewDeadline": "1796300300"
+    },
+    "structHash": "0x0898bbf38ff4cb6c57d29521eed9dfc139258ff1d98b383198beb3e73f0dfbb5",
+    "digest": "0xaaf3ffb889815716e0f0c386c9c45051aa840289021f0f27cb4b0831ffbbdeb0",
+    "signer": "0xa423780Ee8e2460306BD1061DD76155Abb59B66a",
+    "signature": "0x4ce06933aab19c5b31f03a56745e9ebe4afe18eb9330cfd39917ecee865872c45ac01831022228e906e9780915870f048c8b2bd27fac5a3de81c2c9af14c04751c"
+  },
+  "verdict": {
+    "message": {
+      "jobId": "0xb75b88342df49a867e55b1c769238d5a454f97b179c9bec8ad965472a44f4bf9",
+      "evidenceHash": "0xce48ba5c18657b51a3810364970f5056789c886171b404adb04ac9921fee0203",
+      "decision": 1,
+      "reasonHash": "0xaa62b59512479352630ce4a1c73b1279d86e8e92e6d6b71fae1d8670a89c8eee",
+      "validUntil": "1796300300"
+    },
+    "structHash": "0x2516909a407a98a3af6340d24e092547e381eea57dc90802d8fb9460898862d2",
+    "digest": "0xd51ce26fe38ba50f9f1e53fb7af78325e54f2cd1fd25fde7f913e2d23f09c22e",
+    "signer": "0x57D69668D2b4c9C6726bB6d6C18C044A240e1D46",
+    "signature": "0xf5d0c52ebbd129e2eb9685f8d0650a996de01593b6a085c21b23daaf7caff93a5ad9d43191b38780a4f1c30fdb48a4fb39fee3676438ce3444285c4a5207d3711b"
+  },
+  "delivery": {
+    "message": {
+      "jobId": "0xb75b88342df49a867e55b1c769238d5a454f97b179c9bec8ad965472a44f4bf9",
+      "termsHash": "0x65fdc8ef042106617ae7e82eb43a82ee79937a1d43606f66fe010a26a299e8da",
+      "evidenceHash": "0xce48ba5c18657b51a3810364970f5056789c886171b404adb04ac9921fee0203"
+    },
+    "structHash": "0xf4cfd6f7976610fb64279755ce77bf981687526f71f36a7946fea25611c91000",
+    "digest": "0xabf5315cbaebe8f4c82e3dd7426ffcd912271595a013f25274bfdf93f229b4ba",
+    "signer": "0xa423780Ee8e2460306BD1061DD76155Abb59B66a",
+    "signature": "0xc208622833ccf8dea5e1dbabff16fc86357cd922f296a7afec05b62bb2a9d4a510a403fb9b5b00521f5e984a44cf81584fbf731a77ae8b10f73d6affd0c344f91b"
+  },
+  "allowedTuple": {
+    "serviceHash": "0xadb02e31b6eac4cb13198368c10f8b82582735bdddcfba19008b6069f69b246d",
+    "provider": "0xa423780Ee8e2460306BD1061DD76155Abb59B66a",
+    "evaluator": "0x57D69668D2b4c9C6726bB6d6C18C044A240e1D46",
+    "tupleHash": "0x932ac242c89ac90f010272f3438bcc8cdc3d8bc2bd2564b01a7410a14d57d8bb"
+  },
+  "separation": {
+    "note": "A v1 agreement with the same financial terms commits to a different termsHash.",
+    "v1TwinTermsHash": "0x1f85d27e7499ae0d349e9957d8368542a62dce0c5c4552a3ea0106d4c3d75bc9",
+    "v2TermsHash": "0x65fdc8ef042106617ae7e82eb43a82ee79937a1d43606f66fe010a26a299e8da"
+  }
+}

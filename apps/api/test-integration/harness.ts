@@ -19,9 +19,10 @@ import {
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { foundry } from "viem/chains";
 import { buildApp } from "../src/app.ts";
+import { prepareDatabase } from "../src/catalog-registry.ts";
 import { createChain, type TxRequest } from "../src/chain.ts";
 import { type Config, loadConfig } from "../src/config.ts";
-import { connect, migrate, type Sql } from "../src/db.ts";
+import { connect, type Sql } from "../src/db.ts";
 
 /**
  * Integration stack: a private Anvil chain with freshly deployed contracts and a mock 6-decimal token,
@@ -155,7 +156,7 @@ export async function startStack(env: Record<string, string> = {}): Promise<Stac
   await admin.unsafe(`CREATE DATABASE ${dbName}`);
   const dbUrl = ADMIN_DB_URL.replace(/\/[^/]*$/, `/${dbName}`);
   const sql = connect(dbUrl, { max: 10 });
-  await migrate(sql);
+  await prepareDatabase(sql);
 
   const config = loadConfig({
     DATABASE_URL: dbUrl,

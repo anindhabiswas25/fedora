@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { canonicalize, FedoraError, ulid } from "@fedora/domain";
+import { canonicalize, FedoraError, sha256Label, ulid } from "@fedora/domain";
 import {
   deliveryTypedData,
   evidenceHash,
@@ -7,7 +7,13 @@ import {
   jobEscrowAbi,
   recoverTypedDataSigner,
 } from "@fedora/qday";
-import { type Agreement, evidenceSemanticIssues, validate } from "@fedora/schemas";
+import {
+  type EvidenceManifest,
+  type EvidenceManifestV2,
+  evidenceSemanticIssues,
+  evidenceV2SemanticIssues,
+  validate,
+} from "@fedora/schemas";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { encodeFunctionData, type Hex } from "viem";
 import type { AppContext } from "../app.ts";
@@ -21,7 +27,7 @@ import {
 import { audit, outbox } from "../audit.ts";
 import { requireTenant, type Tenant } from "../auth.ts";
 import type { Db } from "../db.ts";
-import { JOB_COLUMNS, type JobRow, jobAgreement } from "../jobs/store.ts";
+import { JOB_COLUMNS, type JobRow, jobAgreementAny } from "../jobs/store.ts";
 import { errors, ref, signature65 } from "../schemas.ts";
 
 /**
@@ -60,7 +66,16 @@ const leaseHeader = {
   properties: { "fedora-lease": { type: "string", minLength: 20, maxLength: 100 } },
 } as const;
 
-export async function providerJobRoutes(app: FastifyInstance, ctx: AppContext) {
+/**
+ * Provider execution routes. Registered twice: under /v1 for v1 jobs (unchanged behavior) and under /v2 for
+ * v2 jobs of any category. Lease, ack, refuse and artifact upload are the same; lease returns only jobs of its
+ * own version, and delivery validates the evidence manifest version the job was agreed under.
+ */
+export async function providerJobRoutes(
+  app: FastifyInstance,
+  ctx: AppContext,
+  version: "1.0" | "2.0" = "1.0",
+) {
   const { sql, config } = ctx;
 
   /** Resolves the caller's active attempt for a job from the lease token. */
@@ -124,6 +139,7 @@ export async function providerJobRoutes(app: FastifyInstance, ctx: AppContext) {
                  (SELECT count(*)::int FROM executions e WHERE e.job_row_id = jobs.id) AS attempts
             FROM jobs
            WHERE provider_org_id = ${t.orgId} AND status = 'FUNDED' AND dispatch = 'DISPATCHED'
+             AND (SELECT q.schema_version FROM quotes q WHERE q.id = jobs.quote_id) = ${version}
              AND delivery_deadline > ${now + MIN_REMAINING_SECONDS}
              AND NOT EXISTS (SELECT 1 FROM executions e WHERE e.job_row_id = jobs.id
                                AND e.status IN ('LEASED', 'ACKED', 'DELIVERED', 'REFUSED'))
@@ -146,7 +162,7 @@ export async function providerJobRoutes(app: FastifyInstance, ctx: AppContext) {
           correlationId: req.id,
           metadata: { attemptId, attemptNo: job.attempts + 1 },
         });
-        const agreement = await jobAgreement(tx, job.id);
+        const agreement = await jobAgreementAny(tx, job.id);
         const [target] = await tx<{ base_url: string; revision: string }[]>`
           SELECT t.base_url, t.revision FROM quotes q JOIN targets t ON t.id = q.target_id AND t.org_id = q.org_id
            WHERE q.id = ${job.quote_id}`;
@@ -374,14 +390,18 @@ export async function providerJobRoutes(app: FastifyInstance, ctx: AppContext) {
     async (req) => {
       const t = await requireTenant(sql, req, "provider:jobs", "provider");
       const body = req.body as { manifest: unknown; deliverySignature?: Hex };
-      const parsed = validate("evidence-manifest", body.manifest);
+      const parsed =
+        version === "1.0"
+          ? validate("evidence-manifest", body.manifest)
+          : validate("v2/evidence-manifest", body.manifest);
       if (!parsed.ok) {
         throw new FedoraError("VALIDATION_FAILED", "evidence manifest does not match the schema", {
           issues: parsed.issues,
         });
       }
-      const m = parsed.value;
-      const semantic = evidenceSemanticIssues(m);
+      const m = parsed.value as EvidenceManifest | EvidenceManifestV2;
+      const semantic =
+        m.schemaVersion === "1.0" ? evidenceSemanticIssues(m) : evidenceV2SemanticIssues(m);
       if (semantic.length > 0) {
         throw new FedoraError("VALIDATION_FAILED", "evidence manifest is inconsistent", {
           issues: semantic,
@@ -389,7 +409,13 @@ export async function providerJobRoutes(app: FastifyInstance, ctx: AppContext) {
       }
       return sql.begin(async (tx) => {
         const { job, exec } = await withLease(tx, req, t, ["ACKED"]);
-        const agreement: Agreement = await jobAgreement(tx, job.id);
+        const agreement = await jobAgreementAny(tx, job.id);
+        if (agreement.schemaVersion !== version) {
+          throw new FedoraError(
+            "STATE_CONFLICT",
+            `this job was agreed under schema ${agreement.schemaVersion}; deliver on /v${agreement.schemaVersion[0]}`,
+          );
+        }
         if (ctx.now() >= Number(job.delivery_deadline)) {
           throw new FedoraError("DEADLINE_EXPIRED", "the delivery deadline has passed");
         }
@@ -397,6 +423,19 @@ export async function providerJobRoutes(app: FastifyInstance, ctx: AppContext) {
         if (m.jobId.toLowerCase() !== job.job_id) problems.push("jobId");
         if (m.termsHash.toLowerCase() !== job.terms_hash) problems.push("termsHash");
         if (m.attemptId !== exec.attempt_id) problems.push("attemptId");
+        if (agreement.schemaVersion === "2.0" && m.schemaVersion === "2.0") {
+          // The manifest must pin the same service version, profile version and input as the agreement.
+          if (m.serviceVersionHash.toLowerCase() !== agreement.serviceVersionHash.toLowerCase())
+            problems.push("serviceVersionHash");
+          if (
+            m.profile.id !== agreement.profile.id ||
+            m.profile.version !== agreement.profile.version ||
+            m.profile.hash.toLowerCase() !== agreement.profile.hash.toLowerCase()
+          )
+            problems.push("profile");
+          if (m.inputHash !== sha256Label(canonicalize(agreement.input)))
+            problems.push("inputHash");
+        }
         const stored = await tx<
           { name: string; sha256: string; bytes: number; media_type: string; status: string }[]
         >`

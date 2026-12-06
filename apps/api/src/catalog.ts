@@ -66,7 +66,7 @@ export async function loadCatalog(
         SELECT id, expires_at, report FROM qualifications
          WHERE service_version_id = sv.id AND status = 'QUALIFIED'
          ORDER BY expires_at DESC LIMIT 1) q ON true
-     WHERE true
+     WHERE sv.schema_version = '1.0'   -- the v1 catalog reads v1 manifests only (ADR-010 §7)
        ${filter.serviceVersionId ? db`AND sv.id = ${filter.serviceVersionId}` : db``}
        ${filter.activeOnly ? db`AND sv.status = 'ACTIVE'` : db``}
        ${filter.capability ? db`AND s.capability = ${filter.capability}` : db``}`;

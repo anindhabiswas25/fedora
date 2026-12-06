@@ -1,6 +1,6 @@
 import { formatTokenAmount, TUSD8_DECIMALS } from "@fedora/domain";
 import { explorerTxUrl } from "@fedora/qday";
-import type { Agreement } from "@fedora/schemas";
+import type { AnyAgreement } from "@fedora/schemas";
 import type { Db } from "../db.ts";
 import type { JobRow } from "./store.ts";
 
@@ -27,9 +27,9 @@ export async function buildReceipt(
   opts: { chainExplorer: boolean; escrow: string },
 ) {
   const [q] = await db<
-    { agreement: Agreement }[]
+    { agreement: AnyAgreement }[]
   >`SELECT agreement FROM quotes WHERE id = ${job.quote_id}`;
-  const a = (q as { agreement: Agreement }).agreement;
+  const a = (q as { agreement: AnyAgreement }).agreement;
   const link = (tx: string | null) =>
     tx && opts.chainExplorer ? explorerTxUrl(tx as `0x${string}`) : null;
   const amount = (base: bigint) => ({
@@ -97,7 +97,7 @@ export async function buildReceipt(
 
   return {
     type: "fedora.receipt",
-    schemaVersion: "1.0",
+    schemaVersion: a.schemaVersion,
     jobId: job.job_id,
     quoteId: job.quote_id,
     status: job.status,
@@ -114,8 +114,10 @@ export async function buildReceipt(
     commitments: {
       termsHash: job.terms_hash,
       serviceVersionHash: a.serviceVersionHash,
-      testSuiteHash: a.testSuiteHash,
-      targetRevision: a.revision,
+      // v1: the API-replay commitments; v2: the category and the exact profile version (ADR-010).
+      ...(a.schemaVersion === "1.0"
+        ? { testSuiteHash: a.testSuiteHash, targetRevision: a.revision }
+        : { categoryId: a.categoryId, capability: a.capability, profile: a.profile }),
       evidenceHash: job.evidence_hash,
       verdictReasonHash: job.reason_hash,
     },
@@ -136,11 +138,11 @@ export async function buildReceipt(
     outcome: {
       settlementPath: path,
       deliveryVerdict: decided ? evaluation.decision : null,
-      subjectOutcome: decided ? evaluation.subject_outcome : "NOT_ASSESSED",
+      subjectOutcome: decided ? subjectOutcomeOf(a, evaluation.subject_outcome) : "NOT_ASSESSED",
       reasonCode: decided ? evaluation.reason_code : null,
       evaluatedAt: decided ? evaluation.created_at.toISOString() : null,
       inconclusiveEvaluations: inconclusive?.n ?? 0,
-      profile: a.evaluationProfile,
+      profile: a.schemaVersion === "1.0" ? a.evaluationProfile : a.profile,
       evaluator: a.evaluator,
       meaning:
         path === "ACCEPTED"
@@ -206,4 +208,10 @@ export async function buildReceipt(
     },
     limitations: RECEIPT_LIMITATIONS,
   };
+}
+
+/** v1 stores the outcome label; v2 stores the profile's outcome object as canonical JSON (or a label). */
+function subjectOutcomeOf(a: AnyAgreement, stored: string): unknown {
+  if (a.schemaVersion === "1.0" || !stored.startsWith("{")) return stored;
+  return JSON.parse(stored) as unknown;
 }

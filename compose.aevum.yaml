@@ -40,6 +40,8 @@ x-tunnel: &tunnel
 services:
   postgres:
     image: postgres:17-alpine
+    # Same policy as the services that depend on it, so a host reboot brings the stack back whole.
+    restart: unless-stopped
     environment:
       POSTGRES_USER: fedora
       POSTGRES_PASSWORD: fedora-local-only
@@ -52,6 +54,8 @@ services:
 
   redis:
     image: redis:7-alpine
+    # Same policy as the services that depend on it, so a host reboot brings the stack back whole.
+    restart: unless-stopped
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 2s
@@ -68,6 +72,8 @@ services:
   fixture:
     <<: *app
     command: node fixtures/staging-app/src/cli.ts
+    # Published to the internet and deliberately defective: it gets no keys and no chain settings.
+    volumes: []
     environment:
       HOST: 0.0.0.0
       PORT: "48080"

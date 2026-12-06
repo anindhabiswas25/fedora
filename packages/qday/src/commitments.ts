@@ -1,5 +1,15 @@
 import { canonicalBytes } from "@fedora/domain";
-import type { Agreement, EvidenceManifest, ServiceManifest, VerdictRecord } from "@fedora/schemas";
+import type {
+  AnyAgreement,
+  CategoryDefinition,
+  EvidenceManifest,
+  EvidenceManifestV2,
+  ProfileVersionDocument,
+  ServiceManifest,
+  ServiceManifestV2,
+  VerdictRecord,
+  VerdictRecordV2,
+} from "@fedora/schemas";
 import { type Address, encodeAbiParameters, type Hex, keccak256 } from "viem";
 
 /**
@@ -13,23 +23,36 @@ function commit(doc: { type: string }): Hex {
 }
 
 /** serviceVersionHash: the immutable identity of a published provider service version. */
-export function serviceVersionHash(manifest: ServiceManifest): Hex {
+export function serviceVersionHash(manifest: ServiceManifest | ServiceManifestV2): Hex {
   return commit(manifest);
 }
 
 /** termsHash: binds every agreement field, including the ones that do not appear in the Quote struct. */
-export function termsHash(agreement: Agreement): Hex {
+export function termsHash(agreement: AnyAgreement): Hex {
   return commit(agreement);
 }
 
 /** evidenceHash: the provider's on-chain evidence commitment. */
-export function evidenceHash(manifest: EvidenceManifest): Hex {
+export function evidenceHash(manifest: EvidenceManifest | EvidenceManifestV2): Hex {
   return commit(manifest);
 }
 
 /** reasonHash: commits the full off-chain verdict record behind an on-chain ACCEPT or REJECT. */
-export function reasonHash(record: VerdictRecord): Hex {
+export function reasonHash(record: VerdictRecord | VerdictRecordV2): Hex {
   return commit(record);
+}
+
+/**
+ * profileVersionHash: the immutable identity of a published evaluation profile version (ADR-010 §5). An
+ * agreement names it, and only that exact version may evaluate the job.
+ */
+export function profileVersionHash(profile: ProfileVersionDocument): Hex {
+  return commit(profile);
+}
+
+/** Identity of a reviewed category definition (registry integrity; not used on-chain). */
+export function categoryHash(category: CategoryDefinition): Hex {
+  return commit(category);
 }
 
 /**
