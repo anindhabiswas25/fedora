@@ -53,6 +53,9 @@ importers:
       '@fedora/schemas':
         specifier: workspace:*
         version: link:../../packages/schemas
+      '@fedora/telemetry':
+        specifier: workspace:*
+        version: link:../../packages/telemetry
       ajv:
         specifier: 8.20.0
         version: 8.20.0
@@ -156,6 +159,9 @@ importers:
       '@fedora/staging-app':
         specifier: workspace:*
         version: link:../../fixtures/staging-app
+      '@fedora/telemetry':
+        specifier: workspace:*
+        version: link:../../packages/telemetry
       bullmq:
         specifier: 6.7.10
         version: 6.7.10(ioredis@6.1.1)
@@ -199,9 +205,15 @@ importers:
       '@fedora/api':
         specifier: workspace:*
         version: link:../api
+      '@fedora/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@fedora/qday':
         specifier: workspace:*
         version: link:../../packages/qday
+      '@fedora/telemetry':
+        specifier: workspace:*
+        version: link:../../packages/telemetry
       viem:
         specifier: 2.58.8
         version: 2.58.8(typescript@7.0.2)(zod@4.6.7)
@@ -244,6 +256,9 @@ importers:
       '@fedora/schemas':
         specifier: workspace:*
         version: link:../../packages/schemas
+      '@fedora/telemetry':
+        specifier: workspace:*
+        version: link:../../packages/telemetry
       bullmq:
         specifier: 6.7.10
         version: 6.7.10(ioredis@6.1.1)
@@ -727,6 +742,30 @@ importers:
         specifier: 3.0.1
         version: 3.0.1(ajv@8.20.0)
 
+  packages/telemetry:
+    dependencies:
+      '@opentelemetry/api':
+        specifier: 1.10.0
+        version: 1.10.0
+      '@opentelemetry/context-async-hooks':
+        specifier: 3.1.2
+        version: 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/exporter-metrics-otlp-http':
+        specifier: 0.302.0
+        version: 0.302.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/exporter-trace-otlp-http':
+        specifier: 0.302.0
+        version: 0.302.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/resources':
+        specifier: 3.1.2
+        version: 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics':
+        specifier: 3.1.2
+        version: 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace':
+        specifier: 3.1.2
+        version: 3.1.2(@opentelemetry/api@1.10.0)
+
   packages/test-fixtures:
     dependencies:
       '@fedora/domain':
@@ -961,6 +1000,70 @@ packages:
   '@opentelemetry/api@1.10.0':
     resolution: {integrity: sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ==}
     engines: {node: '>=8.0.0'}
+
+  '@opentelemetry/context-async-hooks@3.1.2':
+    resolution: {integrity: sha512-2TDXgwntFgi+A3/7eu7IBhBuxtyFSKiId+piSBGv6+MYxx1qMMYRslf2iwl8CiT0hOHnzo8XU9WeDI4xOxkgeg==}
+    engines: {node: '>=22.15.0'}
+    peerDependencies:
+      '@opentelemetry/api': '>=1.0.0 <1.11.0'
+
+  '@opentelemetry/core@3.1.2':
+    resolution: {integrity: sha512-Vbur9GXZq8dev/3urTac9519yJjQohCOyWBl1F2wF8oLvBmHo13QYL5VmBJUaU2GVyoGzYwv/tupCv/34s79OQ==}
+    engines: {node: '>=22.15.0'}
+    peerDependencies:
+      '@opentelemetry/api': '>=1.10.0 <1.11.0'
+
+  '@opentelemetry/exporter-metrics-otlp-http@0.302.0':
+    resolution: {integrity: sha512-S8nvqhgAz01pMvpVEAiRnA71ca6Q+jLEtURBRIJ65QfAHylK1cFatpKxeCUleyaG9aYUkCMNDmyI2vqB5jb9oA==}
+    engines: {node: '>=22.15.0'}
+    peerDependencies:
+      '@opentelemetry/api': ^1.10.0
+
+  '@opentelemetry/exporter-trace-otlp-http@0.302.0':
+    resolution: {integrity: sha512-JIhzcga7ERPg6mi2sV9adK8/QcGitnk8Of7HQMbAnKw4KsDJNOgCtpumSUKKVqbRDsmmGvuKtXVhUh9erdIJWw==}
+    engines: {node: '>=22.15.0'}
+    peerDependencies:
+      '@opentelemetry/api': ^1.10.0
+
+  '@opentelemetry/otlp-exporter-base@0.302.0':
+    resolution: {integrity: sha512-gZhzzeTkN5wc1yPclYCoRcPkqN9ro9ZBP/2GzfVSX3OR5LqmqurnfGCOPLiaPEPxQc3RkMlBQ8vhgDmhVT9SHA==}
+    engines: {node: '>=22.15.0'}
+    peerDependencies:
+      '@opentelemetry/api': ^1.10.0
+
+  '@opentelemetry/otlp-transformer@0.302.0':
+    resolution: {integrity: sha512-xla6PaPPlqqAGeHWv7c+J1Rk94fgaXynBTbDLnahzoVknyJO12wZ3Kd31+9qHkhefv+bZxjuwOwUFVFutfUPKw==}
+    engines: {node: '>=22.15.0'}
+    peerDependencies:
+      '@opentelemetry/api': '>=1.10.0 <1.11.0'
+
+  '@opentelemetry/resources@3.1.2':
+    resolution: {integrity: sha512-/ac9vd4ociBgZmFSJp/p6E5FR3FAf2/q0wHpybVZnw7o6Xm4HVNh83HUxvq8LzDftqREtMO8bkyl3bou6Hayiw==}
+    engines: {node: '>=22.15.0'}
+    peerDependencies:
+      '@opentelemetry/api': '>=1.10.0 <1.11.0'
+
+  '@opentelemetry/sdk-logs@3.1.2':
+    resolution: {integrity: sha512-7v4vYf/zjc/FH42IhkDoc+cEkAGkkH+40TqOwPoA7zmWxYHFTXe4ForjdiI4jHT84SKoeIOhHLOh2HRVMhs2Ug==}
+    engines: {node: '>=22.15.0'}
+    peerDependencies:
+      '@opentelemetry/api': '>=1.10.0 <1.11.0'
+
+  '@opentelemetry/sdk-metrics@3.1.2':
+    resolution: {integrity: sha512-YtvERiB1MNAU3KXe0f5MEW1ShaVZz4avY8ugM0Tp2BQQ1H1MCMLy4cPmCig48mCsArrsxDxKkASZAw+vTHkGxQ==}
+    engines: {node: '>=22.15.0'}
+    peerDependencies:
+      '@opentelemetry/api': '>=1.10.0 <1.11.0'
+
+  '@opentelemetry/sdk-trace@3.1.2':
+    resolution: {integrity: sha512-zRZ9ECT3aZnBlVW9cuvnHJzs1Vl6nMT3PeeJLzRapCrOJ/Y/MPkkSV0FYu/P3mXSmtf8MSWTxUiwLPppCiJscg==}
+    engines: {node: '>=22.15.0'}
+    peerDependencies:
+      '@opentelemetry/api': '>=1.10.0 <1.11.0'
+
+  '@opentelemetry/semantic-conventions@1.45.0':
+    resolution: {integrity: sha512-aOP45mbcOKbQVvFWfQmgoOPT8R2iwbbbgl83k4CujGV9BrJhFr3qG55MFpwFs4YLabpuW3HhzUY9eQxPlDqaZw==}
+    engines: {node: '>=14'}
 
   '@openzeppelin/contracts@5.6.1':
     resolution: {integrity: sha512-Ly6SlsVJ3mj+b18W3R8gNufB7dTICT105fJhodGAGgyC2oqnBAhqSiNDJ8V8DLY05cCz81GLI0CU5vNYA1EC/w==}
@@ -2271,6 +2374,73 @@ snapshots:
   '@noble/hashes@1.8.0': {}
 
   '@opentelemetry/api@1.10.0': {}
+
+  '@opentelemetry/context-async-hooks@3.1.2(@opentelemetry/api@1.10.0)':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+
+  '@opentelemetry/core@3.1.2(@opentelemetry/api@1.10.0)':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/semantic-conventions': 1.45.0
+
+  '@opentelemetry/exporter-metrics-otlp-http@0.302.0(@opentelemetry/api@1.10.0)':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/core': 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/otlp-exporter-base': 0.302.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/otlp-transformer': 0.302.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics': 3.1.2(@opentelemetry/api@1.10.0)
+
+  '@opentelemetry/exporter-trace-otlp-http@0.302.0(@opentelemetry/api@1.10.0)':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/otlp-exporter-base': 0.302.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/otlp-transformer': 0.302.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace': 3.1.2(@opentelemetry/api@1.10.0)
+
+  '@opentelemetry/otlp-exporter-base@0.302.0(@opentelemetry/api@1.10.0)':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/core': 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/otlp-transformer': 0.302.0(@opentelemetry/api@1.10.0)
+
+  '@opentelemetry/otlp-transformer@0.302.0(@opentelemetry/api@1.10.0)':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/core': 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/resources': 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-logs': 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics': 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace': 3.1.2(@opentelemetry/api@1.10.0)
+
+  '@opentelemetry/resources@3.1.2(@opentelemetry/api@1.10.0)':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/core': 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/semantic-conventions': 1.45.0
+
+  '@opentelemetry/sdk-logs@3.1.2(@opentelemetry/api@1.10.0)':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/core': 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/resources': 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/semantic-conventions': 1.45.0
+
+  '@opentelemetry/sdk-metrics@3.1.2(@opentelemetry/api@1.10.0)':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/core': 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/resources': 3.1.2(@opentelemetry/api@1.10.0)
+
+  '@opentelemetry/sdk-trace@3.1.2(@opentelemetry/api@1.10.0)':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/core': 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/resources': 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/semantic-conventions': 1.45.0
+
+  '@opentelemetry/semantic-conventions@1.45.0': {}
 
   '@openzeppelin/contracts@5.6.1': {}
 

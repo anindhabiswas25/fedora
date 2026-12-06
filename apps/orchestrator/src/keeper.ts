@@ -1,6 +1,7 @@
 import { audit } from "@fedora/api/audit";
 import type { Sql } from "@fedora/api/db";
 import { jobEscrowAbi } from "@fedora/qday";
+import { annotate, count, withSpan } from "@fedora/telemetry";
 import {
   type Account,
   type Address,
@@ -63,6 +64,23 @@ export function createKeeper(opts: KeeperOptions) {
     call: { functionName: "settle" | "expire" | "claim"; args: readonly unknown[] },
     beneficiary: string | null = null,
   ): Promise<Hex | null> {
+    return withSpan(
+      `keeper.${action}`,
+      {
+        "fedora.job_row_id": jobRowId,
+        "fedora.job_id": call.args[0] as string,
+        "fedora.tx_action": action,
+      },
+      () => sendUntraced(jobRowId, action, call, beneficiary),
+    );
+  }
+
+  async function sendUntraced(
+    jobRowId: string,
+    action: "settle" | "expire" | "claim",
+    call: { functionName: "settle" | "expire" | "claim"; args: readonly unknown[] },
+    beneficiary: string | null,
+  ): Promise<Hex | null> {
     try {
       const { request } = await client.simulateContract({
         address: escrow,
@@ -72,6 +90,7 @@ export function createKeeper(opts: KeeperOptions) {
         account: opts.account,
       } as never);
       const hash = await wallet.writeContract(request as never);
+      annotate({ "fedora.tx_hash": hash });
       const [row] = await sql<{ id: string }[]>`
         INSERT INTO keeper_txs (job_row_id, action, beneficiary, tx_hash, status)
         VALUES (${jobRowId}, ${action}, ${beneficiary}, ${hash.toLowerCase()}, 'SENT') RETURNING id::text`;
@@ -81,10 +100,15 @@ export function createKeeper(opts: KeeperOptions) {
       });
       await sql`UPDATE keeper_txs SET status = ${receipt.status === "success" ? "MINED" : "REVERTED"}, updated_at = now()
                  WHERE id = ${row!.id}`;
+      annotate({ "fedora.status": receipt.status });
+      if (receipt.status !== "success")
+        count("fedora.keeper.tx_failures", { "fedora.tx_action": action });
+      else if (action === "claim") count("fedora.claims.paid");
       log(`${action} sent`, { jobRowId, hash, status: receipt.status });
       return hash;
     } catch (e) {
       // Simulation failures mean the chain state does not allow the call (already done, not yet due).
+      annotate({ "fedora.status": "SKIPPED", "fedora.reason": (e as Error).name });
       log(`${action} skipped`, { jobRowId, reason: (e as Error).name });
       return null;
     }

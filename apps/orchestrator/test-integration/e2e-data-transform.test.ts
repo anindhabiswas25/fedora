@@ -16,7 +16,14 @@ import { isHireableStatus } from "../../../packages/domain/src/index.ts";
 import { profileRefOf } from "../../../packages/plugin-sdk/src/index.ts";
 import { createProvider } from "../../../packages/provider-sdk-ts/src/index.ts";
 import type { Stack } from "../../api/test-integration/harness.ts";
-import { onboardProvider, type Platform, setupCustomer, startPlatform } from "./platform.ts";
+import { buildAuditExport } from "../../indexer/src/index.ts";
+import {
+  CONFIRMATIONS,
+  onboardProvider,
+  type Platform,
+  setupCustomer,
+  startPlatform,
+} from "./platform.ts";
 
 /** Categories the reviewed catalog seeds as hireable (from their own evidence), sorted. */
 const SEEDED_HIREABLE = CATEGORY_CATALOG.filter((e) => isHireableStatus(e.initialStatus))
@@ -315,5 +322,34 @@ describe("D-02: a delivery that drops a row is rejected on chain", () => {
     // The worker was not paid; the vault got back everything except the evaluator fee.
     expect(await balance(s.accounts.providerP.address)).toBe(providerBefore);
     expect(vaultBefore - (await balance(st.vault))).toBe(250_000n);
+  });
+});
+
+describe("Step 16: the audit export reconciles a v2 accept and a reject with refund", () => {
+  it("matches every transfer and claim; the reject refunds the vault and pays the evaluator", async () => {
+    await P.mine();
+    await P.indexer.catchUp();
+    const { doc } = await buildAuditExport({
+      sql: s.sql,
+      client: s.publicClient,
+      chainId: 31337,
+      escrow: s.escrow,
+      fromBlock: P.startBlock,
+      confirmations: CONFIRMATIONS,
+    });
+    expect(doc.discrepancies).toEqual([]);
+    expect(doc.ok).toBe(true);
+    expect(doc.jobs.map((j) => j.settlement).sort()).toEqual(["PAID_OUT", "REJECTED_REFUND"]);
+    const rejected = doc.jobs.find((j) => j.status === "REJECTED")!;
+    const evaluatorFee = BigInt(rejected.fees.evaluator);
+    expect(rejected.refunded).toBe((BigInt(rejected.fees.total) - evaluatorFee).toString());
+    expect(rejected.claims.map((c) => [c.beneficiary, c.paid]).sort()).toEqual(
+      [
+        [st.vault.toLowerCase(), rejected.refunded],
+        [rejected.evaluator, evaluatorFee.toString()],
+      ].sort(),
+    );
+    expect(doc.totals.totalLiabilities).toBe("0");
+    expect(doc.totals.fundedIn).toBe(doc.totals.paidOut);
   });
 });

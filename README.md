@@ -1,50 +1,74 @@
 # Fedora (working name)
 
-**Fedora is an open, governed AI-service marketplace and commerce infrastructure.** Independent providers
-publish versioned capabilities; customers purchase them under explicit scope, budget and acceptance policies;
-evidence and suitable evaluators determine delivery; QDay settles the resulting financial obligations. API
-testing is one reference capability among many.
+**Fedora is a horizontal B2B commerce and assurance infrastructure and marketplace for independent AI
+services.** Businesses, humans and buyer agents discover, qualify, purchase and verify services from
+independent providers under explicit authority and commercial agreements, with QDay stablecoin settlement.
+API testing (`software.api`) was the first reference service; it is not the platform's boundary.
 
 *Developers build intelligence. Humans retain authority. Fedora establishes accountability. QDay settles value.*
 
-> Status: **the v1 platform (F0) is complete on a local chain (one `docker compose up`) and deployed and run
-> end to end on QDay Aevum testnet (`docs/aevum-deployment.md`); testnet only; unaudited.** The horizontal
-> platform (PRD v2) is being built step by step: `docs/PLAN-v2-platform.md`. Release notes:
-> `docs/step-1-foundations.md` to `docs/step-8-launch.md` (F0) and `docs/release-evidence/` (v2).
-> "Fedora" is a working name and is not affiliated with Red Hat or the Fedora Project (see NOTICE).
+> Status: **testnet only, unaudited, not for real funds.** The v1 platform (F0) runs locally with one
+> `docker compose up` and is deployed on QDay Aevum testnet (`docs/aevum-deployment.md`). All 16 steps of the
+> horizontal platform plan (`docs/PLAN-v2-platform.md`) are built; the release report is
+> `docs/release-evidence/step-16-release.md`. "Fedora" is a working name and is not affiliated with Red Hat
+> or the Fedora Project (see NOTICE).
 
 ## Capability status
 
-Only what has a working provider, an independent verifier and passing end-to-end tests is listed as active.
-Everything else is planned, not available.
+From the generated catalog (`docs/capability-catalog.md`, `pnpm catalog:generate`). A label comes only
+from recorded evidence: `TESTED_LOCAL` means end-to-end tests on a private chain, `TESTED_AEVUM` means
+real jobs settled on Aevum testnet, `ACTIVE_TESTNET` means activated there. None of it is production.
 
-| Category | Reference service | Profile | Status |
-| --- | --- | --- | --- |
-| `software.api` | API schema and assertion validation | `api-replay-v1` | **active (testnet)**: devnet demo and a live Aevum run |
-| `data.transform`, `compute.batch`, `data.retrieve` | data normalization, bounded computation, data procurement | planned | planned (plan steps 6–7) |
-| `software.browser`, `software.code`, `ai.assessment` | release QA, code validation, agent assessment | planned | planned (step 8) |
-| `research.report`, `documents.extract` | evidence-backed research, document extraction | planned | planned (step 9) |
-| `operations.monitor`, `operations.workflow`, `content.generate` | recurring checks, workflows, reviewed content | planned | planned (step 11) |
-| `enterprise.private` | customer-hosted private services | planned | planned (steps 13–14) |
+| Category | Profile | Label |
+| --- | --- | --- |
+| `software.api` | `api-replay-v1` | **ACTIVE_TESTNET** |
+| `data.transform` | `data-transform-v1` | **TESTED_AEVUM** |
+| `compute.batch` | `compute-replay-v1` | **TESTED_AEVUM** |
+| `data.retrieve` | `data-provenance-v1` | **TESTED_AEVUM** |
+| `software.browser` | `browser-replay-v1` | TESTED_LOCAL |
+| `ai.assessment` | `agent-benchmark-v1` | TESTED_LOCAL |
+| `research.report` | `research-source-v1` (human review) | TESTED_LOCAL |
+| `documents.extract` | `document-grounding-v1` (human escalation) | TESTED_LOCAL |
+| `content.generate` | `human-review-v1` (human review) | TESTED_LOCAL |
+| `operations.monitor` | `monitor-check-v1` | TESTED_LOCAL |
+| `enterprise.private` | `tenant-policy-v1` (customer gateway) | TESTED_LOCAL |
+| `software.code` | `code-test-v1` | IMPLEMENTED: not hireable until a sandbox security review (ADR-011) |
+| `operations.workflow` | none | PLANNED: workflows are a platform feature (ADR-014) |
+
+Every category still lacks an independent security audit, a legal review and an independent external
+provider; the reference providers are first-party.
 
 ## What is here
 
 ```text
 apps/
-  api/             control plane: Fastify /v1 API (identity, registry, targets, mandates, quotes, audit)
+  api/             control plane: Fastify /v1 and /v2 API (identity, registry, catalog, quotes, jobs,
+                   reviews, schedules, workflows, enterprise governance, leases, evaluator network)
+  gateway/         customer gateway: outbound-only, local policy, redacted evidence (enterprise.private)
+  mcp/             MCP adapter exposing the scoped buyer tools
   evaluator/       verdicts (integrity, scope, completeness, drift, replay), signing, gold-case
                    qualification on the provider's own worker (trials) and Agent Passport; queue worker
-  indexer/         confirmed-depth JobEscrow event indexer with reorg rollback
+  indexer/         confirmed-depth JobEscrow event indexer with reorg rollback; the audit export that
+                   reconciles the database with the chain (`pnpm audit:export`)
   orchestrator/    transactional outbox → BullMQ, inbox dedupe, dead letters, deadline keeper
   signer/          scoped signer: holds only the agent key, sends only checked fundJob calls
   cli/             `fedora` command line: register, qualify, principal, org, target, mandate, quote,
                    fund, receipt, expire, agent
+categories/        one profile plugin per category: schemas, gold set, verifier (software-api, data-transform,
+                   compute-batch, data-retrieve, software-browser, software-code, ai-assessment,
+                   research-report, documents-extract, content-generate, operations-monitor,
+                   enterprise-private)
 providers/
   external-example/  a provider built only on the public API and viem (no @fedora packages)
   reference-api/     first-party api-replay-v1 worker (pinned suites, constrained client)
 fixtures/
   staging-app/     deterministic test target: healthy, broken, malformed, slow, flaky, out-of-scope
 packages/
+  catalog/         the reviewed category catalog and the generated capability catalog
+  plugin-sdk/      profile plugin contract and conformance kit
+  telemetry/       OpenTelemetry setup with allowlisted correlation attributes and metrics
+  sandbox/         confinement for untrusted code (software.code)
+  provider-sdk-py/ Python provider SDK
   agent/           buyer agent: templates, strict proposals, 8-tool gateway, limits, reports
   buyer-sdk-ts/    typed buyer client; retries reuse the idempotency key
   provider-sdk-ts/ provider SDK: quotes, qualification trials, lease, independent on-chain check, upload,
@@ -55,11 +79,13 @@ packages/
   domain/          money (bigint base units), RFC 8785 JCS, ids, state machines, error codes
   schemas/         frozen JSON Schemas (v1.0) + Ajv validators + cross-field checks
   qday/            Aevum chain config, EIP-712 types, commitments (termsHash, evidenceHash, ...)
-  test-fixtures/   golden vectors shared by TypeScript and Solidity
+  test-fixtures/   golden vectors shared by TypeScript and Solidity; v1 compatibility suite; the
+                   cross-category security matrix (docs/release-evidence/security-matrix.md)
 contracts/
   src/JobEscrow.sol              shared escrow: fund, submit, settle, expire, pull-based claims
   src/FedoraVault.sol            per-owner treasury with capped agent mandates
   src/VaultFactory.sol           one CREATE2 vault per owner; the escrow's vault registry
+  src/DisputeEscrow.sol          opt-in dispute escrow v2 (ADR-006; tested on Aevum, not wired to the platform)
   src/lib/FedoraTypes.sol        frozen EIP-712 types
   test/                          unit, fuzz, invariant and golden-vector tests (T-SC01–T-SC11)
   script/                        Deploy.s.sol, Smoke.s.sol
@@ -81,11 +107,10 @@ scripts/demo.sh                  the end-to-end demo (PRD §30)
 docs/
   PRD-v2-platform.md             the horizontal platform specification (F1–F4); PRD-v1.md is the F0 baseline
   PLAN-v2-platform.md            the 16-step v2 build plan and its status
-  release-evidence/              per-step v2 evidence (F0-baseline.md first)
+  release-evidence/              per-step v2 evidence (F0-baseline.md first; step-16-release.md last)
+  capability-catalog.md          generated capability catalog with evidence and missing gates
   openapi.yaml                   generated OpenAPI 3.1 for the /v1 API
-  adr/                           001 escrow, 002 identity, 003 canonicalization,
-                                 004 evaluation thresholds, 005 finality, 009 qualification trials,
-                                 010 horizontal expansion (006–008 are reserved by the PRD for later gates)
+  adr/                           001–006 and 009–017 (007 commercial model and 008 name clearance are open founder decisions)
   aevum-deployment.md            the live testnet deployment: addresses, transactions, runs
   provider-guide.md              register, qualify on your own worker, quote, run jobs, get paid
   test-report.md                 every suite, what it proves, and the latest results
@@ -125,7 +150,8 @@ Needs Node 24+, pnpm 11 and Foundry 1.8+.
 ```bash
 git submodule update --init --recursive
 pnpm install --frozen-lockfile
-pnpm check       # lint, typecheck, unit tests, vector drift check, forge test
+pnpm check       # lint, typecheck, unit tests (incl. catalog and security-matrix drift), vectors, forge,
+                 # opcodes, ABI and OpenAPI drift
 pnpm preflight   # read-only checks against QDay Aevum (chain 44005, tUSD8)
 pnpm contracts:rehearse   # full deploy + smoke jobs on a fork of live Aevum
 

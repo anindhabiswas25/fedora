@@ -2,6 +2,7 @@ import { audit, outbox } from "@fedora/api/audit";
 import type { Db, Sql } from "@fedora/api/db";
 import { ensureJobRow, JOB_COLUMNS, type JobRow, jobAgreement } from "@fedora/api/jobs";
 import { jobEscrowAbi } from "@fedora/qday";
+import { annotate, count, observe, withSpan } from "@fedora/telemetry";
 import { type AbiEvent, type Address, type Hex, type PublicClient, toEventSelector } from "viem";
 import {
   deriveJob,
@@ -138,6 +139,7 @@ export function createIndexer(opts: IndexerOptions) {
         metadata: { forkBlock: fork.toString(), orphanedEvents: affected.length },
       });
     });
+    count("fedora.chain.reorgs");
     log("reorg: rolled back", { fork: fork.toString() });
   }
 
@@ -220,7 +222,19 @@ export function createIndexer(opts: IndexerOptions) {
   }
 
   /** Re-derives one job from its canonical events and records what changed (in the caller's transaction). */
-  async function projectJob(tx: Db, chainJobId: string, correlationId: string): Promise<void> {
+  function projectJob(tx: Db, chainJobId: string, correlationId: string): Promise<void> {
+    return withSpan(
+      "indexer.project_job",
+      { "fedora.job_id": chainJobId, "fedora.correlation_id": correlationId },
+      () => projectJobUntraced(tx, chainJobId, correlationId),
+    );
+  }
+
+  async function projectJobUntraced(
+    tx: Db,
+    chainJobId: string,
+    correlationId: string,
+  ): Promise<void> {
     const job = await ensureJobRow(tx, chainJobId);
     if (!job) return; // not a job of this platform
     const [locked] = await tx<
@@ -253,6 +267,16 @@ export function createIndexer(opts: IndexerOptions) {
       provider: agreement.provider,
     });
 
+    annotate({
+      "fedora.job_row_id": old.id,
+      "fedora.quote_id": old.quote_id,
+      "fedora.status": p.status,
+      "fedora.tx_hash": p.finalTx ?? p.evidenceTx ?? p.fundedTx,
+    });
+    if (old.status === "FUNDING_PENDING" && p.status !== "FUNDING_PENDING" && p.fundedAt !== null) {
+      // From the funding block's time to the moment this platform treats it as confirmed.
+      observe("fedora.chain.confirmation_delay", Date.now() / 1000 - Number(p.fundedAt));
+    }
     const regressed = RANK[p.status] < RANK[old.status];
     const fundingLost = regressed && p.status === "FUNDING_PENDING";
     const dispatch = fundingLost ? "STOPPED" : old.dispatch;

@@ -35,7 +35,10 @@
     "demo:step3": "node apps/api/src/cli/demo-localnet.ts",
     "fixture:start": "pnpm --filter @fedora/staging-app start",
     "qualify": "pnpm --filter @fedora/evaluator qualify",
-    "fedora": "node apps/cli/bin/fedora.ts"
+    "fedora": "node apps/cli/bin/fedora.ts",
+    "audit:export": "pnpm --filter @fedora/indexer audit-export",
+    "catalog:generate": "node packages/catalog/src/generate.ts",
+    "security:matrix": "node packages/test-fixtures/src/security-matrix-render.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",

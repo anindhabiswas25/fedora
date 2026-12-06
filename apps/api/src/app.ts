@@ -3,6 +3,7 @@ import swagger from "@fastify/swagger";
 import { REVIEWED_PROFILES } from "@fedora/catalog";
 import { canonicalize, FedoraError, isV1ErrorCode, ulid, v1ErrorCode } from "@fedora/domain";
 import { ProfileRegistry } from "@fedora/plugin-sdk";
+import { type FedoraAttributes, type Span, safeAttributes, startSpan } from "@fedora/telemetry";
 import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import { ArtifactVault, fsBlobStore } from "./artifacts.ts";
 import { audit } from "./audit.ts";
@@ -123,6 +124,43 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   app.decorateRequest("principal", null);
   app.decorateRequest("tenant", null);
   app.decorateRequest("idempotency", null);
+
+  // Plan Step 16: one span per request, correlated by request id and by the ids in its path and answer.
+  app.addHook("onRequest", async (req) => {
+    requestSpans.set(
+      req,
+      startSpan(`${req.method} ${req.routeOptions.url ?? "unmatched"}`, {
+        "http.request.method": req.method,
+        "http.route": req.routeOptions.url ?? "unmatched",
+        "fedora.correlation_id": req.id,
+        ...idAttributes((req.params ?? {}) as Record<string, unknown>),
+      }),
+    );
+  });
+  app.addHook("onSend", async (req, reply, payload) => {
+    const span = requestSpans.get(req);
+    if (span && typeof payload === "string" && payload.length < 65_536 && payload.startsWith("{")) {
+      try {
+        span.setAttributes(safeAttributes(idAttributes(JSON.parse(payload))));
+      } catch {
+        // not JSON: nothing to correlate
+      }
+    }
+    return payload;
+  });
+  app.addHook("onResponse", async (req, reply) => {
+    const span = requestSpans.get(req);
+    if (!span) return;
+    requestSpans.delete(req);
+    span.setAttributes(
+      safeAttributes({
+        "http.response.status_code": reply.statusCode,
+        "fedora.org_id": req.tenant?.orgId ?? null,
+      }),
+    );
+    if (reply.statusCode >= 500) span.setStatus({ code: 2 });
+    span.end();
+  });
 
   app.addHook("onRequest", async (req, reply) => {
     reply.header("x-request-id", req.id);
@@ -348,6 +386,21 @@ async function auditNotVisible(sql: Sql, req: FastifyRequest): Promise<void> {
     // The denial itself must still be answered; a failed audit write is an operational alert.
     req.log.error({ err: e }, "audit write failed for a denied access");
   }
+}
+
+const requestSpans = new WeakMap<FastifyRequest, Span>();
+
+/** Path parameters and top-level answer fields that name a correlated object, as span attributes. */
+function idAttributes(o: Record<string, unknown>): FedoraAttributes {
+  const pick = (k: string) => (typeof o[k] === "string" ? (o[k] as string) : null);
+  return {
+    "fedora.job_id": pick("jobId"),
+    "fedora.quote_id": pick("quoteId"),
+    "fedora.intent_id": pick("intentId"),
+    "fedora.execution_id": pick("attemptId") ?? pick("executionId"),
+    "fedora.tx_hash": pick("txHash"),
+    "fedora.category_id": pick("categoryId"),
+  };
 }
 
 /** Correlation ID for audit/outbox rows: the request ID. */

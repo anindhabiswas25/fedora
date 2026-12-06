@@ -1,6 +1,10 @@
 import { connect } from "@fedora/api/db";
+import { startTelemetry } from "@fedora/telemetry";
 import { createPublicClient, http, isAddress, type PublicClient } from "viem";
 import { createIndexer } from "../indexer.ts";
+
+// OpenTelemetry (plan Step 16): exports only when OTEL_EXPORTER_OTLP_ENDPOINT is set.
+startTelemetry({ service: "fedora-indexer" });
 
 /**
  * Indexer process (PRD §23). Env: DATABASE_URL, QDAY_RPC_URL, CHAIN_ID, ESCROW_ADDRESS,

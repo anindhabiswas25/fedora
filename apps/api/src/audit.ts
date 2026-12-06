@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { canonicalize, newId } from "@fedora/domain";
 import type { EventType } from "@fedora/schemas";
+import { count } from "@fedora/telemetry";
 import type { Db, Sql } from "./db.ts";
 
 /**
@@ -60,6 +61,7 @@ export async function recordDenial(
   sql: Sql,
   e: Omit<AuditEntry, "decision"> & { reason: string },
 ): Promise<void> {
+  count("fedora.policy.denials", { "fedora.reason": e.reason });
   await sql.begin(async (tx) => {
     await audit(tx, { ...e, decision: "DENY" });
     await outbox(tx, {

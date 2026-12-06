@@ -1,6 +1,7 @@
 import { audit, outbox } from "@fedora/api/audit";
 import type { Sql, Tx } from "@fedora/api/db";
 import { validate } from "@fedora/schemas";
+import { observe, withSpan } from "@fedora/telemetry";
 import { type ConnectionOptions, type Job, Queue, Worker } from "bullmq";
 
 /**
@@ -129,6 +130,23 @@ export type Handler = (e: EventEnvelope, tx: Tx) => Promise<void>;
  * that did complete) is a no-op.
  */
 export async function consumeOnce(sql: Sql, consumer: string, e: EventEnvelope, handler: Handler) {
+  const p = e.payload;
+  const attrs = {
+    "fedora.event_type": e.type,
+    "fedora.correlation_id": e.correlationId,
+    "fedora.job_id": e.jobId ?? null,
+    "fedora.job_row_id": typeof p.jobRowId === "string" ? p.jobRowId : null,
+    "fedora.quote_id": typeof p.quoteId === "string" ? p.quoteId : null,
+    "fedora.execution_id": e.attemptId ?? null,
+    "fedora.tx_hash": typeof p.txHash === "string" ? p.txHash : null,
+  };
+  observe("fedora.queue.lag", (Date.now() - Date.parse(e.occurredAt)) / 1000, {
+    "fedora.event_type": e.type,
+  });
+  return withSpan(`consume ${e.type}`, attrs, () => consumeUntraced(sql, consumer, e, handler));
+}
+
+async function consumeUntraced(sql: Sql, consumer: string, e: EventEnvelope, handler: Handler) {
   return sql.begin(async (tx) => {
     const fresh = await tx`INSERT INTO inbox (consumer, event_id) VALUES (${consumer}, ${e.eventId})
                            ON CONFLICT DO NOTHING RETURNING event_id`;

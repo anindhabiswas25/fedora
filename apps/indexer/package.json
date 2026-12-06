@@ -7,11 +7,14 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "start": "node src/cli/run.ts"
+    "start": "node src/cli/run.ts",
+    "audit-export": "node src/cli/audit-export.ts"
   },
   "dependencies": {
     "@fedora/api": "workspace:*",
+    "@fedora/domain": "workspace:*",
     "@fedora/qday": "workspace:*",
+    "@fedora/telemetry": "workspace:*",
     "viem": "2.58.8"
   }
 }

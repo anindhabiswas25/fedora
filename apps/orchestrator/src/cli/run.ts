@@ -1,10 +1,14 @@
 import { connect } from "@fedora/api/db";
+import { startTelemetry } from "@fedora/telemetry";
 import { createPublicClient, type Hex, http, isAddress, type PublicClient } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { createDispatcher, createEventConsumer } from "../events.ts";
 import { createHandlers } from "../handlers.ts";
 import { createKeeper } from "../keeper.ts";
 import { redisConnection } from "../redis.ts";
+
+// OpenTelemetry (plan Step 16): exports only when OTEL_EXPORTER_OTLP_ENDPOINT is set.
+startTelemetry({ service: "fedora-orchestrator" });
 
 /**
  * Orchestrator process: outbox dispatcher, event consumers and the deadline keeper.

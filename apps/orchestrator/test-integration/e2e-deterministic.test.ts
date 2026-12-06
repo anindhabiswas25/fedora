@@ -1,9 +1,20 @@
 import { execFile } from "node:child_process";
 import path from "node:path";
 import { canonicalize } from "@fedora/domain";
-import { serviceVersionHash } from "@fedora/qday";
+import {
+  fedoraVaultAbi,
+  quoteFromAgreement,
+  quoteTypedData,
+  serviceVersionHash,
+} from "@fedora/qday";
 import type { Intent, ProfileVersionDocument, ServiceManifestV2 } from "@fedora/schemas";
-import { type Address, erc20Abi, type Hex } from "viem";
+import {
+  type Address,
+  type BaseError,
+  ContractFunctionRevertedError,
+  erc20Abi,
+  type Hex,
+} from "viem";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   COMPUTE_REPLAY_V1,
@@ -42,6 +53,9 @@ const st = {} as {
   providerId: string;
   agentToken: string;
   mandateId: Hex;
+  /** The first mandate: approves compute.batch only. */
+  computeOnlyMandateId: Hex;
+  ownerToken: string;
   vault: Address;
   sp: { principalId: string; clientSecret: string };
   compute: { svId: string; svHash: Hex };
@@ -268,6 +282,8 @@ beforeAll(async () => {
   });
   st.agentToken = cust.agent.token;
   st.vault = cust.vault;
+  st.computeOnlyMandateId = cust.mandateId;
+  st.ownerToken = cust.ownerToken;
   // One mandate cannot name a version created later, so the customer approves both through a second one.
   const prep = await P.call("POST", "/v1/mandates/prepare", {
     token: cust.ownerToken,
@@ -437,5 +453,149 @@ describe("D-03: data.retrieve", () => {
       deliveryVerdict: "REJECT",
       reasonCode: "STALE_DATA",
     });
+  });
+});
+
+/**
+ * Plan Step 16, cross-category security (PRD v2 §23 "agent tries spending across categories: same vault
+ * caps; category permission not implied by another service approval"). The vault knows service versions,
+ * not categories, so approving one category's service grants nothing in another, and one gross cap
+ * covers every category the mandate allows. Each case is checked at the API and again on chain with a
+ * correctly signed quote, so the API is not the only guard.
+ */
+describe("cross-category spending: one category's approval implies nothing; one cap covers all", () => {
+  const retrieveInput = () => ({
+    ...EU_PRICES,
+    sources: [
+      {
+        sourceId: "acme-prices",
+        baseUrl: source.url,
+        license: "synthetic",
+        sourceKey: source.address,
+      },
+    ],
+  });
+
+  /**
+   * A provider-signed retrieve quote re-pointed at `mandateId` and sent straight to the vault, bypassing
+   * the API. Returns the vault's revert error name, or "FUNDED".
+   */
+  async function fundOnChainUnder(mandateId: Hex): Promise<string> {
+    const q = await P.call("POST", "/v2/quotes", {
+      token: st.agentToken,
+      body: intent(
+        "data.retrieve",
+        ["data.retrieve"],
+        "data-provenance-v1",
+        st.retrieve.svId,
+        retrieveInput(),
+      ),
+    });
+    expect(q.status, JSON.stringify(q.body)).toBe(202);
+    const quote = { ...quoteFromAgreement(q.body.agreement), mandateId };
+    const signature = await s.accounts.providerP.signTypedData!(
+      quoteTypedData(31337, quote) as never,
+    );
+    try {
+      await s.publicClient.simulateContract({
+        address: st.vault,
+        abi: fedoraVaultAbi,
+        functionName: "fundJob",
+        args: [quote, signature],
+        account: s.accounts.agentA.address,
+      } as never);
+      return "FUNDED";
+    } catch (e) {
+      const revert = (e as BaseError).walk((x) => x instanceof ContractFunctionRevertedError);
+      return (
+        (revert as ContractFunctionRevertedError | null)?.data?.errorName ?? (e as Error).message
+      );
+    }
+  }
+
+  it("a mandate approving compute.batch cannot buy data.retrieve, at the API or on chain", async () => {
+    const r = await P.call("POST", "/v2/quotes", {
+      token: st.agentToken,
+      body: {
+        ...intent(
+          "data.retrieve",
+          ["data.retrieve"],
+          "data-provenance-v1",
+          st.retrieve.svId,
+          retrieveInput(),
+        ),
+        mandateId: st.computeOnlyMandateId,
+      },
+    });
+    expect(r.status).toBe(403);
+    expect(r.body.details.reasons).toEqual(["TUPLE_NOT_APPROVED"]);
+    expect(await fundOnChainUnder(st.computeOnlyMandateId)).toBe("TupleNotAllowed");
+  });
+
+  it("one gross cap covers both categories: a compute job leaves too little for a retrieve job", async () => {
+    // Approves both services; room for one job of either category, not one of each.
+    const prep = await P.call("POST", "/v1/mandates/prepare", {
+      token: st.ownerToken,
+      body: {
+        ownerAddress: s.accounts.ownerA.address,
+        agentAddress: s.accounts.agentA.address,
+        validUntil: Math.floor(Date.now() / 1000) + 7 * 86_400,
+        maxJobDuration: 900,
+        totalCap: "1000000",
+        dailyCap: "1000000",
+        perJobCap: "700000",
+        depositBaseUnits: "0",
+        allowedServiceVersionIds: [st.compute.svId, st.retrieve.svId],
+      },
+    });
+    expect(prep.status, JSON.stringify(prep.body)).toBe(201);
+    for (const tx of prep.body.transactions) await s.send("ownerA", tx);
+    await P.call("POST", `/v1/mandates/${prep.body.id}/sync`, { token: st.ownerToken });
+    const capped = prep.body.mandateId as Hex;
+
+    const compute = intent(
+      "compute.batch",
+      ["compute.statistics", "compute.aggregate"],
+      "compute-replay-v1",
+      st.compute.svId,
+      SALES_BY_REGION,
+    );
+    const q = await P.call("POST", "/v2/quotes", {
+      token: st.agentToken,
+      body: { ...compute, mandateId: capped },
+    });
+    expect(q.status, JSON.stringify(q.body)).toBe(202);
+    await cheat(st.compute.svHash, () => {
+      throw new Error("never delivers");
+    }).signPendingQuotes();
+    const fund = await P.call("POST", "/v2/jobs/prepare", {
+      token: st.agentToken,
+      body: { quoteId: q.body.quoteId, mandateId: capped },
+    });
+    expect(fund.status, JSON.stringify(fund.body)).toBe(200);
+    await s.send("agentA", fund.body.transaction);
+    const total =
+      BigInt(q.body.agreement.price.worker) +
+      BigInt(q.body.agreement.price.evaluator) +
+      BigInt(q.body.agreement.price.platform);
+    expect(total * 2n).toBeGreaterThan(1_000_000n);
+
+    // The second category is refused by the API, and by the vault when the API is bypassed.
+    const second = await P.call("POST", "/v2/quotes", {
+      token: st.agentToken,
+      body: {
+        ...intent(
+          "data.retrieve",
+          ["data.retrieve"],
+          "data-provenance-v1",
+          st.retrieve.svId,
+          retrieveInput(),
+        ),
+        mandateId: capped,
+      },
+    });
+    expect(second.status).toBe(403);
+    expect(second.body.details.reasons).toContain("TOTAL_CAP_EXCEEDED");
+    expect(await fundOnChainUnder(capped)).toBe("TotalCapExceeded");
   });
 });

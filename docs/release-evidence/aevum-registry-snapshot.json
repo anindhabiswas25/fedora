@@ -1,0 +1,230 @@
+{
+  "type": "fedora.registry-snapshot",
+  "schemaVersion": "1.0",
+  "takenAt": "2026-12-06T21:48:51Z",
+  "chainIds": [44005],
+  "categories": [
+    {
+      "categoryId": "ai.assessment",
+      "status": "planned",
+      "evidence": null,
+      "updatedAt": "2026-12-06T10:56:43Z"
+    },
+    {
+      "categoryId": "compute.batch",
+      "status": "tested_aevum",
+      "evidence": "docs/release-evidence/step-7-deterministic.md (Aevum 44005: C-01 job 0xc2687f69\u2026a2d2 ACCEPTED, settle 0x36c7c288\u2026f34e; wrong computation job 0x5d375584\u2026863d REJECTED RESULT_MISMATCH, settle 0xc86d08a4\u2026fae9)",
+      "updatedAt": "2026-12-06T12:00:20Z"
+    },
+    {
+      "categoryId": "content.generate",
+      "status": "planned",
+      "evidence": null,
+      "updatedAt": "2026-12-06T10:56:43Z"
+    },
+    {
+      "categoryId": "data.retrieve",
+      "status": "tested_aevum",
+      "evidence": "docs/release-evidence/step-7-deterministic.md (Aevum 44005: D-03 job 0xe813d4e0\u2026f53e ACCEPTED, settle 0xc11a7c30\u2026d2a2; stale job 0x29fc55c7\u20264de4 REJECTED STALE_DATA, settle 0x6bbc2a12\u2026851f; unlicensed source refused before quoting)",
+      "updatedAt": "2026-12-06T12:00:20Z"
+    },
+    {
+      "categoryId": "data.transform",
+      "status": "tested_aevum",
+      "evidence": "docs/release-evidence/step-6-data-transform.md (Aevum 44005: D-01 job 0x29540e69\u2026ab94 ACCEPTED, settle 0xf7ea3251\u20265252; D-02 job 0xc6f12f2c\u2026da58 REJECTED ROW_CONSERVATION, settle 0xc2d18a10\u202626b1)",
+      "updatedAt": "2026-12-06T11:42:27Z"
+    },
+    {
+      "categoryId": "documents.extract",
+      "status": "planned",
+      "evidence": null,
+      "updatedAt": "2026-12-06T10:56:43Z"
+    },
+    {
+      "categoryId": "enterprise.private",
+      "status": "planned",
+      "evidence": null,
+      "updatedAt": "2026-12-06T10:56:43Z"
+    },
+    {
+      "categoryId": "operations.monitor",
+      "status": "planned",
+      "evidence": null,
+      "updatedAt": "2026-12-06T10:56:43Z"
+    },
+    {
+      "categoryId": "operations.workflow",
+      "status": "planned",
+      "evidence": null,
+      "updatedAt": "2026-12-06T10:56:43Z"
+    },
+    {
+      "categoryId": "research.report",
+      "status": "planned",
+      "evidence": null,
+      "updatedAt": "2026-12-06T10:56:43Z"
+    },
+    {
+      "categoryId": "software.api",
+      "status": "active_testnet",
+      "evidence": "docs/aevum-deployment.md (live end-to-end run on QDay Aevum, 2026-12-05); docs/release-evidence/F0-baseline.md",
+      "updatedAt": "2026-12-06T10:56:43Z"
+    },
+    {
+      "categoryId": "software.browser",
+      "status": "planned",
+      "evidence": null,
+      "updatedAt": "2026-12-06T10:56:43Z"
+    },
+    {
+      "categoryId": "software.code",
+      "status": "planned",
+      "evidence": null,
+      "updatedAt": "2026-12-06T10:56:43Z"
+    }
+  ],
+  "profiles": [
+    {
+      "profileId": "api-replay-v1",
+      "version": "1.0.0",
+      "hash": "0xba090ff1397caf8649d2b792b95937e0a091e39b5a34961a0b25785554d92b3e",
+      "status": "tested_local",
+      "evidence": "categories/software-api/test/conformance.test.ts (13 gold cases, determinism and tamper cases, pnpm check); docs/release-evidence/step-4-plugin-sdk.md"
+    },
+    {
+      "profileId": "compute-replay-v1",
+      "version": "1.0.0",
+      "hash": "0x245263e3ace45989eac73ca4aa5cce5a87c820b612d29094de8e556f99e5e819",
+      "status": "tested_aevum",
+      "evidence": "docs/release-evidence/step-7-deterministic.md (Aevum 44005: C-01 job 0xc2687f69\u2026a2d2 ACCEPTED, settle 0x36c7c288\u2026f34e; wrong computation job 0x5d375584\u2026863d REJECTED RESULT_MISMATCH, settle 0xc86d08a4\u2026fae9)"
+    },
+    {
+      "profileId": "data-provenance-v1",
+      "version": "1.0.0",
+      "hash": "0x404b4a3b221346ab9ace53af5c90f8f366be59575e65b0ca06ce97b39316dd6d",
+      "status": "tested_aevum",
+      "evidence": "docs/release-evidence/step-7-deterministic.md (Aevum 44005: D-03 job 0xe813d4e0\u2026f53e ACCEPTED, settle 0xc11a7c30\u2026d2a2; stale job 0x29fc55c7\u20264de4 REJECTED STALE_DATA, settle 0x6bbc2a12\u2026851f; unlicensed source refused before quoting)"
+    },
+    {
+      "profileId": "data-transform-v1",
+      "version": "1.0.0",
+      "hash": "0x89fef61b88fb4b3aa02125741747d3f75cacc21b698b7f84e3adda14961d2e9e",
+      "status": "tested_aevum",
+      "evidence": "docs/release-evidence/step-6-data-transform.md (Aevum 44005: D-01 job 0x29540e69\u2026ab94 ACCEPTED, settle 0xf7ea3251\u20265252; D-02 job 0xc6f12f2c\u2026da58 REJECTED ROW_CONSERVATION, settle 0xc2d18a10\u202626b1)"
+    }
+  ],
+  "services": [
+    {
+      "categoryId": "software.api",
+      "status": "ACTIVE",
+      "schemaVersion": "1.0",
+      "runtimeTier": null,
+      "operator": "Provider",
+      "version": "1.0.0",
+      "serviceVersionHash": "0x067887a9967565077a4386282524cc23653d64b0007ce4d0eb1db2b9cd82f0f5",
+      "publishedAt": "2026-12-05T17:25:32Z"
+    },
+    {
+      "categoryId": "data.transform",
+      "status": "ACTIVE",
+      "schemaVersion": "2.0",
+      "runtimeTier": "external",
+      "operator": "Provider",
+      "version": "1.0.0",
+      "serviceVersionHash": "0x6199e64ccddbf26cd622d22ce5b9820c495f8df8bb1f1bc1c453bd2b8eaa57eb",
+      "publishedAt": "2026-12-06T10:59:03Z"
+    },
+    {
+      "categoryId": "compute.batch",
+      "status": "ACTIVE",
+      "schemaVersion": "2.0",
+      "runtimeTier": "external",
+      "operator": "Provider",
+      "version": "1.0.0",
+      "serviceVersionHash": "0x7825e7ac99c99ec1560efe74a630f8907b6b4e7500c8e418cc5106bbe4247f0a",
+      "publishedAt": "2026-12-06T11:46:37Z"
+    },
+    {
+      "categoryId": "data.retrieve",
+      "status": "ACTIVE",
+      "schemaVersion": "2.0",
+      "runtimeTier": "external",
+      "operator": "Provider",
+      "version": "1.0.0",
+      "serviceVersionHash": "0x5f506bd5c14ca11c77e028aedb1b72d3daca9e2ea6eadd95bfa0a3ea430504a7",
+      "publishedAt": "2026-12-06T11:46:37Z"
+    }
+  ],
+  "jobs": [
+    {
+      "categoryId": "compute.batch",
+      "status": "COMPLETED",
+      "count": 1,
+      "lastFinalTx": "0x36c7c28828d4e5bf2de30c446ed3505526bca19aaba380fe0fe672379952f34e",
+      "lastFinalAt": 1796557774
+    },
+    {
+      "categoryId": "compute.batch",
+      "status": "REJECTED",
+      "count": 1,
+      "lastFinalTx": "0xc86d08a4c0cc8f04de883e34fee6c80137475e4f84fa7c86b844e2029fa7fae9",
+      "lastFinalAt": 1796557827
+    },
+    {
+      "categoryId": "data.retrieve",
+      "status": "COMPLETED",
+      "count": 1,
+      "lastFinalTx": "0xc11a7c30a36c4e6408bca7aa372ae7aceda579d8856c34bb22bd06d63b44d2a2",
+      "lastFinalAt": 1796558327
+    },
+    {
+      "categoryId": "data.retrieve",
+      "status": "EXPIRED",
+      "count": 1,
+      "lastFinalTx": "0x4a8210bd788075f027d052aab2f82d2b0ac3c978419409d38b2e3d4c2a2dbf17",
+      "lastFinalAt": 1796558353
+    },
+    {
+      "categoryId": "data.retrieve",
+      "status": "REJECTED",
+      "count": 1,
+      "lastFinalTx": "0x6bbc2a12567ee0d40ea23d21c3671f962162cc382c79867e9cb8c8dc3847851f",
+      "lastFinalAt": 1796558380
+    },
+    {
+      "categoryId": "data.transform",
+      "status": "COMPLETED",
+      "count": 1,
+      "lastFinalTx": "0xf7ea3251b045fe2af8691aa404774d62ec393e51ebbdb4f248e9a27a4ba65252",
+      "lastFinalAt": 1796555298
+    },
+    {
+      "categoryId": "data.transform",
+      "status": "EXPIRED",
+      "count": 1,
+      "lastFinalTx": "0x8ccc01e0a243c616a829105ed4859445f4a8ce36dd595aef527c11caedf000e2",
+      "lastFinalAt": 1796555104
+    },
+    {
+      "categoryId": "data.transform",
+      "status": "REJECTED",
+      "count": 1,
+      "lastFinalTx": "0xc2d18a109a430d206487fef667ea4b3973d9c11061030f500303ea032a4b26b1",
+      "lastFinalAt": 1796555356
+    },
+    {
+      "categoryId": "software.api",
+      "status": "COMPLETED",
+      "count": 1,
+      "lastFinalTx": "0xd9a9854f4b07a645f5730b20e191acc61562ae99a7d033a5f47a5b7684f72df5",
+      "lastFinalAt": 1796491700
+    },
+    {
+      "categoryId": "software.api",
+      "status": "EXPIRED",
+      "count": 1,
+      "lastFinalTx": "0x8b691d499d6ddad05cdbfc005abc8146dbb5a4bc52d1e34fb53dff75d372de86",
+      "lastFinalAt": 1796492036
+    }
+  ]
+}

@@ -1,8 +1,12 @@
+import { startTelemetry, stopTelemetry } from "@fedora/telemetry";
 import { buildApp } from "./app.ts";
 import { prepareDatabase } from "./catalog-registry.ts";
 import { createChain } from "./chain.ts";
 import { loadConfig } from "./config.ts";
 import { connect } from "./db.ts";
+
+// OpenTelemetry (plan Step 16): exports only when OTEL_EXPORTER_OTLP_ENDPOINT is set.
+startTelemetry({ service: "fedora-api" });
 
 const config = loadConfig();
 const sql = connect(config.databaseUrl);
@@ -20,6 +24,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, async () => {
     await app.close();
     await sql.end({ timeout: 5 });
+    await stopTelemetry();
     process.exit(0);
   });
 }

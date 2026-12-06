@@ -1,8 +1,12 @@
 import { ArtifactVault, fsBlobStore } from "@fedora/api/artifacts";
 import { connect } from "@fedora/api/db";
 import { redisConnection } from "@fedora/orchestrator";
+import { startTelemetry } from "@fedora/telemetry";
 import { createPublicClient, type Hex, http, isAddress, type PublicClient } from "viem";
 import { createEvaluatorWorker } from "../worker.ts";
+
+// OpenTelemetry (plan Step 16): exports only when OTEL_EXPORTER_OTLP_ENDPOINT is set.
+startTelemetry({ service: "fedora-evaluator" });
 
 /**
  * Evaluator worker process. Env: DATABASE_URL, REDIS_URL, QDAY_RPC_URL, CHAIN_ID, ESCROW_ADDRESS,

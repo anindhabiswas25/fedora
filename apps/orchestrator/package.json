@@ -15,6 +15,7 @@
     "@fedora/domain": "workspace:*",
     "@fedora/qday": "workspace:*",
     "@fedora/schemas": "workspace:*",
+    "@fedora/telemetry": "workspace:*",
     "bullmq": "6.7.10",
     "ioredis": "6.1.1",
     "viem": "2.58.8"

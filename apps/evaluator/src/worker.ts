@@ -20,6 +20,7 @@ import {
 } from "@fedora/orchestrator";
 import { evaluateWithProfile, type SealedInputs } from "@fedora/plugin-sdk";
 import { runInSandbox } from "@fedora/sandbox";
+import { annotate, count, observe, withSpan } from "@fedora/telemetry";
 import { Queue, Worker } from "bullmq";
 import type { Address, Hex, PublicClient } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
@@ -190,10 +191,41 @@ export function createEvaluatorWorker(opts: EvaluatorWorkerOptions) {
   const retryDelay = opts.retryDelaySeconds ?? 30;
   const log = opts.log ?? (() => {});
 
-  async function evaluateJob(jobRowId: string): Promise<EvaluateJobResult> {
+  /** One evaluation, traced and timed (plan Step 16: correlation by job, evaluator and decision). */
+  function evaluateJob(jobRowId: string): Promise<EvaluateJobResult> {
+    const started = performance.now();
+    return withSpan(
+      "evaluator.evaluate",
+      { "fedora.job_row_id": jobRowId, "fedora.evaluator": me },
+      async () => {
+        const r = await evaluateJobUntraced(jobRowId);
+        const decision =
+          r.outcome === "SIGNED"
+            ? r.decision
+            : r.outcome === "REVIEW_OPENED"
+              ? `REVIEW_${r.proposal}`
+              : r.outcome;
+        annotate({
+          "fedora.decision": decision,
+          ...(r.outcome === "SKIPPED" ? { "fedora.reason": r.reason } : {}),
+        });
+        if (r.outcome !== "SKIPPED") {
+          observe("fedora.evaluator.latency", (performance.now() - started) / 1000, {
+            "fedora.decision": decision,
+          });
+          count("fedora.evaluations", { "fedora.decision": decision });
+        }
+        if (r.outcome === "INCONCLUSIVE") count("fedora.evidence.failures");
+        return r;
+      },
+    );
+  }
+
+  async function evaluateJobUntraced(jobRowId: string): Promise<EvaluateJobResult> {
     const [job] = await sql<{ status: string; job_id: Hex; org_id: string; quote_id: string }[]>`
       SELECT status, job_id, org_id, quote_id FROM jobs WHERE id = ${jobRowId}`;
     if (!job) return { outcome: "SKIPPED", reason: "UNKNOWN_JOB" };
+    annotate({ "fedora.job_id": job.job_id, "fedora.quote_id": job.quote_id });
     if (job.status !== "SUBMITTED") return { outcome: "SKIPPED", reason: `STATUS_${job.status}` };
     const agreement = await jobAgreementAny(sql, jobRowId);
     // ADR-012: under review terms the reviewer is the evaluator of record and this process only assists:

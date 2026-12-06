@@ -1,15 +1,21 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { fsBlobStore } from "@fedora/api/artifacts";
 import { jobEscrowAbi, quoteFromAgreement } from "@fedora/qday";
-import { type Address, erc20Abi, type Hex } from "viem";
+import { type Address, encodeFunctionData, erc20Abi, type Hex } from "viem";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { RunningFixture } from "../../../fixtures/staging-app/src/index.ts";
 import { API_SUITE_V1 } from "../../../packages/profiles/src/index.ts";
 import { createProvider } from "../../../packages/provider-sdk-ts/src/index.ts";
+import {
+  InMemorySpanExporter,
+  SimpleSpanProcessor,
+  startTelemetry,
+  stopTelemetry,
+} from "../../../packages/telemetry/src/index.ts";
 import { referenceHandler } from "../../../providers/reference-api/src/index.ts";
 import { createChain } from "../../api/src/chain.ts";
 import type { Role, Stack } from "../../api/test-integration/harness.ts";
-import { createIndexer } from "../../indexer/src/index.ts";
+import { buildAuditExport, createIndexer } from "../../indexer/src/index.ts";
 import { consumeOnce, EVENTS_QUEUE, type EventEnvelope } from "../src/index.ts";
 import {
   CONFIRMATIONS,
@@ -123,7 +129,15 @@ const balance = (who: Address) =>
     args: [who],
   });
 
+// Plan Step 16: every in-process component records spans here, as an OTLP exporter would receive them.
+const spans = new InMemorySpanExporter();
+
 beforeAll(async () => {
+  startTelemetry({
+    service: "e2e",
+    spanProcessors: [new SimpleSpanProcessor({ exporter: spans })],
+    env: {},
+  });
   P = await startPlatform();
   ({ s, fixture, artifactDir, baseUrl, indexer, dispatcher, keeper, startBlock } = P);
   const prov = await onboardProvider(P);
@@ -150,6 +164,7 @@ beforeAll(async () => {
 }, 180_000);
 
 afterAll(async () => {
+  await stopTelemetry();
   await P?.stop();
 });
 
@@ -580,5 +595,157 @@ describe("provider SDK trusts its own chain configuration, not the API's", () =>
     });
     const out = await misconfigured.pollOnce();
     expect(out).toMatchObject({ kind: "refused", jobId: j.jobId, reasons: ["ESCROW_MISMATCH"] });
+  });
+});
+
+describe("Step 16: the audit export reconciles with the chain", () => {
+  const exportNow = (
+    sql: Parameters<typeof buildAuditExport>[0]["sql"] = s.sql,
+    atBlock?: bigint,
+  ) =>
+    buildAuditExport({
+      sql,
+      client: s.publicClient,
+      chainId: 31337,
+      escrow: s.escrow,
+      fromBlock: startBlock,
+      confirmations: CONFIRMATIONS,
+      now: () => new Date("2026-12-07T00:00:00Z"),
+      ...(atBlock !== undefined ? { atBlock } : {}),
+    });
+
+  it("matches every funding, payout and refund, including an expiry and a reorged job", async () => {
+    await mine();
+    await indexer.catchUp();
+    const { doc, sha256 } = await exportNow();
+    expect(doc.discrepancies).toEqual([]);
+    expect(doc.ok).toBe(true);
+    expect(sha256).toMatch(/^sha256:[0-9a-f]{64}$/);
+    const statuses = doc.jobs.map((j) => j.status);
+    expect(statuses).toContain("COMPLETED");
+    expect(statuses).toContain("EXPIRED");
+    expect(statuses).toContain("FUNDED"); // the last test leaves one job open
+    const expired = doc.jobs.find((j) => j.status === "EXPIRED");
+    expect(expired).toMatchObject({ settlement: "EXPIRED_REFUND", refunded: "2000000" });
+    expect(expired?.claims).toEqual([
+      expect.objectContaining({
+        beneficiary: st.vault.toLowerCase(),
+        credited: "2000000",
+        paid: "2000000",
+        claimable: "0",
+      }),
+    ]);
+    // Every job on chain is one the platform quoted; the reorged job never reached the chain.
+    expect(doc.jobs.every((j) => j.jobRowId !== null)).toBe(true);
+    expect(doc.pendingFunding).toBeGreaterThan(0);
+    const fundings = doc.transfers.filter((t) => t.kind === "FUNDING");
+    expect(fundings).toHaveLength(doc.jobs.length);
+    expect(doc.transfers.every((t) => t.kind === "FUNDING" || t.kind === "CLAIM_PAYOUT")).toBe(
+      true,
+    );
+    // Liabilities: the open job's total, nothing else; no surplus.
+    const open = doc.jobs.filter((j) => j.settlement === "OPEN");
+    const openTotal = open.reduce((a, j) => a + BigInt(j.fees.total), 0n);
+    expect(doc.totals.totalLiabilities).toBe(openTotal.toString());
+    expect(doc.totals.expectedLiabilities).toBe(doc.totals.totalLiabilities);
+    expect(doc.totals.escrowBalance).toBe(doc.totals.totalLiabilities);
+    expect(BigInt(doc.totals.fundedIn) - BigInt(doc.totals.paidOut)).toBe(openTotal);
+    // Reproducible: the same snapshot gives the same bytes.
+    const again = await exportNow(s.sql, BigInt(doc.range.toBlock));
+    expect(again.sha256).toBe(sha256);
+  });
+
+  it("a token sent to the escrow directly is reported as an uncredited deposit, not a liability", async () => {
+    const stray = await s.send("ownerB", {
+      to: s.token,
+      data: encodeFunctionData({
+        abi: erc20Abi,
+        functionName: "transfer",
+        args: [s.escrow, 1234n],
+      }),
+    } as never);
+    await mine();
+    await indexer.catchUp();
+    // Pinned at the deposit's block: the indexer has no escrow event to advance its cursor for.
+    const at = (await s.publicClient.getTransactionReceipt({ hash: stray })).blockNumber;
+    const { doc } = await exportNow(s.sql, at);
+    expect(doc.ok).toBe(true);
+    expect(doc.transfers.filter((t) => t.kind === "UNCREDITED_DEPOSIT")).toEqual([
+      expect.objectContaining({ amount: "1234", from: s.accounts.ownerB.address.toLowerCase() }),
+    ]);
+    expect(doc.totals.uncreditedSurplus).toBe("1234");
+  });
+
+  it("a database that disagrees with the chain is caught, job by job", async () => {
+    const tampered = await s.sql
+      .begin(async (tx) => {
+        const { doc } = await exportNow(tx);
+        const expired = doc.jobs.find((j) => j.status === "EXPIRED")!;
+        const completed = doc.jobs.find((j) => j.status === "COMPLETED")!;
+        await tx`UPDATE jobs SET status = 'COMPLETED' WHERE job_id = ${expired.jobId}`;
+        await tx`UPDATE claims SET paid = paid - 1
+                  WHERE job_row_id = (SELECT id FROM jobs WHERE job_id = ${completed.jobId})
+                    AND beneficiary = ${completed.provider}`;
+        await tx`UPDATE jobs SET funded_tx = ${`0x${"ab".repeat(32)}`} WHERE job_id = ${completed.jobId}`;
+        const r = await exportNow(tx, BigInt(doc.range.toBlock));
+        throw Object.assign(new Error("rollback"), { result: { r, expired, completed } });
+      })
+      .catch((e) => e.result);
+    const { r, expired, completed } = tampered;
+    expect(r.doc.ok).toBe(false);
+    const codes = r.doc.discrepancies.map((d: any) => `${d.code}:${d.jobId}`).sort();
+    expect(codes).toEqual(
+      [
+        `DB_CLAIM_MISMATCH:${completed.jobId}`,
+        `DB_STATUS_MISMATCH:${expired.jobId}`,
+        `DB_TX_MISMATCH:${completed.jobId}`,
+      ].sort(),
+    );
+    // The rollback left the real database reconciled.
+    expect((await exportNow()).doc.ok).toBe(true);
+  });
+});
+
+describe("Step 16: OpenTelemetry correlates one job across every process", () => {
+  it("the API, indexer, consumers, evaluator and keeper all tag the same job id and its tx hashes", async () => {
+    const [done] = await s.sql<
+      { job_id: string; quote_id: string; funded_tx: string; final_tx: string }[]
+    >`
+      SELECT job_id, quote_id, funded_tx, final_tx FROM jobs WHERE status = 'COMPLETED' ORDER BY created_at LIMIT 1`;
+    expect(done).toBeDefined();
+    const all = spans.getFinishedSpans();
+    const mine = all.filter((x) => x.attributes["fedora.job_id"] === done!.job_id);
+    const names = new Set(mine.map((x) => x.name));
+    expect(
+      [...names].some((n) => n.startsWith("POST /v1/quotes") || n.startsWith("GET /v1/jobs")),
+    ).toBe(true);
+    expect(names).toContain("indexer.project_job");
+    expect([...names].some((n) => n.startsWith("consume job."))).toBe(true);
+    expect(names).toContain("evaluator.evaluate");
+    expect(names).toContain("keeper.settle");
+    expect(names).toContain("keeper.claim");
+    const txs = new Set(mine.map((x) => x.attributes["fedora.tx_hash"]).filter(Boolean));
+    expect(txs).toContain(done!.funded_tx);
+    expect(txs).toContain(done!.final_tx);
+    // The quote that became this job is linked by its quote id from the first request on.
+    expect(
+      all.some(
+        (x) => x.name === "POST /v1/quotes" && x.attributes["fedora.quote_id"] === done!.quote_id,
+      ),
+    ).toBe(true);
+    const ev = mine.find(
+      (x) => x.name === "evaluator.evaluate" && x.attributes["fedora.decision"] === "ACCEPT",
+    );
+    expect(ev?.attributes["fedora.evaluator"]).toBe(s.accounts.evaluator.address.toLowerCase());
+  });
+
+  it("no span carries a bearer token, a client secret or a private key", () => {
+    const dump = JSON.stringify(
+      spans.getFinishedSpans().map((x) => [x.name, x.attributes, x.events]),
+    );
+    expect(dump).not.toMatch(/Bearer|clientSecret|privateKey|eyJ[A-Za-z0-9_-]{10,}/);
+    for (const k of Object.values(s.accounts)) {
+      expect(dump).not.toContain((k as { privateKey: string }).privateKey.slice(2));
+    }
   });
 });
