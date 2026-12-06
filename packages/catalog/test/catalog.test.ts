@@ -31,13 +31,13 @@ describe("reviewed category catalog (PRD v2 §4)", () => {
       if (id === "software.api") {
         expect(e.initialStatus).toBe("active_testnet");
         expect(e.initialEvidence).toMatch(/aevum-deployment\.md/);
-      } else if (id === "data.transform") {
-        // Step 6: tested locally only; Aevum evidence would move it further, through the operator API.
-        expect(e.initialStatus).toBe("tested_local");
-        expect(e.initialEvidence).toMatch(/step-6-data-transform\.md/);
-        expect(reviewed.has(e.definition.defaultProfileId)).toBe(true);
+      } else if (e.initialStatus === "tested_local") {
+        // Tested locally only: cites its release evidence and has a reviewed default profile.
+        expect(e.initialEvidence, id).toMatch(/docs\/release-evidence\/step-\d+-[a-z-]+\.md/);
+        expect(reviewed.has(e.definition.defaultProfileId), id).toBe(true);
       } else {
         expect(e.initialStatus, id).toBe("planned");
+        expect(reviewed.has(e.definition.defaultProfileId), id).toBe(false);
         expect(isHireableStatus(e.initialStatus)).toBe(false);
       }
     }

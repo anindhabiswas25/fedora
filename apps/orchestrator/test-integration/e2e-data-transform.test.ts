@@ -11,10 +11,17 @@ import {
   runRecipe,
   toCsv,
 } from "../../../categories/data-transform/src/index.ts";
+import { CATEGORY_CATALOG } from "../../../packages/catalog/src/index.ts";
+import { isHireableStatus } from "../../../packages/domain/src/index.ts";
 import { profileRefOf } from "../../../packages/plugin-sdk/src/index.ts";
 import { createProvider } from "../../../packages/provider-sdk-ts/src/index.ts";
 import type { Stack } from "../../api/test-integration/harness.ts";
 import { onboardProvider, type Platform, setupCustomer, startPlatform } from "./platform.ts";
+
+/** Categories the reviewed catalog seeds as hireable (from their own evidence), sorted. */
+const SEEDED_HIREABLE = CATEGORY_CATALOG.filter((e) => isHireableStatus(e.initialStatus))
+  .map((e) => e.definition.categoryId)
+  .sort();
 
 /**
  * Step 6 exit gate (docs/PLAN-v2-platform.md): data.transform, the first non-QA category, end to end on a
@@ -196,10 +203,10 @@ afterAll(async () => {
 describe("data.transform is hireable from its own evidence, beside software.api", () => {
   it("lists both categories as hireable; the rest stay planned", async () => {
     const r = await P.call("GET", "/v2/categories?hireable=true", { token: st.agentToken });
-    expect(r.body.data.map((c: any) => [c.categoryId, c.status])).toEqual([
-      ["data.transform", "tested_local"],
-      ["software.api", "active_testnet"],
-    ]);
+    expect(r.body.data.map((c: any) => c.categoryId)).toEqual(SEEDED_HIREABLE);
+    expect(r.body.data.find((c: any) => c.categoryId === "data.transform").status).toBe(
+      "tested_local",
+    );
   });
 });
 

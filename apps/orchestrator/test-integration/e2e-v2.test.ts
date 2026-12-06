@@ -8,6 +8,8 @@ import type { Intent, ServiceManifestV2 } from "@fedora/schemas";
 import { type Address, erc20Abi, type Hex } from "viem";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { API_REPLAY_V1 } from "../../../categories/software-api/src/index.ts";
+import { CATEGORY_CATALOG } from "../../../packages/catalog/src/index.ts";
+import { isHireableStatus } from "../../../packages/domain/src/index.ts";
 import { profileRefOf } from "../../../packages/plugin-sdk/src/index.ts";
 import { API_SUITE_V1, suiteHash } from "../../../packages/profiles/src/index.ts";
 import { createProvider } from "../../../packages/provider-sdk-ts/src/index.ts";
@@ -15,6 +17,11 @@ import { referenceHandlerV2 } from "../../../providers/reference-api/src/index.t
 import type { Stack } from "../../api/test-integration/harness.ts";
 import { runCli } from "../../cli/src/main.ts";
 import { onboardProvider, type Platform, setupCustomer, startPlatform } from "./platform.ts";
+
+/** Categories the reviewed catalog seeds as hireable (from their own evidence), sorted. */
+const SEEDED_HIREABLE = CATEGORY_CATALOG.filter((e) => isHireableStatus(e.initialStatus))
+  .map((e) => e.definition.categoryId)
+  .sort();
 
 /**
  * Step 5 exit gate (docs/PLAN-v2-platform.md): a v2 job of the first reference category, end to end on a
@@ -498,10 +505,7 @@ describe("CLI v2", () => {
   it("lists categories, dry-runs an intent, and reads a v2 receipt", async () => {
     const cats = await cli(["categories", "--hireable", "--json"]);
     expect(cats.code, cats.err).toBe(0);
-    expect(JSON.parse(cats.out).map((c: any) => c.categoryId)).toEqual([
-      "data.transform",
-      "software.api",
-    ]);
+    expect(JSON.parse(cats.out).map((c: any) => c.categoryId)).toEqual(SEEDED_HIREABLE);
 
     const dir = await mkdtemp(path.join(tmpdir(), "fedora-cli-"));
     const input = path.join(dir, "input.json");

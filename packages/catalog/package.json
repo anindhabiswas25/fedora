@@ -7,6 +7,8 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@fedora/category-compute-batch": "workspace:*",
+    "@fedora/category-data-retrieve": "workspace:*",
     "@fedora/category-data-transform": "workspace:*",
     "@fedora/category-software-api": "workspace:*",
     "@fedora/domain": "workspace:*",

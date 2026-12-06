@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { CATEGORY_CATALOG } from "@fedora/catalog";
 import { API_REPLAY_V1 } from "@fedora/category-software-api";
-import { sha256Label } from "@fedora/domain";
+import { isHireableStatus, sha256Label } from "@fedora/domain";
 import { profileVersionHash, serviceVersionHash } from "@fedora/qday";
 import type {
   CategoryDefinition,
@@ -13,6 +14,11 @@ import type { Account, Hex } from "viem";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { syncRegistry } from "../src/catalog-registry.ts";
 import { providerEndpoint, type Stack, startStack } from "./harness.ts";
+
+/** Categories the reviewed catalog seeds as hireable (from their own evidence), sorted. */
+const SEEDED_HIREABLE = CATEGORY_CATALOG.filter((e) => isHireableStatus(e.initialStatus))
+  .map((e) => e.definition.categoryId)
+  .sort();
 
 /**
  * Plan Step 3 exit gate: G-02 (a new non-QA category and provider register with no change to the core or
@@ -318,15 +324,17 @@ describe("catalog from reviewed code (PRD v2 §4, M-02)", () => {
       hireableServiceVersions: 1,
     });
     expect(byId.get("software.api").statusEvidence).toContain("aevum-deployment.md");
-    // Step 6: data.transform is tested locally from its own evidence; no service is published here yet.
-    expect(byId.get("data.transform")).toMatchObject({
-      status: "tested_local",
-      hireable: true,
-      hireableServiceVersions: 0,
-    });
-    expect(byId.get("data.transform").statusEvidence).toContain("step-6-data-transform.md");
+    // Categories tested locally from their own evidence; no service is published for them here.
+    for (const id of SEEDED_HIREABLE.filter((x) => x !== "software.api")) {
+      expect(byId.get(id), id).toMatchObject({
+        status: "tested_local",
+        hireable: true,
+        hireableServiceVersions: 0,
+      });
+      expect(byId.get(id).statusEvidence, id).toMatch(/docs\/release-evidence\/step-\d+/);
+    }
     for (const [id, c] of byId) {
-      if (id === "software.api" || id === "data.transform") continue;
+      if (SEEDED_HIREABLE.includes(id)) continue;
       expect(c, id).toMatchObject({
         status: "planned",
         hireable: false,
@@ -599,11 +607,9 @@ describe("G-02 and M-02: a v2 service in a new category", () => {
       runtimeTier: "external",
     });
     const cats = await call("GET", "/v2/categories?hireable=true", { token: st.providerToken });
-    expect(cats.body.data.map((c: any) => c.categoryId).sort()).toEqual([
-      "data.transform",
-      "software.api",
-      "testkit.sum",
-    ]);
+    expect(cats.body.data.map((c: any) => c.categoryId).sort()).toEqual(
+      [...SEEDED_HIREABLE, "testkit.sum"].sort(),
+    );
 
     // Filters: a capability or data class it does not offer excludes it.
     const none = await call("GET", "/v2/services?categoryId=testkit.sum&dataClass=confidential", {

@@ -6,6 +6,8 @@
  * Every category except `software.api` starts `planned`: a catalog entry is not a functioning service
  * (PRD v2 §0). A category moves forward only with recorded evidence (`@fedora/domain` catalog rules).
  */
+import { computeReplayPlugin } from "@fedora/category-compute-batch";
+import { dataProvenancePlugin } from "@fedora/category-data-retrieve";
 import { dataTransformPlugin } from "@fedora/category-data-transform";
 import { apiReplayPlugin } from "@fedora/category-software-api";
 import type { CatalogStatusValue } from "@fedora/domain";
@@ -120,7 +122,7 @@ export const CATEGORY_CATALOG: readonly CatalogEntry[] = [
     ),
     8,
   ),
-  planned(
+  tested(
     category(
       "data.retrieve",
       "Verified data retrieval",
@@ -130,6 +132,7 @@ export const CATEGORY_CATALOG: readonly CatalogEntry[] = [
       "data-provenance-v1",
     ),
     7,
+    "categories/data-retrieve/test (conformance and cross-implementation); docs/release-evidence/step-7-deterministic.md",
   ),
   tested(
     category(
@@ -174,7 +177,7 @@ export const CATEGORY_CATALOG: readonly CatalogEntry[] = [
     ),
     9,
   ),
-  planned(
+  tested(
     category(
       "compute.batch",
       "Bounded computation",
@@ -187,6 +190,7 @@ export const CATEGORY_CATALOG: readonly CatalogEntry[] = [
       "compute-replay-v1",
     ),
     7,
+    "categories/compute-batch/test (conformance and cross-implementation); docs/release-evidence/step-7-deterministic.md",
   ),
   planned(
     category(
@@ -277,5 +281,19 @@ export const REVIEWED_PROFILES = [
     initialEvidence:
       "categories/data-transform/test/conformance.test.ts (16 gold cases, determinism and tamper cases); " +
       "categories/data-transform/test/cross-impl.test.ts; docs/release-evidence/step-6-data-transform.md",
+  },
+  {
+    plugin: computeReplayPlugin,
+    initialStatus: "tested_local" as const,
+    initialEvidence:
+      "categories/compute-batch/test (14 gold cases; TypeScript and Python agree on 405 inputs); " +
+      "docs/release-evidence/step-7-deterministic.md",
+  },
+  {
+    plugin: dataProvenancePlugin,
+    initialStatus: "tested_local" as const,
+    initialEvidence:
+      "categories/data-retrieve/test (15 gold cases; two reference retrievers agree against a live source); " +
+      "docs/release-evidence/step-7-deterministic.md",
   },
 ] as const;

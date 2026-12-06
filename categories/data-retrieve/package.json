@@ -1,0 +1,17 @@
+{
+  "name": "@fedora/category-data-retrieve",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@fedora/domain": "workspace:*",
+    "@fedora/netguard": "workspace:*",
+    "@fedora/plugin-sdk": "workspace:*",
+    "@fedora/qday": "workspace:*",
+    "@fedora/schemas": "workspace:*",
+    "viem": "2.58.8"
+  }
+}
