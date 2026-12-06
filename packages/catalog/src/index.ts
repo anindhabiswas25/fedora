@@ -6,10 +6,13 @@
  * Every category except `software.api` starts `planned`: a catalog entry is not a functioning service
  * (PRD v2 §0). A category moves forward only with recorded evidence (`@fedora/domain` catalog rules).
  */
+import { agentBenchmarkPlugin } from "@fedora/category-ai-assessment";
 import { computeReplayPlugin } from "@fedora/category-compute-batch";
 import { dataProvenancePlugin } from "@fedora/category-data-retrieve";
 import { dataTransformPlugin } from "@fedora/category-data-transform";
 import { apiReplayPlugin } from "@fedora/category-software-api";
+import { browserReplayPlugin } from "@fedora/category-software-browser";
+import { codeTestPlugin } from "@fedora/category-software-code";
 import type { CatalogStatusValue } from "@fedora/domain";
 import type { CategoryDefinition, RiskTier } from "@fedora/schemas";
 
@@ -50,6 +53,16 @@ const planned = (definition: CategoryDefinition, planStep: number): CatalogEntry
   planStep,
 });
 
+/**
+ * Built and reviewed but deliberately not hireable (e.g. software.code until its sandbox passes a security
+ * review on the deployment host, ADR-011).
+ */
+const implemented = (definition: CategoryDefinition, planStep: number): CatalogEntry => ({
+  definition,
+  initialStatus: "implemented",
+  planStep,
+});
+
 /** A category whose reviewed profile passed its local evidence (not yet run on Aevum). */
 const tested = (
   definition: CategoryDefinition,
@@ -77,7 +90,7 @@ export const CATEGORY_CATALOG: readonly CatalogEntry[] = [
       "docs/aevum-deployment.md (live end-to-end run on QDay Aevum, 2026-12-05); docs/release-evidence/F0-baseline.md",
     planStep: 0,
   },
-  planned(
+  tested(
     category(
       "software.browser",
       "Browser and release verification",
@@ -90,8 +103,9 @@ export const CATEGORY_CATALOG: readonly CatalogEntry[] = [
       "browser-replay-v1",
     ),
     8,
+    "categories/software-browser/test (14 gold cases; real Chromium observations and confinement); docs/release-evidence/step-8-software-ai.md",
   ),
-  planned(
+  implemented(
     category(
       "software.code",
       "Code validation",
@@ -105,7 +119,7 @@ export const CATEGORY_CATALOG: readonly CatalogEntry[] = [
     ),
     8,
   ),
-  planned(
+  tested(
     category(
       "ai.assessment",
       "AI agent assessment",
@@ -121,6 +135,7 @@ export const CATEGORY_CATALOG: readonly CatalogEntry[] = [
       "agent-benchmark-v1",
     ),
     8,
+    "categories/ai-assessment/test (15 gold cases; real candidate protocol); docs/release-evidence/step-8-software-ai.md",
   ),
   tested(
     category(
@@ -295,5 +310,23 @@ export const REVIEWED_PROFILES = [
     initialEvidence:
       "categories/data-retrieve/test (15 gold cases; two reference retrievers agree against a live source); " +
       "docs/release-evidence/step-7-deterministic.md",
+  },
+  {
+    plugin: browserReplayPlugin,
+    initialStatus: "tested_local" as const,
+    initialEvidence:
+      "categories/software-browser/test (14 gold cases; real Chromium observations and confinement); " +
+      "docs/release-evidence/step-8-software-ai.md",
+  },
+  {
+    // ADR-011: registered and reviewed, NOT hireable until gVisor and a security review on the host.
+    plugin: codeTestPlugin,
+    initialStatus: "implemented" as const,
+  },
+  {
+    plugin: agentBenchmarkPlugin,
+    initialStatus: "tested_local" as const,
+    initialEvidence:
+      "categories/ai-assessment/test (15 gold cases; real candidate protocol); docs/release-evidence/step-8-software-ai.md",
   },
 ] as const;

@@ -335,8 +335,11 @@ describe("catalog from reviewed code (PRD v2 §4, M-02)", () => {
     }
     for (const [id, c] of byId) {
       if (SEEDED_HIREABLE.includes(id)) continue;
+      // Planned, or built but deliberately not hireable (software.code: ADR-011), as the catalog seeds it.
+      const seeded =
+        CATEGORY_CATALOG.find((e) => e.definition.categoryId === id)?.initialStatus ?? "planned";
       expect(c, id).toMatchObject({
-        status: "planned",
+        status: seeded,
         hireable: false,
         hireableServiceVersions: 0,
       });

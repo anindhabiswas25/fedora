@@ -35,6 +35,10 @@ describe("reviewed category catalog (PRD v2 §4)", () => {
         // Tested locally only: cites its release evidence and has a reviewed default profile.
         expect(e.initialEvidence, id).toMatch(/docs\/release-evidence\/step-\d+-[a-z-]+\.md/);
         expect(reviewed.has(e.definition.defaultProfileId), id).toBe(true);
+      } else if (e.initialStatus === "implemented") {
+        // Built and reviewed, deliberately not hireable (software.code: ADR-011).
+        expect(isHireableStatus(e.initialStatus)).toBe(false);
+        expect(reviewed.has(e.definition.defaultProfileId), id).toBe(true);
       } else {
         expect(e.initialStatus, id).toBe("planned");
         expect(reviewed.has(e.definition.defaultProfileId), id).toBe(false);

@@ -2,6 +2,8 @@ import type { ArtifactVault } from "@fedora/api/artifacts";
 import { audit, outbox } from "@fedora/api/audit";
 import type { Sql } from "@fedora/api/db";
 import { jobAgreementAny } from "@fedora/api/jobs";
+import { agentAccess } from "@fedora/category-ai-assessment/host";
+import { confinedBrowser } from "@fedora/category-software-browser/host";
 import type { Sha256Label } from "@fedora/domain";
 import { canonicalize, newId } from "@fedora/domain";
 import { guardedGet } from "@fedora/netguard";
@@ -15,7 +17,8 @@ import {
   queueOpts,
   workerSettings,
 } from "@fedora/orchestrator";
-import { evaluateWithProfile } from "@fedora/plugin-sdk";
+import { evaluateWithProfile, type SealedInputs } from "@fedora/plugin-sdk";
+import { runInSandbox } from "@fedora/sandbox";
 import { Queue, Worker } from "bullmq";
 import type { Address, Hex, PublicClient } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
@@ -41,6 +44,11 @@ export interface EvaluatorWorkerOptions {
   privateKey: Hex;
   /** Fixture or customer-hosted targets only; never on public targets. */
   allowPrivateTargets?: boolean;
+  /**
+   * ADR-011: run code-test-v1 on plain runc when gVisor is absent. Local tests and demos on synthetic code
+   * only; never in production, where a missing gVisor makes code jobs abstain (SANDBOX_UNAVAILABLE).
+   */
+  sandboxAllowRunc?: boolean;
   budgetMs?: number;
   maxRuns?: number;
   retryDelaySeconds?: number;
@@ -61,7 +69,44 @@ interface StoredEvaluation {
  * The environment a profile's verifier runs in, built by the host from the job's own records (never from
  * the provider). api-replay-v1 gets its approved target; null means that target is gone (refused).
  */
-async function environmentFor(sql: Sql, profileId: string, quoteId: string, allowPrivate: boolean) {
+async function environmentFor(
+  sql: Sql,
+  profileId: string,
+  quoteId: string,
+  allowPrivate: boolean,
+  sandboxAllowRunc = false,
+) {
+  if (profileId === "browser-replay-v1" || profileId === "agent-benchmark-v1") {
+    // The approved, unrevoked target of this job; reached only through the confined adapters.
+    const [target] = await sql<{ base_url: string }[]>`
+      SELECT t.base_url FROM quotes q JOIN targets t ON t.id = q.target_id AND t.org_id = q.org_id
+       WHERE q.id = ${quoteId} AND t.revoked_at IS NULL`;
+    if (!target) return null;
+    return profileId === "browser-replay-v1"
+      ? { browser: confinedBrowser({ baseUrl: target.base_url, allowPrivate }) }
+      : { agent: agentAccess({ baseUrl: target.base_url, allowPrivate }) };
+  }
+  if (profileId === "code-test-v1") {
+    // The hardened sandbox (ADR-011): one throwaway container per test case; no credentials, no network.
+    return {
+      sandbox: {
+        async run(files: Record<string, string>, command: string[]) {
+          const r = await runInSandbox({
+            files,
+            command,
+            allowRunc: sandboxAllowRunc,
+            limits: { timeoutMs: 10_000 },
+          });
+          return {
+            exitCode: r.exitCode,
+            stdout: r.stdout,
+            timedOut: r.timedOut,
+            runtime: r.runtime,
+          };
+        },
+      },
+    };
+  }
   if (profileId === "api-replay-v1") {
     const [target] = await sql<{ base_url: string }[]>`
       SELECT t.base_url FROM quotes q JOIN targets t ON t.id = q.target_id AND t.org_id = q.org_id
@@ -78,6 +123,25 @@ async function environmentFor(sql: Sql, profileId: string, quoteId: string, allo
   // Every other reviewed profile recomputes from the committed agreement and evidence alone: it gets no
   // host resources (no network, no buyer records). A profile that needed some would fail and abstain.
   return {};
+}
+
+/**
+ * Sealed evaluation inputs (ADR-011) for one job: only hashes listed in the agreement's `input.sealed`,
+ * only from the buyer's organization. Anything else reads as absent.
+ */
+function sealedAccess(sql: Sql, orgId: string, input: unknown): SealedInputs {
+  const raw = (input as { sealed?: unknown } | null)?.sealed;
+  const allowed = new Set(
+    Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string") : [],
+  );
+  return {
+    async get(sha256: string) {
+      if (!allowed.has(sha256)) return null;
+      const [r] = await sql<{ content: Buffer }[]>`
+        SELECT content FROM sealed_inputs WHERE org_id = ${orgId} AND sha256 = ${sha256}`;
+      return r ? new Uint8Array(r.content) : null;
+    },
+  };
 }
 
 export type EvaluateJobResult =
@@ -238,6 +302,7 @@ export function createEvaluatorWorker(opts: EvaluatorWorkerOptions) {
         agreement.profile.id,
         job.quote_id,
         allowPrivate,
+        opts.sandboxAllowRunc ?? false,
       );
       if (!environment) {
         await audit(sql, {
@@ -257,7 +322,11 @@ export function createEvaluatorWorker(opts: EvaluatorWorkerOptions) {
         onChain: read.job,
         manifest,
         files,
-        environment: environment as never,
+        // Every v2 profile may read the sealed inputs its own agreement lists, for this buyer only.
+        environment: {
+          ...environment,
+          sealed: sealedAccess(sql, job.org_id, agreement.input),
+        } as never,
         now: chainNow,
         verdictTtlSeconds: ttl,
         budgetMs,

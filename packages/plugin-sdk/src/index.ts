@@ -41,6 +41,15 @@ export interface ProfileSchemas {
   subjectOutcome: Record<string, unknown>;
 }
 
+/**
+ * Sealed evaluation inputs (ADR-011): content the buyer gave only to the evaluator, by sha256. The host
+ * serves only hashes listed in the agreement's `input.sealed` and owned by the job's buyer; the plugin
+ * must still check that the bytes hash to what it asked for.
+ */
+export interface SealedInputs {
+  get(sha256: string): Promise<Uint8Array | null>;
+}
+
 /** What the plugin may read. Files are already hash-verified against the committed manifest. */
 export interface VerifyContext<Env> {
   agreement: AgreementV2;

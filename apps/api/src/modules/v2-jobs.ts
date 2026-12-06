@@ -34,6 +34,7 @@ import { INPUT_AUTHORIZERS } from "../profile-hooks.ts";
 import { errorsV2, idParam, ref, refV2 } from "../schemas.ts";
 import type { MandateRow } from "./mandates.ts";
 import { loadVersions, notHireableReason, type VersionRow } from "./v2-registry.ts";
+import { missingSealed, sealedRefs } from "./v2-sealed.ts";
 
 const DATA_ORDER: Record<DataClass, number> = {
   public: 0,
@@ -370,6 +371,18 @@ export async function jobsV2Routes(app: FastifyInstance, ctx: AppContext) {
       }
       const v = pick.v;
       const m = v.manifest as unknown as ServiceManifestV2;
+
+      // Sealed evaluation inputs the agreement will reference must belong to this buyer (ADR-011).
+      const missing = await missingSealed(sql, t.orgId, sealedRefs(intent.input));
+      if (missing.length > 0)
+        return deny(
+          req,
+          t,
+          "VALIDATION_FAILED",
+          "a sealed input is not stored for this organization",
+          { missing },
+          subject,
+        );
 
       // Profile-specific authorization of the input (e.g. an approved target), then G-06 on the real class.
       const hook = INPUT_AUTHORIZERS[pick.profile.id];

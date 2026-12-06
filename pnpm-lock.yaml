@@ -111,9 +111,15 @@ importers:
       '@fedora/catalog':
         specifier: workspace:*
         version: link:../../packages/catalog
+      '@fedora/category-ai-assessment':
+        specifier: workspace:*
+        version: link:../../categories/ai-assessment
       '@fedora/category-software-api':
         specifier: workspace:*
         version: link:../../categories/software-api
+      '@fedora/category-software-browser':
+        specifier: workspace:*
+        version: link:../../categories/software-browser
       '@fedora/domain':
         specifier: workspace:*
         version: link:../../packages/domain
@@ -135,6 +141,9 @@ importers:
       '@fedora/reference-api':
         specifier: workspace:*
         version: link:../../providers/reference-api
+      '@fedora/sandbox':
+        specifier: workspace:*
+        version: link:../../packages/sandbox
       '@fedora/schemas':
         specifier: workspace:*
         version: link:../../packages/schemas
@@ -203,6 +212,27 @@ importers:
       '@fedora/test-fixtures':
         specifier: workspace:*
         version: link:../../packages/test-fixtures
+
+  categories/ai-assessment:
+    dependencies:
+      '@fedora/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@fedora/netguard':
+        specifier: workspace:*
+        version: link:../../packages/netguard
+      '@fedora/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      '@fedora/qday':
+        specifier: workspace:*
+        version: link:../../packages/qday
+      '@fedora/schemas':
+        specifier: workspace:*
+        version: link:../../packages/schemas
+      viem:
+        specifier: 2.58.8
+        version: 2.58.8(typescript@7.0.2)
 
   categories/compute-batch:
     dependencies:
@@ -282,6 +312,51 @@ importers:
         specifier: 2.58.8
         version: 2.58.8(typescript@7.0.2)
 
+  categories/software-browser:
+    dependencies:
+      '@fedora/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@fedora/netguard':
+        specifier: workspace:*
+        version: link:../../packages/netguard
+      '@fedora/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      '@fedora/qday':
+        specifier: workspace:*
+        version: link:../../packages/qday
+      '@fedora/schemas':
+        specifier: workspace:*
+        version: link:../../packages/schemas
+      playwright-core:
+        specifier: 1.65.0
+        version: 1.65.0
+      viem:
+        specifier: 2.58.8
+        version: 2.58.8(typescript@7.0.2)
+
+  categories/software-code:
+    dependencies:
+      '@fedora/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@fedora/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      '@fedora/qday':
+        specifier: workspace:*
+        version: link:../../packages/qday
+      '@fedora/sandbox':
+        specifier: workspace:*
+        version: link:../../packages/sandbox
+      '@fedora/schemas':
+        specifier: workspace:*
+        version: link:../../packages/schemas
+      viem:
+        specifier: 2.58.8
+        version: 2.58.8(typescript@7.0.2)
+
   contracts:
     dependencies:
       '@openzeppelin/contracts':
@@ -327,6 +402,9 @@ importers:
 
   packages/catalog:
     dependencies:
+      '@fedora/category-ai-assessment':
+        specifier: workspace:*
+        version: link:../../categories/ai-assessment
       '@fedora/category-compute-batch':
         specifier: workspace:*
         version: link:../../categories/compute-batch
@@ -339,6 +417,12 @@ importers:
       '@fedora/category-software-api':
         specifier: workspace:*
         version: link:../../categories/software-api
+      '@fedora/category-software-browser':
+        specifier: workspace:*
+        version: link:../../categories/software-browser
+      '@fedora/category-software-code':
+        specifier: workspace:*
+        version: link:../../categories/software-code
       '@fedora/domain':
         specifier: workspace:*
         version: link:../domain
@@ -443,6 +527,8 @@ importers:
       viem:
         specifier: 2.58.8
         version: 2.58.8(typescript@7.0.2)
+
+  packages/sandbox: {}
 
   packages/schemas:
     dependencies:
@@ -1243,6 +1329,11 @@ packages:
     resolution: {integrity: sha512-bk1ZMTwG/Vymx+zPoa28MhNzucFvXJWp3csrSuxuHPSMeUettaCoQ5Jvg07mtC4JGNpcfTwz41oVCnNgBK9+vA==}
     hasBin: true
 
+  playwright-core@1.65.0:
+    resolution: {integrity: sha512-vNSKgH6YqtN7cdT/L334zo0a+YwkrpicyrHJlWWPIm/Q+Nn2SWInil01oT0mbu96U4GgoRtCYQD9CzJQgju+lA==}
+    engines: {node: '>=20'}
+    hasBin: true
+
   postcss@8.5.34:
     resolution: {integrity: sha512-P1Qzj0XXZjMda74C7qiVnBG90UKNbyNUAOeQRBW8X63RsIMV57gevRqjnkELdwtZ/S2/uQFksJhmwuN8xShLPw==}
     engines: {node: ^10 || ^12 || >=14}
@@ -2034,6 +2125,8 @@ snapshots:
       safe-stable-stringify: 2.5.0
       sonic-boom: 4.2.1
       thread-stream: 4.2.1
+
+  playwright-core@1.65.0: {}
 
   postcss@8.5.34:
     dependencies:

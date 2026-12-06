@@ -22,6 +22,10 @@ if (!isAddress(escrow)) throw new Error("ESCROW_ADDRESS is not an address");
 const allowPrivateTargets = env.ALLOW_PRIVATE_TARGETS === "1";
 if (allowPrivateTargets && chainId === 44005)
   throw new Error("ALLOW_PRIVATE_TARGETS is refused on chain 44005");
+// ADR-011: plain runc for code jobs only by explicit opt-in, never on the public testnet.
+const sandboxAllowRunc = env.SANDBOX_ALLOW_RUNC === "1";
+if (sandboxAllowRunc && chainId === 44005)
+  throw new Error("SANDBOX_ALLOW_RUNC is refused on chain 44005");
 const sql = connect(need("DATABASE_URL"), { max: 4 });
 const worker = createEvaluatorWorker({
   sql,
@@ -36,6 +40,7 @@ const worker = createEvaluatorWorker({
   chainId,
   privateKey: need("EVALUATOR_PRIVATE_KEY") as Hex,
   allowPrivateTargets,
+  sandboxAllowRunc,
   log: (msg, data) => console.log(JSON.stringify({ msg, ...data })),
 });
 const running = worker.start({

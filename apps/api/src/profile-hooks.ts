@@ -42,6 +42,62 @@ const apiReplay: InputAuthorizer = async (db, orgId, input) => {
   return { ok: true, targetId: t.id, dataClass: t.data_class };
 };
 
+/**
+ * A target-bound profile: the input names an approved target of this buyer and a suite (scenario or task
+ * dataset) the buyer approved for that profile, by id and hash; optionally the agreed release.
+ */
+function approvedSuite(
+  profile: string,
+  pick: (input: Payload) => {
+    targetRef: string;
+    suiteId: string;
+    suiteHash: string;
+    revision?: string;
+  },
+): InputAuthorizer {
+  return async (db, orgId, input) => {
+    const i = pick(input);
+    const [t] = await db<
+      {
+        id: string;
+        revision: string;
+        data_class: DataClass;
+        suites: TargetSuite[];
+        revoked_at: Date | null;
+      }[]
+    >`SELECT id, revision, data_class, suites, revoked_at FROM targets WHERE id = ${i.targetRef} AND org_id = ${orgId}`;
+    if (!t || t.revoked_at)
+      return { ok: false, code: "TARGET_NOT_APPROVED", reasons: ["TARGET_NOT_APPROVED"] };
+    const suite = t.suites.find((s) => s.suiteId === i.suiteId && s.profile === profile);
+    if (!suite) return { ok: false, code: "TARGET_NOT_APPROVED", reasons: ["SUITE_NOT_APPROVED"] };
+    const reasons: string[] = [];
+    if (suite.suiteHash !== i.suiteHash) reasons.push("SUITE_HASH_MISMATCH");
+    if (i.revision !== undefined && t.revision !== i.revision) reasons.push("REVISION_MISMATCH");
+    if (reasons.length > 0) return { ok: false, code: "TARGET_NOT_APPROVED", reasons };
+    return { ok: true, targetId: t.id, dataClass: t.data_class };
+  };
+}
+
 export const INPUT_AUTHORIZERS: Readonly<Record<string, InputAuthorizer>> = {
   "api-replay-v1": apiReplay,
+  /** The approved staging site, the approved scenario (id and hash) and the agreed release. */
+  "browser-replay-v1": approvedSuite("browser-replay-v1", (input) => {
+    const i = input as {
+      targetRef: string;
+      revision: string;
+      scenario: { id: string };
+      scenarioHash: string;
+    };
+    return {
+      targetRef: i.targetRef,
+      suiteId: i.scenario.id,
+      suiteHash: i.scenarioHash,
+      revision: i.revision,
+    };
+  }),
+  /** The approved candidate endpoint and the approved task dataset (id and hash). */
+  "agent-benchmark-v1": approvedSuite("agent-benchmark-v1", (input) => {
+    const i = input as { targetRef: string; dataset: { id: string }; datasetHash: string };
+    return { targetRef: i.targetRef, suiteId: i.dataset.id, suiteHash: i.datasetHash };
+  }),
 };

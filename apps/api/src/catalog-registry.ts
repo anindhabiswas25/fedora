@@ -39,7 +39,8 @@ export const DEFAULT_REGISTRY_SEED: RegistrySeed = {
   profiles: REVIEWED_PROFILES.map((p) => ({
     document: p.plugin.descriptor,
     initialStatus: p.initialStatus,
-    initialEvidence: p.initialEvidence,
+    // A profile seeded below `tested_local` (e.g. `implemented`) carries no evidence.
+    ...("initialEvidence" in p ? { initialEvidence: p.initialEvidence } : {}),
   })),
 };
 

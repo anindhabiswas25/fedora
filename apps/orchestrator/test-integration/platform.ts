@@ -159,6 +159,7 @@ export async function startPlatform(o: PlatformOptions = {}) {
     chainId: 31337,
     privateKey: s.accounts.evaluator.privateKey,
     allowPrivateTargets: true,
+    sandboxAllowRunc: true,
   });
   let evaluatorRun: ReturnType<typeof evaluator.start> | null = inProcess
     ? evaluator.start(queueCfg)

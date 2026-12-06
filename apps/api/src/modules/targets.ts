@@ -3,7 +3,15 @@ import type { FastifyInstance } from "fastify";
 import type { AppContext } from "../app.ts";
 import { audit } from "../audit.ts";
 import { requireTenant } from "../auth.ts";
-import { decodeCursor, encodeCursor, errors, idParam, paginationQuery, ref } from "../schemas.ts";
+import {
+  decodeCursor,
+  encodeCursor,
+  errors,
+  idParam,
+  paginationQuery,
+  ref,
+  refV2,
+} from "../schemas.ts";
 
 export interface TargetSuite {
   suiteId: string;
@@ -16,7 +24,13 @@ export interface TargetSuite {
  * may run against it. P0 allows staging or fixture targets only (production = false is enforced by the
  * database as well).
  */
-export async function targetRoutes(app: FastifyInstance, ctx: AppContext) {
+export async function targetRoutes(
+  app: FastifyInstance,
+  ctx: AppContext,
+  version: "1.0" | "2.0" = "1.0",
+) {
+  // v1 suites name a v1 evaluation profile (frozen enum); v2 suites any registered v2 profile id.
+  const suiteProfile = version === "1.0" ? ref.profile : refV2.profileId;
   const { sql } = ctx;
 
   app.post(
@@ -46,7 +60,7 @@ export async function targetRoutes(app: FastifyInstance, ctx: AppContext) {
                 properties: {
                   suiteId: { type: "string", pattern: "^[a-z0-9][a-z0-9-]{0,63}$" },
                   suiteHash: ref.sha256Label,
-                  profile: ref.profile,
+                  profile: suiteProfile,
                 },
               },
             },
