@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   csvRows,
   planDue,
+  setPath,
   slotsBetween,
   type WorkflowDefinition,
   type WorkflowStep,
@@ -124,5 +125,28 @@ describe("typed artifact bindings", () => {
       { a: "1", b: 'x, "y"' },
       { a: "2", b: "" },
     ]);
+  });
+});
+
+describe("binding paths cannot reach a prototype (security review)", () => {
+  it("setPath refuses __proto__, constructor and prototype, and odd paths", () => {
+    for (const p of ["__proto__.polluted", "a.constructor.prototype.x", "a..b", "1.x", ""])
+      expect(() => setPath({}, p, "x"), p).toThrow(/invalid binding path/);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect(setPath({ dataset: { rows: [] } }, "dataset.rows", [1])).toEqual({
+      dataset: { rows: [1] },
+    });
+  });
+
+  it("a workflow with such a binding is refused when it is defined", () => {
+    const issues = workflowIssues(
+      wf([
+        step("a", []),
+        step("b", ["a"], {
+          bindings: [{ path: "__proto__.polluted", fromStep: "a", file: "output.csv", as: "text" }],
+        }),
+      ]),
+    ).issues;
+    expect(issues).toContain("b: invalid binding path");
   });
 });

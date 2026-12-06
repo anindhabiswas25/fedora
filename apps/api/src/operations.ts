@@ -190,6 +190,16 @@ export function workflowIssues(d: WorkflowDefinition): { issues: string[]; order
     for (const dep of s.dependsOn)
       if (!ids.includes(dep)) issues.push(`${s.id} depends on unknown step ${dep}`);
     if (s.dependsOn.includes(s.id)) issues.push(`${s.id} depends on itself`);
+    for (const b of s.bindings ?? []) {
+      if (
+        typeof b.path !== "string" ||
+        !BINDING_PATH.test(b.path) ||
+        b.path.split(".").some((k) => FORBIDDEN_KEYS.has(k))
+      )
+        issues.push(`${s.id}: invalid binding path`);
+      if (!/^[a-z0-9][a-z0-9._-]{0,62}$/.test(String(b.file)))
+        issues.push(`${s.id}: invalid binding file`);
+    }
     for (const b of s.bindings ?? [])
       if (!s.dependsOn.includes(b.fromStep))
         issues.push(`${s.id} binds from ${b.fromStep}, which it does not depend on`);
@@ -269,17 +279,28 @@ export function csvRows(text: string): Record<string, string>[] {
     .map((r) => Object.fromEntries(header.map((h, j) => [h, r[j] ?? ""])));
 }
 
-/** Sets `value` at a dotted path inside a copy of `input`. */
+/** A binding path: dotted identifiers only (no empty, numeric or special segments). */
+export const BINDING_PATH = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*){0,7}$/;
+const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor"]);
+
+/**
+ * Sets `value` at a dotted path inside a copy of `input`. Only own properties are followed, and a path
+ * naming __proto__, prototype or constructor is refused, so a buyer-supplied path cannot reach any
+ * object's prototype.
+ */
 export function setPath(
   input: Record<string, unknown>,
   path: string,
   value: unknown,
 ): Record<string, unknown> {
-  const out = structuredClone(input);
   const keys = path.split(".");
+  if (!BINDING_PATH.test(path) || keys.some((k) => FORBIDDEN_KEYS.has(k)))
+    throw new Error("invalid binding path");
+  const out = structuredClone(input);
   let node: Record<string, unknown> = out;
   for (const k of keys.slice(0, -1)) {
-    if (!node[k] || typeof node[k] !== "object") node[k] = {};
+    const next = Object.hasOwn(node, k) ? node[k] : undefined;
+    if (!next || typeof next !== "object" || Array.isArray(next)) node[k] = {};
     node = node[k] as Record<string, unknown>;
   }
   node[keys[keys.length - 1] as string] = value;

@@ -232,6 +232,15 @@ export async function operationsRoutes(app: FastifyInstance, ctx: AppContext) {
           await sql`UPDATE schedules SET status = ${to}, status_reason = ${`${action} by buyer`},
                                    row_version = row_version + 1, updated_at = now()
                              WHERE id = ${id} AND org_id = ${t.orgId} AND status = ANY(${allowed}) RETURNING id`;
+        if (r.length > 0 && action === "cancel")
+          await sql.begin(async (tx) => {
+            const left = await tx<{ reserved: string }[]>`
+              UPDATE schedule_runs SET status = 'SKIPPED', reason = 'SCHEDULE_CANCELLED'
+               WHERE schedule_id = ${id} AND status = 'PLANNED' AND quote_id IS NULL RETURNING reserved::text`;
+            const freed = left.reduce((x, y) => x + BigInt(y.reserved), 0n);
+            if (freed > 0n)
+              await tx`UPDATE schedules SET reserved = reserved - ${freed.toString()} WHERE id = ${id}`;
+          });
         if (r.length === 0) {
           await scheduleView(id, t.orgId); // NOT_FOUND if not this buyer's
           throw new FedoraError(
@@ -325,7 +334,10 @@ export async function operationsRoutes(app: FastifyInstance, ctx: AppContext) {
           await sql`UPDATE schedules SET status = 'COMPLETED', status_reason = 'END_REACHED', updated_at = now()
                      WHERE id = ${id} AND status = 'ACTIVE'`;
       }
-      // Quote every planned run that has no quote yet (including one a crash left behind).
+      // Quote every planned run that has no quote yet (including one a crash left behind), but only while
+      // the schedule is still active: status is re-read here, inside the lock.
+      const [cur] = await sql<{ status: string }[]>`SELECT status FROM schedules WHERE id = ${id}`;
+      if (cur?.status !== "ACTIVE") return { created, view: await scheduleView(id, t.orgId) };
       const pending = await sql<{ id: string; planned_at: string; reserved: string }[]>`
         SELECT id, planned_at::text, reserved::text FROM schedule_runs
          WHERE schedule_id = ${id} AND status = 'PLANNED' AND quote_id IS NULL ORDER BY planned_at`;
@@ -758,8 +770,10 @@ export async function operationsRoutes(app: FastifyInstance, ctx: AppContext) {
         summary:
           "Signed quotes from schedules and workflows that the buyer's signer has not funded",
         description:
-          "For the buyer's runner. A quote leaves this list as soon as its job exists (funded on chain and " +
-          "indexed, or reported): a runner reconciles against the job before any funding attempt (W-02).",
+          "For the buyer's runner. Only quotes of ACTIVE schedules and RUNNING workflow runs are listed: a " +
+          "paused or cancelled schedule, or a failed or cancelled run, funds nothing more. A quote leaves this " +
+          "list as soon as its job exists (funded on chain and indexed, or reported): a runner reconciles " +
+          "against the job before any funding attempt (W-02).",
         response: errorsV2(401, 403),
       },
     },
@@ -778,13 +792,14 @@ export async function operationsRoutes(app: FastifyInstance, ctx: AppContext) {
                q.agreement->>'mandateId' AS mandate_id,
                (q.worker_fee + q.evaluator_fee + q.platform_fee)::text AS total
           FROM schedule_runs r JOIN schedules s ON s.id = r.schedule_id JOIN quotes q ON q.id = r.quote_id
-         WHERE s.org_id = ${t.orgId} AND q.status = 'SIGNED' AND q.quote_expiry > now()
+         WHERE s.org_id = ${t.orgId} AND s.status = 'ACTIVE' AND q.status = 'SIGNED' AND q.quote_expiry > now()
            AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.job_id = q.job_id)
         UNION ALL
         SELECT 'workflow', w.run_id || ':' || w.step_id, q.id, q.job_id, q.agreement->>'mandateId',
                (q.worker_fee + q.evaluator_fee + q.platform_fee)::text
           FROM workflow_steps w JOIN workflow_runs r ON r.id = w.run_id JOIN quotes q ON q.id = w.quote_id
-         WHERE r.org_id = ${t.orgId} AND w.status = 'QUOTED' AND q.status = 'SIGNED' AND q.quote_expiry > now()
+         WHERE r.org_id = ${t.orgId} AND r.status = 'RUNNING' AND w.status = 'QUOTED' AND q.status = 'SIGNED'
+           AND q.quote_expiry > now()
            AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.job_id = q.job_id)
         ORDER BY 3`;
       return {

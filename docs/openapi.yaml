@@ -5440,9 +5440,11 @@ paths:
         not funded
       tags:
         - operations-v2
-      description: "For the buyer's runner. A quote leaves this list as soon as its
-        job exists (funded on chain and indexed, or reported): a runner
-        reconciles against the job before any funding attempt (W-02)."
+      description: "For the buyer's runner. Only quotes of ACTIVE schedules and
+        RUNNING workflow runs are listed: a paused or cancelled schedule, or a
+        failed or cancelled run, funds nothing more. A quote leaves this list as
+        soon as its job exists (funded on chain and indexed, or reported): a
+        runner reconciles against the job before any funding attempt (W-02)."
       responses:
         "401":
           description: Error object (v2)

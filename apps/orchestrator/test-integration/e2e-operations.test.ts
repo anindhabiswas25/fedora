@@ -517,6 +517,43 @@ describe("S-01: one run per planned slot, through duplicate events and a restart
   });
 });
 
+describe("a paused or cancelled schedule funds nothing more (security review)", () => {
+  it("its quoted runs leave the funding list, and a tick quotes nothing", async () => {
+    const now = await chainNow();
+    const r = await P.call("POST", "/v2/schedules", {
+      token: st.agentToken,
+      body: {
+        name: "to cancel",
+        intent: monitorIntent(),
+        cadence: { kind: "interval", everySeconds: 600 },
+        startAt: now - 10,
+        maxRuns: 5,
+        maxTotalBaseUnits: (BigInt(PER_JOB) * 5n).toString(),
+        missedRunPolicy: "run-all",
+      },
+    });
+    const id = r.body.scheduleId as string;
+    const t1 = await tick(id);
+    expect(t1.body.runs).toHaveLength(1);
+    await worker().signPendingQuotes();
+    const listed = async () =>
+      (await P.call("GET", "/v2/funding-requests", { token: st.agentToken })).body.data.filter(
+        (x: { quoteId: string }) => x.quoteId === t1.body.runs[0].quoteId,
+      );
+    expect(await listed()).toHaveLength(1);
+    await P.call("POST", `/v2/schedules/${id}/pause`, { token: st.agentToken, body: {} });
+    expect(await listed()).toHaveLength(0);
+    await P.call("POST", `/v2/schedules/${id}/cancel`, { token: st.agentToken, body: {} });
+    await warp(600);
+    const t2 = await tick(id);
+    expect(t2.body.status).toBe("CANCELLED");
+    expect(t2.body.runs).toHaveLength(1);
+    expect(
+      (await runner().fundPending()).filter((a) => a.quoteId === t1.body.runs[0].quoteId),
+    ).toEqual([]);
+  });
+});
+
 const step = (o: Record<string, unknown>) => ({
   maxTotalBaseUnits: PER_JOB,
   maxDurationSeconds: 900,
