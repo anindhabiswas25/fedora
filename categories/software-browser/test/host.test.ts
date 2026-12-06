@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { describe, expect, it } from "vitest";
-import { confinedBrowser } from "../src/host.ts";
+import { confinedBrowser, pinnedFetch } from "../src/host.ts";
 import { CHECKOUT, OBSERVED, startStagingShop } from "../src/index.ts";
 
 /** The real confined browser: it reproduces the gold observations and cannot reach anything but the target. */
@@ -67,4 +67,23 @@ describe("confined browser (real Chromium)", () => {
       site.close();
     }
   }, 60_000);
+});
+
+describe("pinned fetch (DNS rebinding)", () => {
+  it("connects only to the pinned address: the hostname is never resolved again", async () => {
+    const srv = createServer((_req, res) => res.end("pinned"));
+    await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
+    const port = (srv.address() as { port: number }).port;
+    try {
+      // `rebind.invalid` cannot resolve anywhere; the request still reaches the pinned address.
+      const r = await pinnedFetch(new URL(`http://rebind.invalid:${port}/`), "GET", {}, null, {
+        address: "127.0.0.1",
+        family: 4,
+      });
+      expect(r.status).toBe(200);
+      expect(r.body.toString()).toBe("pinned");
+    } finally {
+      srv.close();
+    }
+  });
 });

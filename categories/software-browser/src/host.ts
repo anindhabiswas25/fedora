@@ -8,6 +8,9 @@
  *   - fresh context per run: no storage, no service workers, no downloads
  */
 import { lookup } from "node:dns/promises";
+import http from "node:http";
+import https from "node:https";
+import { isIP } from "node:net";
 import { guardedGet, isForbiddenAddress } from "@fedora/netguard";
 import { chromium } from "playwright-core";
 import type { Scenario, StepResult } from "./scenario.ts";
@@ -21,18 +24,27 @@ export function confinedBrowser(opts: { baseUrl: string; allowPrivate?: boolean 
   if (!allowPrivate && target.protocol !== "https:")
     throw new Error("public targets must use https");
 
-  async function resolverRules(): Promise<string> {
-    const host = target.hostname;
-    if (/^[0-9.]+$/.test(host) || host.includes(":")) {
+  /**
+   * Resolve the target ONCE and check every address; the run connects only to the pinned address. The
+   * same pin is given to Chromium (all other names are NOTFOUND) as defense in depth.
+   */
+  async function pin(): Promise<{ address: string; family: 4 | 6; rules: string }> {
+    const host = target.hostname.replace(/^\[|\]$/g, "");
+    if (isIP(host) !== 0) {
       if (!allowPrivate && isForbiddenAddress(host))
         throw new Error("target address is not public");
-      return "MAP * ~NOTFOUND";
+      return { address: host, family: isIP(host) === 6 ? 6 : 4, rules: "MAP * ~NOTFOUND" };
     }
     const addrs = await lookup(host, { all: true });
     const ok = addrs.filter((a) => allowPrivate || !isForbiddenAddress(a.address));
     if (ok.length === 0 || ok.length !== addrs.length)
       throw new Error("target does not resolve to public addresses only");
-    return `MAP ${host} ${ok[0]?.address}, MAP * ~NOTFOUND`;
+    const a = ok[0] as { address: string; family: number };
+    return {
+      address: a.address,
+      family: a.family === 6 ? 6 : 4,
+      rules: `MAP ${host} ${a.address}, MAP * ~NOTFOUND`,
+    };
   }
 
   return {
@@ -53,9 +65,10 @@ export function confinedBrowser(opts: { baseUrl: string; allowPrivate?: boolean 
     },
 
     async run(scenario: Scenario, viewport) {
+      const pinned = await pin();
       const browser = await chromium.launch({
         headless: true,
-        args: [`--host-resolver-rules=${await resolverRules()}`],
+        args: [`--host-resolver-rules=${pinned.rules}`],
       });
       try {
         const context = await browser.newContext({
@@ -64,19 +77,28 @@ export function confinedBrowser(opts: { baseUrl: string; allowPrivate?: boolean 
           acceptDownloads: false,
         });
         await context.route("**/*", async (route) => {
-          const url = new URL(route.request().url());
+          const req = route.request();
+          const url = new URL(req.url());
           if (url.origin !== target.origin) return route.abort("blockedbyclient");
-          const resp = await route.fetch({ maxRedirects: 0 }).catch(() => null);
+          // Never route.fetch(): it would resolve the name again (DNS rebinding). Connect to the pinned,
+          // checked address only, with no redirects; the browser re-enters this handler for any next hop.
+          const resp = await pinnedFetch(
+            url,
+            req.method(),
+            req.headers(),
+            req.postDataBuffer(),
+            pinned,
+          ).catch(() => null);
           if (!resp) return route.abort("failed");
-          const loc = resp.headers().location;
+          const loc = resp.headers.location;
           if (
-            resp.status() >= 300 &&
-            resp.status() < 400 &&
+            resp.status >= 300 &&
+            resp.status < 400 &&
             loc &&
             new URL(loc, url).origin !== target.origin
           )
             return route.abort("blockedbyclient");
-          return route.fulfill({ response: resp });
+          return route.fulfill({ status: resp.status, headers: resp.headers, body: resp.body });
         });
         const page = await context.newPage();
         page.setDefaultTimeout(STEP_TIMEOUT);
@@ -134,4 +156,70 @@ export function confinedBrowser(opts: { baseUrl: string; allowPrivate?: boolean 
       }
     },
   };
+}
+
+const MAX_BODY = 8 * 1024 * 1024;
+
+/**
+ * One HTTP(S) request to the pinned address only: the hostname is kept for the Host header and TLS
+ * certificate checks, but the socket connects to `pinned.address` whatever DNS says now. No redirects
+ * are followed; body size and time are capped.
+ */
+export function pinnedFetch(
+  url: URL,
+  method: string,
+  headers: Record<string, string>,
+  body: Buffer | null,
+  pinned: { address: string; family: 4 | 6 },
+): Promise<{ status: number; headers: Record<string, string>; body: Buffer }> {
+  const mod = url.protocol === "https:" ? https : http;
+  const fixedLookup = (_h: string, opts: unknown, cb: (...a: unknown[]) => void) => {
+    if ((opts as { all?: boolean })?.all)
+      cb(null, [{ address: pinned.address, family: pinned.family }]);
+    else cb(null, pinned.address, pinned.family);
+  };
+  const { host: _drop, ...rest } = headers;
+  return new Promise((resolve, reject) => {
+    const r = mod.request(
+      url,
+      {
+        method,
+        headers: rest,
+        lookup: fixedLookup as never,
+        timeout: 10_000,
+        ...(url.protocol === "https:" ? { servername: url.hostname } : {}),
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        let size = 0;
+        res.on("data", (c: Buffer) => {
+          size += c.length;
+          if (size > MAX_BODY) r.destroy(new Error("response too large"));
+          else chunks.push(c);
+        });
+        res.on("end", () => {
+          const h: Record<string, string> = {};
+          for (const [k, v] of Object.entries(res.headers))
+            if (v !== undefined)
+              h[k] = Array.isArray(v) ? v.join(k === "set-cookie" ? "\n" : ", ") : v;
+          resolve({ status: res.statusCode ?? 502, headers: h, body: Buffer.concat(chunks) });
+        });
+        res.on("error", reject);
+      },
+    );
+    r.on("socket", (sock) => {
+      sock.on("connect", () => {
+        // Re-check the address actually connected to.
+        if (
+          sock.remoteAddress &&
+          sock.remoteAddress.replace(/^::ffff:/, "") !== pinned.address.replace(/^::ffff:/, "")
+        )
+          r.destroy(new Error("connected to an unexpected address"));
+      });
+    });
+    r.on("timeout", () => r.destroy(new Error("timeout")));
+    r.on("error", reject);
+    if (body) r.write(body);
+    r.end();
+  });
 }
