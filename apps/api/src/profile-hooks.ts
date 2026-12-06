@@ -1,3 +1,4 @@
+import { checkSetHashOf, type MonitorInput } from "@fedora/category-operations-monitor";
 import type { DataClass } from "@fedora/policy";
 import type { Payload } from "@fedora/schemas";
 import type { Db } from "./db.ts";
@@ -78,7 +79,20 @@ function approvedSuite(
   };
 }
 
+/** monitor-check-v1: an approved check set of this target, and a checkSetHash that is really its hash. */
+const monitorCheck: InputAuthorizer = async (db, orgId, input) => {
+  const i = input as unknown as MonitorInput;
+  if (checkSetHashOf(i.checkSet) !== i.checkSetHash)
+    return { ok: false, code: "TARGET_NOT_APPROVED", reasons: ["SUITE_HASH_MISMATCH"] };
+  return approvedSuite("monitor-check-v1", () => ({
+    targetRef: i.targetRef,
+    suiteId: i.checkSet.id,
+    suiteHash: i.checkSetHash,
+  }))(db, orgId, input);
+};
+
 export const INPUT_AUTHORIZERS: Readonly<Record<string, InputAuthorizer>> = {
+  "monitor-check-v1": monitorCheck,
   "api-replay-v1": apiReplay,
   /** The approved staging site, the approved scenario (id and hash) and the agreed release. */
   "browser-replay-v1": approvedSuite("browser-replay-v1", (input) => {

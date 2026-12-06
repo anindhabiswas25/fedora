@@ -9,9 +9,11 @@
   "dependencies": {
     "@fedora/category-ai-assessment": "workspace:*",
     "@fedora/category-compute-batch": "workspace:*",
+    "@fedora/category-content-generate": "workspace:*",
     "@fedora/category-data-retrieve": "workspace:*",
     "@fedora/category-data-transform": "workspace:*",
     "@fedora/category-documents-extract": "workspace:*",
+    "@fedora/category-operations-monitor": "workspace:*",
     "@fedora/category-research-report": "workspace:*",
     "@fedora/category-software-api": "workspace:*",
     "@fedora/category-software-browser": "workspace:*",

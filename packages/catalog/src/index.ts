@@ -8,9 +8,11 @@
  */
 import { agentBenchmarkPlugin } from "@fedora/category-ai-assessment";
 import { computeReplayPlugin } from "@fedora/category-compute-batch";
+import { humanReviewPlugin } from "@fedora/category-content-generate";
 import { dataProvenancePlugin } from "@fedora/category-data-retrieve";
 import { dataTransformPlugin } from "@fedora/category-data-transform";
 import { documentGroundingPlugin } from "@fedora/category-documents-extract";
+import { monitorCheckPlugin } from "@fedora/category-operations-monitor";
 import { researchSourcePlugin } from "@fedora/category-research-report";
 import { apiReplayPlugin } from "@fedora/category-software-api";
 import { browserReplayPlugin } from "@fedora/category-software-browser";
@@ -215,7 +217,7 @@ export const CATEGORY_CATALOG: readonly CatalogEntry[] = [
     7,
     "categories/compute-batch/test (conformance and cross-implementation); docs/release-evidence/step-7-deterministic.md",
   ),
-  planned(
+  tested(
     category(
       "content.generate",
       "Reviewed content",
@@ -228,8 +230,10 @@ export const CATEGORY_CATALOG: readonly CatalogEntry[] = [
       "human-review-v1",
     ),
     11,
+    "categories/content-generate/test (13 gold cases; human review required, ADR-012); " +
+      "apps/orchestrator/test-integration/e2e-operations.test.ts (settled locally); docs/release-evidence/step-11-operations.md",
   ),
-  planned(
+  tested(
     category(
       "operations.monitor",
       "Scheduled checks",
@@ -239,6 +243,8 @@ export const CATEGORY_CATALOG: readonly CatalogEntry[] = [
       "monitor-check-v1",
     ),
     11,
+    "categories/operations-monitor/test (12 gold cases; real staging fixture up and down); " +
+      "apps/orchestrator/test-integration/e2e-operations.test.ts (settled locally); docs/release-evidence/step-11-operations.md",
   ),
   planned(
     category(
@@ -344,6 +350,20 @@ export const REVIEWED_PROFILES = [
     initialEvidence:
       "categories/documents-extract/test (21 gold cases; TypeScript and Python agree on 406 invoices); " +
       "docs/release-evidence/step-9-review.md",
+  },
+  {
+    plugin: humanReviewPlugin,
+    initialStatus: "tested_local" as const,
+    initialEvidence:
+      "categories/content-generate/test (13 gold cases; human review required, ADR-012); " +
+      "docs/release-evidence/step-11-operations.md",
+  },
+  {
+    plugin: monitorCheckPlugin,
+    initialStatus: "tested_local" as const,
+    initialEvidence:
+      "categories/operations-monitor/test (12 gold cases; real staging fixture up and down); " +
+      "docs/release-evidence/step-11-operations.md",
   },
   {
     plugin: agentBenchmarkPlugin,

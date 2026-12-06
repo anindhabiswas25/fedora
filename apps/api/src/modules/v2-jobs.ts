@@ -20,7 +20,7 @@ import {
   type ProfileVersionDocument,
   type ServiceManifestV2,
 } from "@fedora/schemas";
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import type { Address, Hex } from "viem";
 import type { AppContext } from "../app.ts";
 import { audit, recordDenial } from "../audit.ts";
@@ -28,10 +28,8 @@ import { requirePrincipal, requireTenant, type Tenant } from "../auth.ts";
 import { SLOT_HELD } from "../catalog.ts";
 import { unknownCategory } from "../catalog-registry.ts";
 import type { Db } from "../db.ts";
-import { buildReceipt } from "../jobs/receipt.ts";
-import { JOB_COLUMNS, type JobRow } from "../jobs/store.ts";
 import { INPUT_AUTHORIZERS } from "../profile-hooks.ts";
-import { errorsV2, idParam, ref, refV2 } from "../schemas.ts";
+import { errorsV2, idParam } from "../schemas.ts";
 import type { MandateRow } from "./mandates.ts";
 import { loadVersions, notHireableReason, type VersionRow } from "./v2-registry.ts";
 import { missingSealed, sealedRefs } from "./v2-sealed.ts";
@@ -312,28 +310,283 @@ export async function reviewerConflicts(
   return reasons;
 }
 
-/** Generic procurement (PRD v2 §9–§11): intents, v2 quotes and receipts for any enabled category. */
-export async function jobsV2Routes(app: FastifyInstance, ctx: AppContext) {
+/**
+ * Creates a fixed v2 quote for a buyer's intent: normalization, eligibility, the profile's input
+ * authorization, review terms, the mandate tuple and on-chain authority, then the quote row (202 flow).
+ * Shared by POST /v2/quotes, schedules and workflow steps, so every path applies exactly the same policy.
+ * Every refusal is audited and thrown as a FedoraError.
+ */
+export async function createQuoteV2(
+  ctx: AppContext,
+  t: Tenant,
+  intent: Intent,
+  correlationId: string,
+): Promise<{ row: QuoteRowV2; now: number; quoteId: string }> {
   const { sql, config, chain } = ctx;
-
   const deny = async (
-    req: FastifyRequest,
-    t: Tenant,
+    tt: Tenant,
     code: ErrorCode,
     message: string,
     details: Record<string, unknown>,
     subject: string,
   ): Promise<never> => {
     await recordDenial(sql, {
-      orgId: t.orgId,
-      actorId: t.principalId,
+      orgId: tt.orgId,
+      actorId: tt.principalId,
       action: "quote.create",
       reason: String(code),
       subject,
-      correlationId: req.id,
+      correlationId,
     });
     throw new FedoraError(code, message, details);
   };
+  const subject = intent.serviceVersionId ?? intent.categoryId ?? "intent";
+  if (config.pauseNewJobs)
+    await deny(
+      t,
+      "NO_ELIGIBLE_SERVICE",
+      "new jobs are paused",
+      { reasons: ["PLATFORM_PAUSED"] },
+      subject,
+    );
+  const r = await resolveIntent(ctx, intent).catch(async (e) => {
+    if (e instanceof FedoraError)
+      await recordDenial(sql, {
+        orgId: t.orgId,
+        actorId: t.principalId,
+        action: "quote.create",
+        reason: e.code,
+        subject,
+        correlationId,
+      });
+    throw e;
+  });
+  const pick = r.eligible[0];
+  if (!pick) {
+    const named = intent.serviceVersionId
+      ? r.excluded.find((x) => x.serviceVersionId === intent.serviceVersionId)
+      : undefined;
+    const d = denialFor(named?.reasons ?? []);
+    return deny(t, d.code, d.message, { excluded: r.excluded }, subject);
+  }
+  const v = pick.v;
+  const m = v.manifest as unknown as ServiceManifestV2;
+
+  // Sealed evaluation inputs the agreement will reference must belong to this buyer (ADR-011).
+  const missing = await missingSealed(sql, t.orgId, sealedRefs(intent.input));
+  if (missing.length > 0)
+    return deny(
+      t,
+      "VALIDATION_FAILED",
+      "a sealed input is not stored for this organization",
+      { missing },
+      subject,
+    );
+
+  // Profile-specific authorization of the input (e.g. an approved target), then G-06 on the real class.
+  const hook = INPUT_AUTHORIZERS[pick.profile.id];
+  const auth = hook
+    ? await hook(sql, t.orgId, intent.input)
+    : { ok: true as const, targetId: null, dataClass: null };
+  if (!auth.ok)
+    return deny(
+      t,
+      auth.code,
+      "the input is not approved for this organization",
+      { reasons: auth.reasons },
+      subject,
+    );
+  const dataClass =
+    auth.dataClass && DATA_ORDER[auth.dataClass] > DATA_ORDER[intent.dataClass]
+      ? auth.dataClass
+      : intent.dataClass;
+  if (m.runtime.tier === "external" && dataClass !== "public")
+    return deny(
+      t,
+      "DATA_SCOPE_DENIED",
+      "this data class may not be sent to an external runtime",
+      { dataClass },
+      v.id,
+    );
+  if (DATA_ORDER[dataClass] > DATA_ORDER[m.dataPolicy.maxClass])
+    return deny(
+      t,
+      "DATA_SCOPE_DENIED",
+      "the service does not accept this data class",
+      { dataClass },
+      v.id,
+    );
+
+  // ADR-012: the reviewer becomes the evaluator of record. It must be a verified wallet, must not be
+  // the platform's automated evaluator, and must have no tie to the provider.
+  const evaluator = (intent.review?.reviewer.toLowerCase() ?? config.evaluator) as Address;
+  if (intent.review) {
+    const conflicts = await reviewerConflicts(sql, evaluator, v.payout_address, v.org_id, config);
+    if (conflicts.length > 0)
+      return deny(
+        t,
+        "FORBIDDEN",
+        "the reviewer cannot review this service",
+        { reasons: conflicts },
+        subject,
+      );
+  }
+
+  const [mandate] = await sql<MandateRow[]>`
+    SELECT id, org_id, chain_id, vault, owner_address, mandate_id, agent_address, valid_from::text,
+           valid_until::text, max_job_duration::text, total_cap::text, daily_cap::text, per_job_cap::text,
+           allowed, status, row_version, synced_at
+      FROM mandates WHERE org_id = ${t.orgId} AND chain_id = ${config.chainId} AND mandate_id = ${intent.mandateId}`;
+  if (!mandate) throw new FedoraError("NOT_FOUND", "mandate not found");
+  if (mandate.status !== "ACTIVE")
+    return deny(
+      t,
+      "FORBIDDEN",
+      "the mandate does not authorize this job",
+      { reasons: [`MANDATE_${mandate.status}`] },
+      mandate.id,
+    );
+  const approved = mandate.allowed.some(
+    (a) =>
+      a.serviceVersionHash.toLowerCase() === v.service_version_hash.toLowerCase() &&
+      a.provider.toLowerCase() === v.payout_address.toLowerCase() &&
+      a.evaluator.toLowerCase() === evaluator.toLowerCase(),
+  );
+  if (!approved)
+    return deny(
+      t,
+      "FORBIDDEN",
+      "the mandate does not authorize this job",
+      { reasons: ["TUPLE_NOT_APPROVED"] },
+      mandate.id,
+    );
+
+  const now = Math.max(Number(await chain.blockTimestamp()), ctx.now());
+  const window = Math.min(config.deliveryWindowSeconds, intent.maxDurationSeconds);
+  const quoteId = newId("quote");
+  const capability = intent.requiredCapabilities[0] ?? v.capabilities[0]!;
+  const doc = pick.plugin.descriptor as ProfileVersionDocument;
+  const agreement: AgreementV2 = {
+    type: "fedora.agreement",
+    schemaVersion: "2.0",
+    termsVersion: "fedora-v2-terms-1",
+    settlementMode: "fixed-job-v1",
+    chainId: config.chainId,
+    token: config.token,
+    vault: mandate.vault,
+    mandateId: mandate.mandate_id,
+    jobId: randomBytes32(),
+    quoteId,
+    provider: v.payout_address as Address,
+    evaluator,
+    platform: config.platform,
+    serviceVersionHash: v.service_version_hash as Hex,
+    categoryId: r.category.categoryId,
+    capability,
+    profile: pick.profile,
+    input: intent.input,
+    acceptance: intent.acceptance ?? {},
+    outputSchemaRef: doc.schemas.output,
+    requiredArtifacts: [...doc.requiredArtifacts],
+    scope: { allowedOperations: [...doc.allowedOperations], production: false },
+    riskTier: m.riskTier,
+    runtimeTier: m.runtime.tier,
+    retryLimit: RETRY_LIMIT,
+    price: {
+      worker: formatBaseUnits(BigInt(v.price_base_units)),
+      evaluator: formatBaseUnits(config.evaluatorFee),
+      platform: formatBaseUnits(config.platformFee),
+    },
+    refundPolicy: "refund-less-completed-reject-evaluation",
+    dataPolicy: { class: dataClass, retentionDays: m.dataPolicy.retentionDays },
+    quoteExpiry: now + config.quoteTtlSeconds,
+    deliveryDeadline: now + window,
+    reviewDeadline: now + window + (config.reviewWindowSeconds - config.deliveryWindowSeconds),
+    commitmentSalt: randomBytes32(),
+    ...(intent.review
+      ? {
+          review: {
+            mode: "a4-human-review" as const,
+            reviewer: evaluator,
+            rubric: intent.review.rubric,
+            onNoDecision: "expire-refund" as const,
+          },
+        }
+      : {}),
+  };
+  assertValidAgreementV2(agreement);
+  if (!sameProfile(agreement.profile, pick.profile)) throw new Error("profile drift while quoting");
+
+  const chainNow = BigInt(now);
+  const state = await chain.mandateState({
+    vault: mandate.vault,
+    mandateId: mandate.mandate_id,
+    serviceHash: agreement.serviceVersionHash,
+    provider: agreement.provider,
+    evaluator: agreement.evaluator,
+    now: chainNow,
+  });
+  const authority = checkFundingAuthority(state, {
+    now: chainNow,
+    caller: mandate.agent_address,
+    total: pick.total,
+    deliveryDeadline: BigInt(agreement.deliveryDeadline),
+    reviewDeadline: BigInt(agreement.reviewDeadline),
+  });
+  if (authority.length > 0)
+    return deny(
+      t,
+      "FORBIDDEN",
+      "the mandate does not authorize this job",
+      { reasons: authority },
+      mandate.id,
+    );
+
+  const th = termsHash(agreement);
+  const row = await sql.begin(async (tx) => {
+    await tx`SELECT pg_advisory_xact_lock(hashtext(${v.id}))`;
+    const [{ n }] = (await tx`SELECT count(*)::int AS n FROM quotes qt
+                              WHERE qt.service_version_id = ${v.id} AND ${tx.unsafe(SLOT_HELD)}`) as [
+      { n: number },
+    ];
+    if (n >= m.limits.maxConcurrency)
+      throw new FedoraError("NO_ELIGIBLE_SERVICE", "no eligible service for this request", {
+        reasons: ["AT_CAPACITY"],
+      });
+    const [inserted] = await tx<QuoteRowV2[]>`
+      INSERT INTO quotes (id, org_id, provider_org_id, service_version_id, target_id, mandate_row_id, requested_by,
+                          job_id, agreement, agreement_jcs, terms_hash, worker_fee, evaluator_fee, platform_fee,
+                          quote_expiry, status, schema_version, intent)
+      VALUES (${quoteId}, ${t.orgId}, ${v.org_id}, ${v.id}, ${auth.targetId}, ${mandate.id}, ${t.principalId},
+              ${agreement.jobId}, ${tx.json(agreement as never)}, ${canonicalize(agreement)}, ${th},
+              ${agreement.price.worker}, ${agreement.price.evaluator}, ${agreement.price.platform},
+              ${new Date(agreement.quoteExpiry * 1000)}, 'PENDING_SIGNATURE', '2.0', ${tx.json(intent as never)})
+      RETURNING id, service_version_id, job_id, agreement, terms_hash, quote_expiry, status, provider_signature, created_at`;
+    await audit(tx, {
+      orgId: t.orgId,
+      actorId: t.principalId,
+      action: "quote.create",
+      decision: "ALLOW",
+      subject: quoteId,
+      correlationId,
+      metadata: {
+        schemaVersion: "2.0",
+        jobId: agreement.jobId,
+        termsHash: th,
+        serviceVersionId: v.id,
+        categoryId: agreement.categoryId,
+        profile: `${agreement.profile.id}@${agreement.profile.version}`,
+        total: pick.total.toString(),
+      },
+    });
+    return inserted!;
+  });
+  return { row, now, quoteId };
+}
+
+/** Generic procurement (PRD v2 §9–§11): intents, v2 quotes and receipts for any enabled category. */
+export async function jobsV2Routes(app: FastifyInstance, ctx: AppContext) {
+  const { sql } = ctx;
 
   app.post(
     "/intents/normalize",
@@ -380,263 +633,7 @@ export async function jobsV2Routes(app: FastifyInstance, ctx: AppContext) {
     async (req, reply) => {
       const t = await requireTenant(sql, req, "quotes:create", "customer");
       const intent = req.body as Intent;
-      const subject = intent.serviceVersionId ?? intent.categoryId ?? "intent";
-      if (config.pauseNewJobs)
-        await deny(
-          req,
-          t,
-          "NO_ELIGIBLE_SERVICE",
-          "new jobs are paused",
-          { reasons: ["PLATFORM_PAUSED"] },
-          subject,
-        );
-      const r = await resolveIntent(ctx, intent).catch(async (e) => {
-        if (e instanceof FedoraError)
-          await recordDenial(sql, {
-            orgId: t.orgId,
-            actorId: t.principalId,
-            action: "quote.create",
-            reason: e.code,
-            subject,
-            correlationId: req.id,
-          });
-        throw e;
-      });
-      const pick = r.eligible[0];
-      if (!pick) {
-        const named = intent.serviceVersionId
-          ? r.excluded.find((x) => x.serviceVersionId === intent.serviceVersionId)
-          : undefined;
-        const d = denialFor(named?.reasons ?? []);
-        return deny(req, t, d.code, d.message, { excluded: r.excluded }, subject);
-      }
-      const v = pick.v;
-      const m = v.manifest as unknown as ServiceManifestV2;
-
-      // Sealed evaluation inputs the agreement will reference must belong to this buyer (ADR-011).
-      const missing = await missingSealed(sql, t.orgId, sealedRefs(intent.input));
-      if (missing.length > 0)
-        return deny(
-          req,
-          t,
-          "VALIDATION_FAILED",
-          "a sealed input is not stored for this organization",
-          { missing },
-          subject,
-        );
-
-      // Profile-specific authorization of the input (e.g. an approved target), then G-06 on the real class.
-      const hook = INPUT_AUTHORIZERS[pick.profile.id];
-      const auth = hook
-        ? await hook(sql, t.orgId, intent.input)
-        : { ok: true as const, targetId: null, dataClass: null };
-      if (!auth.ok)
-        return deny(
-          req,
-          t,
-          auth.code,
-          "the input is not approved for this organization",
-          { reasons: auth.reasons },
-          subject,
-        );
-      const dataClass =
-        auth.dataClass && DATA_ORDER[auth.dataClass] > DATA_ORDER[intent.dataClass]
-          ? auth.dataClass
-          : intent.dataClass;
-      if (m.runtime.tier === "external" && dataClass !== "public")
-        return deny(
-          req,
-          t,
-          "DATA_SCOPE_DENIED",
-          "this data class may not be sent to an external runtime",
-          { dataClass },
-          v.id,
-        );
-      if (DATA_ORDER[dataClass] > DATA_ORDER[m.dataPolicy.maxClass])
-        return deny(
-          req,
-          t,
-          "DATA_SCOPE_DENIED",
-          "the service does not accept this data class",
-          { dataClass },
-          v.id,
-        );
-
-      // ADR-012: the reviewer becomes the evaluator of record. It must be a verified wallet, must not be
-      // the platform's automated evaluator, and must have no tie to the provider.
-      const evaluator = (intent.review?.reviewer.toLowerCase() ?? config.evaluator) as Address;
-      if (intent.review) {
-        const conflicts = await reviewerConflicts(
-          sql,
-          evaluator,
-          v.payout_address,
-          v.org_id,
-          config,
-        );
-        if (conflicts.length > 0)
-          return deny(
-            req,
-            t,
-            "FORBIDDEN",
-            "the reviewer cannot review this service",
-            { reasons: conflicts },
-            subject,
-          );
-      }
-
-      const [mandate] = await sql<MandateRow[]>`
-        SELECT id, org_id, chain_id, vault, owner_address, mandate_id, agent_address, valid_from::text,
-               valid_until::text, max_job_duration::text, total_cap::text, daily_cap::text, per_job_cap::text,
-               allowed, status, row_version, synced_at
-          FROM mandates WHERE org_id = ${t.orgId} AND chain_id = ${config.chainId} AND mandate_id = ${intent.mandateId}`;
-      if (!mandate) throw new FedoraError("NOT_FOUND", "mandate not found");
-      if (mandate.status !== "ACTIVE")
-        return deny(
-          req,
-          t,
-          "FORBIDDEN",
-          "the mandate does not authorize this job",
-          { reasons: [`MANDATE_${mandate.status}`] },
-          mandate.id,
-        );
-      const approved = mandate.allowed.some(
-        (a) =>
-          a.serviceVersionHash.toLowerCase() === v.service_version_hash.toLowerCase() &&
-          a.provider.toLowerCase() === v.payout_address.toLowerCase() &&
-          a.evaluator.toLowerCase() === evaluator.toLowerCase(),
-      );
-      if (!approved)
-        return deny(
-          req,
-          t,
-          "FORBIDDEN",
-          "the mandate does not authorize this job",
-          { reasons: ["TUPLE_NOT_APPROVED"] },
-          mandate.id,
-        );
-
-      const now = Math.max(Number(await chain.blockTimestamp()), ctx.now());
-      const window = Math.min(config.deliveryWindowSeconds, intent.maxDurationSeconds);
-      const quoteId = newId("quote");
-      const capability = intent.requiredCapabilities[0] ?? v.capabilities[0]!;
-      const doc = pick.plugin.descriptor as ProfileVersionDocument;
-      const agreement: AgreementV2 = {
-        type: "fedora.agreement",
-        schemaVersion: "2.0",
-        termsVersion: "fedora-v2-terms-1",
-        settlementMode: "fixed-job-v1",
-        chainId: config.chainId,
-        token: config.token,
-        vault: mandate.vault,
-        mandateId: mandate.mandate_id,
-        jobId: randomBytes32(),
-        quoteId,
-        provider: v.payout_address as Address,
-        evaluator,
-        platform: config.platform,
-        serviceVersionHash: v.service_version_hash as Hex,
-        categoryId: r.category.categoryId,
-        capability,
-        profile: pick.profile,
-        input: intent.input,
-        acceptance: intent.acceptance ?? {},
-        outputSchemaRef: doc.schemas.output,
-        requiredArtifacts: [...doc.requiredArtifacts],
-        scope: { allowedOperations: [...doc.allowedOperations], production: false },
-        riskTier: m.riskTier,
-        runtimeTier: m.runtime.tier,
-        retryLimit: RETRY_LIMIT,
-        price: {
-          worker: formatBaseUnits(BigInt(v.price_base_units)),
-          evaluator: formatBaseUnits(config.evaluatorFee),
-          platform: formatBaseUnits(config.platformFee),
-        },
-        refundPolicy: "refund-less-completed-reject-evaluation",
-        dataPolicy: { class: dataClass, retentionDays: m.dataPolicy.retentionDays },
-        quoteExpiry: now + config.quoteTtlSeconds,
-        deliveryDeadline: now + window,
-        reviewDeadline: now + window + (config.reviewWindowSeconds - config.deliveryWindowSeconds),
-        commitmentSalt: randomBytes32(),
-        ...(intent.review
-          ? {
-              review: {
-                mode: "a4-human-review" as const,
-                reviewer: evaluator,
-                rubric: intent.review.rubric,
-                onNoDecision: "expire-refund" as const,
-              },
-            }
-          : {}),
-      };
-      assertValidAgreementV2(agreement);
-      if (!sameProfile(agreement.profile, pick.profile))
-        throw new Error("profile drift while quoting");
-
-      const chainNow = BigInt(now);
-      const state = await chain.mandateState({
-        vault: mandate.vault,
-        mandateId: mandate.mandate_id,
-        serviceHash: agreement.serviceVersionHash,
-        provider: agreement.provider,
-        evaluator: agreement.evaluator,
-        now: chainNow,
-      });
-      const authority = checkFundingAuthority(state, {
-        now: chainNow,
-        caller: mandate.agent_address,
-        total: pick.total,
-        deliveryDeadline: BigInt(agreement.deliveryDeadline),
-        reviewDeadline: BigInt(agreement.reviewDeadline),
-      });
-      if (authority.length > 0)
-        return deny(
-          req,
-          t,
-          "FORBIDDEN",
-          "the mandate does not authorize this job",
-          { reasons: authority },
-          mandate.id,
-        );
-
-      const th = termsHash(agreement);
-      const row = await sql.begin(async (tx) => {
-        await tx`SELECT pg_advisory_xact_lock(hashtext(${v.id}))`;
-        const [{ n }] = (await tx`SELECT count(*)::int AS n FROM quotes qt
-                                  WHERE qt.service_version_id = ${v.id} AND ${tx.unsafe(SLOT_HELD)}`) as [
-          { n: number },
-        ];
-        if (n >= m.limits.maxConcurrency)
-          throw new FedoraError("NO_ELIGIBLE_SERVICE", "no eligible service for this request", {
-            reasons: ["AT_CAPACITY"],
-          });
-        const [inserted] = await tx<QuoteRowV2[]>`
-          INSERT INTO quotes (id, org_id, provider_org_id, service_version_id, target_id, mandate_row_id, requested_by,
-                              job_id, agreement, agreement_jcs, terms_hash, worker_fee, evaluator_fee, platform_fee,
-                              quote_expiry, status, schema_version, intent)
-          VALUES (${quoteId}, ${t.orgId}, ${v.org_id}, ${v.id}, ${auth.targetId}, ${mandate.id}, ${t.principalId},
-                  ${agreement.jobId}, ${tx.json(agreement as never)}, ${canonicalize(agreement)}, ${th},
-                  ${agreement.price.worker}, ${agreement.price.evaluator}, ${agreement.price.platform},
-                  ${new Date(agreement.quoteExpiry * 1000)}, 'PENDING_SIGNATURE', '2.0', ${tx.json(intent as never)})
-          RETURNING id, service_version_id, job_id, agreement, terms_hash, quote_expiry, status, provider_signature, created_at`;
-        await audit(tx, {
-          orgId: t.orgId,
-          actorId: t.principalId,
-          action: "quote.create",
-          decision: "ALLOW",
-          subject: quoteId,
-          correlationId: req.id,
-          metadata: {
-            schemaVersion: "2.0",
-            jobId: agreement.jobId,
-            termsHash: th,
-            serviceVersionId: v.id,
-            categoryId: agreement.categoryId,
-            profile: `${agreement.profile.id}@${agreement.profile.version}`,
-            total: pick.total.toString(),
-          },
-        });
-        return inserted!;
-      });
+      const { row, now, quoteId } = await createQuoteV2(ctx, t, intent, req.id);
       reply.header("location", `/v2/quotes/${quoteId}`);
       return reply.code(202).send(quoteViewV2(row, now));
     },

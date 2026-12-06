@@ -23,6 +23,7 @@
   "dependencies": {
     "@fastify/swagger": "9.9.5",
     "@fedora/catalog": "workspace:*",
+    "@fedora/category-operations-monitor": "workspace:*",
     "@fedora/domain": "workspace:*",
     "@fedora/netguard": "workspace:*",
     "@fedora/plugin-sdk": "workspace:*",

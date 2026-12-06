@@ -14,6 +14,7 @@
     "@fedora/api": "workspace:*",
     "@fedora/catalog": "workspace:*",
     "@fedora/category-ai-assessment": "workspace:*",
+    "@fedora/category-operations-monitor": "workspace:*",
     "@fedora/category-software-api": "workspace:*",
     "@fedora/category-software-browser": "workspace:*",
     "@fedora/domain": "workspace:*",

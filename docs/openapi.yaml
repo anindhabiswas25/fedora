@@ -5025,6 +5025,437 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/schedules:
+    post:
+      summary: "Create a schedule: one fixed quote per planned slot, within a gross
+        budget and run count"
+      tags:
+        - operations-v2
+      description: The intent is quoted at every slot through the same policy as POST
+        /v2/quotes. A string "{{plannedAt}}" in its input becomes the slot (Unix
+        seconds). Funding stays with the buyer's own signer (GET
+        /v2/funding-requests); a mandate is never extended.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - name
+                - intent
+                - cadence
+                - startAt
+                - maxRuns
+                - maxTotalBaseUnits
+                - missedRunPolicy
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                intent:
+                  type: object
+                cadence:
+                  type: object
+                startAt:
+                  type: integer
+                  minimum: 0
+                endAt:
+                  type: integer
+                  minimum: 0
+                maxRuns:
+                  type: integer
+                  minimum: 1
+                  maximum: 10000
+                maxTotalBaseUnits:
+                  type: string
+                  pattern: ^[1-9][0-9]{0,30}$
+                missedRunPolicy:
+                  enum:
+                    - run-all
+                    - latest-only
+      responses:
+        "400":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/schedules/{id}:
+    get:
+      summary: A schedule and its runs
+      tags:
+        - operations-v2
+      parameters:
+        - schema:
+            type: string
+            pattern: ^sch_[0-9A-HJKMNP-TV-Z]{26}$
+          in: path
+          name: id
+          required: true
+      responses:
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/schedules/{id}/pause:
+    post:
+      summary: Pause a schedule
+      tags:
+        - operations-v2
+      parameters:
+        - schema:
+            type: string
+            pattern: ^sch_[0-9A-HJKMNP-TV-Z]{26}$
+          in: path
+          name: id
+          required: true
+      responses:
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "409":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/schedules/{id}/resume:
+    post:
+      summary: Resume a schedule
+      tags:
+        - operations-v2
+      parameters:
+        - schema:
+            type: string
+            pattern: ^sch_[0-9A-HJKMNP-TV-Z]{26}$
+          in: path
+          name: id
+          required: true
+      responses:
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "409":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/schedules/{id}/cancel:
+    post:
+      summary: Cancel a schedule
+      tags:
+        - operations-v2
+      parameters:
+        - schema:
+            type: string
+            pattern: ^sch_[0-9A-HJKMNP-TV-Z]{26}$
+          in: path
+          name: id
+          required: true
+      responses:
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "409":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/schedules/{id}/tick:
+    post:
+      summary: Run the scheduler for one schedule now (idempotent; duplicates and
+        restarts are safe)
+      tags:
+        - operations-v2
+      parameters:
+        - schema:
+            type: string
+            pattern: ^sch_[0-9A-HJKMNP-TV-Z]{26}$
+          in: path
+          name: id
+          required: true
+      responses:
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/workflows:
+    post:
+      summary: Register an immutable workflow definition (a DAG of approved service
+        steps)
+      tags:
+        - operations-v2
+      description: "Refused (W-01) with every structural problem: a cycle, an unknown
+        dependency, a binding from a step that is not a dependency, too many
+        steps, too much depth or fan-out, or an invalid step intent."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "400":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/workflows/{id}/runs:
+    post:
+      summary: Start a run of a workflow under a mandate and one parent budget
+      tags:
+        - operations-v2
+      description: Refused before anything is quoted or funded (W-01) if the worst
+        case (every step's ceiling, every allowed retry) exceeds the budget.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - mandateId
+                - budgetBaseUnits
+              properties:
+                mandateId:
+                  type: string
+                  pattern: ^0x[0-9a-fA-F]{64}$
+                budgetBaseUnits:
+                  type: string
+                  pattern: ^[1-9][0-9]{0,30}$
+      parameters:
+        - schema:
+            type: string
+            pattern: ^wf_[0-9A-HJKMNP-TV-Z]{26}$
+          in: path
+          name: id
+          required: true
+      responses:
+        "400":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/workflow-runs/{id}:
+    get:
+      summary: "A workflow run: steps, quotes, jobs and the budget reserved"
+      tags:
+        - operations-v2
+      parameters:
+        - schema:
+            type: string
+            pattern: ^wrun_[0-9A-HJKMNP-TV-Z]{26}$
+          in: path
+          name: id
+          required: true
+      responses:
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/workflow-runs/{id}/advance:
+    post:
+      summary: "Advance a workflow run (idempotent): settle finished steps, quote
+        ready ones"
+      tags:
+        - operations-v2
+      parameters:
+        - schema:
+            type: string
+            pattern: ^wrun_[0-9A-HJKMNP-TV-Z]{26}$
+          in: path
+          name: id
+          required: true
+      responses:
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "409":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/funding-requests:
+    get:
+      summary: Signed quotes from schedules and workflows that the buyer's signer has
+        not funded
+      tags:
+        - operations-v2
+      description: "For the buyer's runner. A quote leaves this list as soon as its
+        job exists (funded on chain and indexed, or reported): a runner
+        reconciles against the job before any funding attempt (W-02)."
+      responses:
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
   /v2/targets:
     post:
       summary: Register an approved staging target and its permitted suites

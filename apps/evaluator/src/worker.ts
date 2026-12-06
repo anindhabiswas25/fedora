@@ -3,6 +3,7 @@ import { audit, outbox } from "@fedora/api/audit";
 import type { Sql } from "@fedora/api/db";
 import { jobAgreementAny } from "@fedora/api/jobs";
 import { agentAccess } from "@fedora/category-ai-assessment/host";
+import { targetProbe } from "@fedora/category-operations-monitor/host";
 import { confinedBrowser } from "@fedora/category-software-browser/host";
 import type { Sha256Label } from "@fedora/domain";
 import { canonicalize, newId } from "@fedora/domain";
@@ -85,6 +86,14 @@ async function environmentFor(
     return profileId === "browser-replay-v1"
       ? { browser: confinedBrowser({ baseUrl: target.base_url, allowPrivate }) }
       : { agent: agentAccess({ baseUrl: target.base_url, allowPrivate }) };
+  }
+  if (profileId === "monitor-check-v1") {
+    // The approved, unrevoked target; GET only, agreed paths only (operations.monitor re-probe).
+    const [target] = await sql<{ base_url: string }[]>`
+      SELECT t.base_url FROM quotes q JOIN targets t ON t.id = q.target_id AND t.org_id = q.org_id
+       WHERE q.id = ${quoteId} AND t.revoked_at IS NULL`;
+    if (!target) return null;
+    return { monitor: targetProbe(target.base_url, allowPrivate) };
   }
   if (profileId === "code-test-v1") {
     // The hardened sandbox (ADR-011): one throwaway container per test case; no credentials, no network.
