@@ -4,7 +4,7 @@ import type { AnyAgreement } from "@fedora/schemas";
 import type { FastifyInstance } from "fastify";
 import type { AppContext } from "../app.ts";
 import { audit } from "../audit.ts";
-import { ROLES, type Role, requireTenant, type Tenant } from "../auth.ts";
+import { ROLES, type Role, requireHuman, requireTenant, type Tenant } from "../auth.ts";
 import { errorsV2, idParam } from "../schemas.ts";
 import {
   assertPolicy,
@@ -104,8 +104,10 @@ export async function enterpriseRoutes(app: FastifyInstance, ctx: AppContext) {
     {
       schema: {
         tags: ["enterprise-v2"],
-        summary: "Add a verified wallet's principal to the organization, or change its role",
+        summary:
+          "Invite a verified wallet's principal to the organization, or change a member's role",
         description:
+          "A non-member is invited: the membership exists only once they accept (POST /v2/invitations/{id}/accept). " +
           "Separation of duties: only an owner grants or removes owner, admin or finance_approver, nobody " +
           "changes their own role, and the last owner cannot be removed. The wallet must have signed in.",
         body: {
@@ -136,6 +138,27 @@ export async function enterpriseRoutes(app: FastifyInstance, ctx: AppContext) {
       const [cur] = await sql<{ role: Role }[]>`
         SELECT role FROM memberships WHERE org_id = ${t.orgId} AND principal_id = ${w.principal_id}`;
       await assertMayAssign(t, w.principal_id, b.role, cur?.role ?? null);
+      if (!cur) {
+        // Not a member yet: invite. The membership exists only if the invited principal accepts.
+        const id = newId("inv");
+        await sql.begin(async (tx) => {
+          await tx`UPDATE member_invitations SET status = 'EXPIRED', decided_at = now()
+                    WHERE org_id = ${t.orgId} AND principal_id = ${w.principal_id} AND status = 'PENDING'`;
+          await tx`INSERT INTO member_invitations (id, org_id, principal_id, role, invited_by, expires_at)
+                   VALUES (${id}, ${t.orgId}, ${w.principal_id}, ${b.role}, ${t.principalId},
+                           now() + interval '7 days')`;
+          await audit(tx, {
+            orgId: t.orgId,
+            actorId: t.principalId,
+            action: "member.invited",
+            decision: "ALLOW",
+            subject: w.principal_id,
+            correlationId: req.id,
+            metadata: { role: b.role, invitationId: id },
+          });
+        });
+        return { principalId: w.principal_id, role: b.role, status: "INVITED", invitationId: id };
+      }
       await sql.begin(async (tx) => {
         await tx`INSERT INTO memberships (org_id, principal_id, role) VALUES (${t.orgId}, ${w.principal_id}, ${b.role})
                  ON CONFLICT (org_id, principal_id) DO UPDATE SET role = EXCLUDED.role`;
@@ -149,9 +172,93 @@ export async function enterpriseRoutes(app: FastifyInstance, ctx: AppContext) {
           metadata: { from: cur?.role ?? null, to: b.role },
         });
       });
-      return { principalId: w.principal_id, role: b.role, previousRole: cur?.role ?? null };
+      return {
+        principalId: w.principal_id,
+        role: b.role,
+        status: "ROLE_CHANGED",
+        previousRole: cur.role,
+      };
     },
   );
+
+  app.get(
+    "/invitations",
+    {
+      schema: {
+        tags: ["enterprise-v2"],
+        summary: "Pending invitations for the signed-in human",
+        response: errorsV2(401, 403),
+      },
+    },
+    async (req) => {
+      const p = requireHuman(req);
+      const rows = await sql<
+        { id: string; org_id: string; name: string; role: string; expires_at: Date }[]
+      >`
+        SELECT i.id, i.org_id, o.name, i.role, i.expires_at FROM member_invitations i
+          JOIN organizations o ON o.id = i.org_id
+         WHERE i.principal_id = ${p.id} AND i.status = 'PENDING' AND i.expires_at > now()
+         ORDER BY i.created_at`;
+      return {
+        data: rows.map((r) => ({
+          invitationId: r.id,
+          orgId: r.org_id,
+          organization: r.name,
+          role: r.role,
+          expiresAt: r.expires_at.toISOString(),
+        })),
+      };
+    },
+  );
+
+  for (const action of ["accept", "decline"] as const) {
+    app.post(
+      `/invitations/:id/${action}`,
+      {
+        schema: {
+          tags: ["enterprise-v2"],
+          summary: `${action === "accept" ? "Accept" : "Decline"} an invitation (the invited human only)`,
+          params: idParam("inv"),
+          response: errorsV2(401, 403, 404, 409),
+        },
+      },
+      async (req) => {
+        const p = requireHuman(req);
+        const { id } = req.params as { id: string };
+        return sql.begin(async (tx) => {
+          const [inv] = await tx<
+            { org_id: string; role: Role; status: string; expired: boolean }[]
+          >`
+            SELECT org_id, role, status, (expires_at <= now()) AS expired FROM member_invitations
+             WHERE id = ${id} AND principal_id = ${p.id} FOR UPDATE`;
+          // Someone else's invitation is NOT_FOUND, like one that does not exist.
+          if (!inv) throw new FedoraError("NOT_FOUND", "invitation not found");
+          if (inv.status !== "PENDING" || inv.expired)
+            throw new FedoraError("STATE_CONFLICT", "the invitation is no longer open");
+          await tx`UPDATE member_invitations SET status = ${action === "accept" ? "ACCEPTED" : "DECLINED"},
+                                                 decided_at = now() WHERE id = ${id}`;
+          if (action === "accept")
+            await tx`INSERT INTO memberships (org_id, principal_id, role) VALUES (${inv.org_id}, ${p.id}, ${inv.role})
+                     ON CONFLICT (org_id, principal_id) DO NOTHING`;
+          await audit(tx, {
+            orgId: inv.org_id,
+            actorId: p.id,
+            action: `member.invitation_${action}ed`,
+            decision: "ALLOW",
+            subject: p.id,
+            correlationId: req.id,
+            metadata: { invitationId: id, role: inv.role },
+          });
+          return {
+            invitationId: id,
+            orgId: inv.org_id,
+            role: inv.role,
+            status: action === "accept" ? "ACCEPTED" : "DECLINED",
+          };
+        });
+      },
+    );
+  }
 
   app.delete(
     "/members/:principalId",

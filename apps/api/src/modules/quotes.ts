@@ -29,6 +29,11 @@ import {
   ref,
   signature65,
 } from "../schemas.ts";
+import {
+  loadPolicy,
+  type DataClass as PolicyDataClass,
+  v1PolicyExclusions,
+} from "../tenant-policy.ts";
 import type { MandateRow } from "./mandates.ts";
 import type { TargetSuite } from "./targets.ts";
 import { quoteViewV2 } from "./v2-jobs.ts";
@@ -242,6 +247,14 @@ export async function quoteRoutes(
             ["SERVICE_VERSION_UNKNOWN"],
             body.serviceVersionId,
           );
+        // Step 13: the tenant's policy applies to v1 quotes too (no bypass through /v1).
+        const blockedByPolicy = v1PolicyExclusions(
+          (await loadPolicy(sql, t.orgId)).policy,
+          candidate,
+          target.data_class as PolicyDataClass,
+        );
+        if (blockedByPolicy.length > 0)
+          return deny(req, t, "FORBIDDEN", blockedByPolicy, body.serviceVersionId);
         const extraFees = config.evaluatorFee + config.platformFee;
         const approved = new Set(
           mandate.allowed

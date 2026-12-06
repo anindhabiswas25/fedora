@@ -5484,12 +5484,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/urn_fedora_schema_error_2"
     put:
-      summary: Add a verified wallet's principal to the organization, or change its role
+      summary: Invite a verified wallet's principal to the organization, or change a
+        member's role
       tags:
         - enterprise-v2
-      description: "Separation of duties: only an owner grants or removes owner, admin
-        or finance_approver, nobody changes their own role, and the last owner
-        cannot be removed. The wallet must have signed in."
+      description: "A non-member is invited: the membership exists only once they
+        accept (POST /v2/invitations/{id}/accept). Separation of duties: only an
+        owner grants or removes owner, admin or finance_approver, nobody changes
+        their own role, and the last owner cannot be removed. The wallet must
+        have signed in."
       requestBody:
         required: true
         content:
@@ -5522,6 +5525,98 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "409":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/invitations:
+    get:
+      summary: Pending invitations for the signed-in human
+      tags:
+        - enterprise-v2
+      responses:
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/invitations/{id}/accept:
+    post:
+      summary: Accept an invitation (the invited human only)
+      tags:
+        - enterprise-v2
+      parameters:
+        - schema:
+            type: string
+            pattern: ^inv_[0-9A-HJKMNP-TV-Z]{26}$
+          in: path
+          name: id
+          required: true
+      responses:
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "409":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/invitations/{id}/decline:
+    post:
+      summary: Decline an invitation (the invited human only)
+      tags:
+        - enterprise-v2
+      parameters:
+        - schema:
+            type: string
+            pattern: ^inv_[0-9A-HJKMNP-TV-Z]{26}$
+          in: path
+          name: id
+          required: true
+      responses:
         "401":
           description: Error object (v2)
           content:

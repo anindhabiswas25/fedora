@@ -221,6 +221,18 @@ beforeAll(async () => {
       body: { address: w.address, role },
     });
     expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body.status).toBe("INVITED");
+    const token =
+      st.tokens[
+        role === "security_admin" ? "sec" : role === "finance_approver" ? "finance" : "auditor"
+      ];
+    // Nothing is granted until the invited human accepts.
+    expect((await P.call("GET", "/v2/members", { token })).status).toBe(403);
+    const acc = await P.call("POST", `/v2/invitations/${r.body.invitationId}/accept`, {
+      token,
+      body: {},
+    });
+    expect(acc.status, JSON.stringify(acc.body)).toBe(200);
   }
 }, 300_000);
 
@@ -529,6 +541,17 @@ describe("roles: separation of duties", () => {
       body: { address: operator.address, role: "operator" },
     });
     expect(op.status, JSON.stringify(op.body)).toBe(200);
+    // Another human cannot accept someone else's invitation.
+    const stolen = await P.call("POST", `/v2/invitations/${op.body.invitationId}/accept`, {
+      token: st.tokens.auditor,
+      body: {},
+    });
+    expect(stolen.status).toBe(404);
+    const acc = await P.call("POST", `/v2/invitations/${op.body.invitationId}/accept`, {
+      token: st.tokens.operator,
+      body: {},
+    });
+    expect(acc.status, JSON.stringify(acc.body)).toBe(200);
     const sp = await P.call("POST", "/v1/principals", {
       token: st.tokens.sec,
       body: { name: "escalate", scopes: ["jobs:fund"] },
@@ -588,7 +611,8 @@ describe("roles: separation of duties", () => {
     });
     expect(r.status).toBe(403); // an owner's removal is a money-role change: owner only
     const audits = await s.sql<{ n: number }[]>`
-      SELECT count(*)::int AS n FROM audit_events WHERE org_id = ${st.a.orgId} AND action = 'member.role_set'`;
+      SELECT count(*)::int AS n FROM audit_events WHERE org_id = ${st.a.orgId}
+         AND action IN ('member.invited', 'member.invitation_accepted')`;
     expect(audits[0]!.n).toBeGreaterThanOrEqual(4);
   });
 });

@@ -4,6 +4,7 @@ import {
   policyExclusions,
   policyIssues,
   type TenantPolicy,
+  v1PolicyExclusions,
 } from "../src/tenant-policy.ts";
 
 const base: TenantPolicy = {
@@ -93,5 +94,20 @@ describe("tenant policy (Step 13)", () => {
       "TENANT_POLICY_RUNTIME",
       "TENANT_POLICY_PROFILE",
     ]);
+  });
+
+  it("v1 routes get the same allowlists (no bypass through /v1/quotes or v1 mandates)", () => {
+    const c = { serviceVersionId: "sv_v1", orgId: "org_p", manifest: { runtimeTier: "external" } };
+    expect(v1PolicyExclusions(base, c, "public")).toEqual([]);
+    expect(
+      v1PolicyExclusions(
+        { ...base, allowedCategories: ["compute.batch"], maxDataClass: "public" },
+        c,
+        "internal",
+      ),
+    ).toEqual(["TENANT_POLICY_CATEGORY", "TENANT_POLICY_DATA_CLASS"]);
+    expect(
+      v1PolicyExclusions({ ...base, allowedProviderOrgIds: ["org_other"] }, c, "public"),
+    ).toEqual(["TENANT_POLICY_PROVIDER"]);
   });
 });

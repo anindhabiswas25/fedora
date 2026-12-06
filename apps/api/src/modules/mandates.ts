@@ -8,7 +8,7 @@ import { requireTenant } from "../auth.ts";
 import { loadCatalog } from "../catalog.ts";
 import type { TxRequest } from "../chain.ts";
 import { errors, idParam, ref } from "../schemas.ts";
-import { loadPolicy, policyExclusions } from "../tenant-policy.ts";
+import { loadPolicy, policyExclusions, v1PolicyExclusions } from "../tenant-policy.ts";
 import { reviewerConflicts } from "./v2-jobs.ts";
 import { loadVersions, notHireableReason } from "./v2-registry.ts";
 
@@ -247,6 +247,19 @@ export async function mandateRoutes(app: FastifyInstance, ctx: AppContext) {
           }
           continue;
         }
+        // Step 13: the tenant's allowlists apply to v1 versions too.
+        const v1Blocked = v1PolicyExclusions(policy, c, "public").filter(
+          (r) => r !== "TENANT_POLICY_DATA_CLASS",
+        );
+        if (v1Blocked.length > 0)
+          throw new FedoraError(
+            "FORBIDDEN",
+            "the tenant policy does not allow this service version",
+            {
+              serviceVersionId: svId,
+              reasons: v1Blocked,
+            },
+          );
         const e = checkEligibility(c, { now });
         if (!e.eligible) {
           throw new FedoraError("NO_ELIGIBLE_SERVICE", "a service version cannot be approved", {

@@ -187,3 +187,27 @@ export function assertPolicy(p: unknown, allowLocalHttp = false): TenantPolicy {
     throw new FedoraError("VALIDATION_FAILED", "invalid tenant policy", { issues });
   return p as TenantPolicy;
 }
+
+/**
+ * The same allowlists for a v1 (software.api, api-replay-v1) catalog row, so the v1 routes cannot be used
+ * to get around a tenant's policy. Returns the reasons it is excluded (empty: allowed).
+ */
+export function v1PolicyExclusions(
+  p: TenantPolicy,
+  c: { serviceVersionId: string; orgId: string; manifest: { runtimeTier?: string } },
+  dataClass: DataClass,
+): string[] {
+  const out = policyExclusions(
+    p,
+    {
+      id: c.serviceVersionId,
+      org_id: c.orgId,
+      category_id: "software.api",
+      runtime_tier: c.manifest.runtimeTier ?? "external",
+      profiles: [{ id: "api-replay-v1" }],
+    },
+    "api-replay-v1",
+  );
+  if (!dataClassAllowed(p, dataClass)) out.push("TENANT_POLICY_DATA_CLASS");
+  return out;
+}
