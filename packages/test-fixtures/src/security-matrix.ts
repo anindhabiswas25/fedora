@@ -327,9 +327,14 @@ export const SECURITY_MATRIX: MatrixRow[] = [
     threat: "A workflow step fails after earlier paid work",
     required:
       "Keep completed obligations; stop or review the next step; refund only eligible amounts",
-    status: "gap",
-    tests: [],
-    note: "The workflow engine stops later steps (ADR-014), but no test fails a step after a paid one and checks the earlier settlement and the refund.",
+    status: "covered",
+    tests: [
+      t(
+        `${INT}/e2e-operations.test.ts`,
+        "keeps the paid step settled, stops the run, and refunds only what the failed step's terms allow",
+      ),
+    ],
+    note: "The failed step's reservation stays consumed under gross budget accounting (ADR-014).",
   },
   {
     id: "§23-20 / S-01",

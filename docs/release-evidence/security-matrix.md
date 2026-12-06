@@ -4,7 +4,7 @@ Generated from `packages/test-fixtures/src/security-matrix.ts`; checked by
 `packages/test-fixtures/test/security-matrix.test.ts` (every named test must exist). Do not edit by hand:
 run `node packages/test-fixtures/src/security-matrix-render.ts`.
 
-Rows: 26. Covered: 22. Partial: 3. Gap: 1.
+Rows: 26. Covered: 23. Partial: 3. Gap: 0.
 
 | Row | Threat | Required behavior | Status | Tests | Note |
 |---|---|---|---|---|---|
@@ -26,7 +26,7 @@ Rows: 26. Covered: 22. Partial: 3. Gap: 1.
 | §23-16 | Chain reorg or RPC outage | Stop risky dispatch; reconcile canonical funds; never duplicate a transaction | covered | `apps/orchestrator/test-integration/e2e.test.ts`: reorg: dispatch stops when canonical funding disappears<br>`apps/orchestrator/test-integration/hardening.test.ts`: T-OP02: a stale RPC never makes a job funded early<br>`apps/orchestrator/test-integration/e2e.test.ts`: matches every funding, payout and refund, including an expiry and a reorged job |  |
 | §23-17 | Agent tries spending across categories | Same vault caps; one service's approval implies nothing for another category | covered | `apps/orchestrator/test-integration/e2e-deterministic.test.ts`: a mandate approving compute.batch cannot buy data.retrieve, at the API or on chain<br>`apps/orchestrator/test-integration/e2e-deterministic.test.ts`: one gross cap covers both categories: a compute job leaves too little for a retrieve job |  |
 | §23-18 / W-01 | Workflow has a cycle or excessive fan-out | Reject the graph; bound depth and aggregate allocation | covered | `apps/orchestrator/test-integration/e2e-operations.test.ts`: W-01: invalid graphs and budgets are denied before anything is quoted or funded<br>`apps/api/test/operations.test.ts`: unknown dependencies, foreign bindings, depth and fan-out are refused |  |
-| §23-19 | A workflow step fails after earlier paid work | Keep completed obligations; stop or review the next step; refund only eligible amounts | gap | none | The workflow engine stops later steps (ADR-014), but no test fails a step after a paid one and checks the earlier settlement and the refund. |
+| §23-19 | A workflow step fails after earlier paid work | Keep completed obligations; stop or review the next step; refund only eligible amounts | covered | `apps/orchestrator/test-integration/e2e-operations.test.ts`: keeps the paid step settled, stops the run, and refunds only what the failed step's terms allow | The failed step's reservation stays consumed under gross budget accounting (ADR-014). |
 | §23-20 / S-01 | Scheduled job duplicates after a restart | Unique planned-run key and a mandate re-check | covered | `apps/orchestrator/test-integration/e2e-operations.test.ts`: S-01: one run per planned slot, through duplicate events and a restart |  |
 | §23-21 / L-01 | A lease's last unit used concurrently | Atomic reservation; no oversubscription or double billing | covered | `apps/orchestrator/test-integration/e2e-network.test.ts`: L-01: a lease's last unit is reserved exactly once |  |
 | SEC-04 | Credential compromise and revocation | Caps respected; new actions blocked | covered | `apps/orchestrator/test-integration/hardening.test.ts`: T-SEC04: a leaked agent key cannot withdraw or exceed the mandate; revocation works |  |

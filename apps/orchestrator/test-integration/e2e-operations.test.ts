@@ -143,7 +143,8 @@ async function publish(
 const enc = (t: string) => new TextEncoder().encode(t);
 
 /** One honest provider for all four profiles. */
-const worker = () =>
+/** The reference worker; `wrongCompute` delivers a computation with one sum changed (RESULT_MISMATCH). */
+const worker = (o: { wrongCompute?: boolean } = {}) =>
   createProvider({
     apiUrl: P.baseUrl,
     principalId: st.sp.principalId,
@@ -211,6 +212,11 @@ const worker = () =>
         }
         case "compute-replay-v1": {
           const r = runComputation(a.input);
+          if (o.wrongCompute) {
+            const g = (r.results as any).groups[0];
+            const k = Object.keys(g.sums)[0]!;
+            g.sums[k] = g.sums[k] === "0.00" ? "1.00" : "0.00"; // always a different value
+          }
           return done(
             { "results.json": { bytes: enc(canonicalize(r)), mediaType: "application/json" } },
             { computation: r.computation, inputRows: r.inputRows, outputs: outputsOf(r) },
@@ -768,5 +774,83 @@ describe("content.generate: quality settles only on the agreed reviewer's signat
       review: { decision: "ACCEPT", reviewer: reviewer.address.toLowerCase() },
     });
     expect(rc.outcome.subjectOutcome).toMatchObject({ license: "non-exclusive-commercial" });
+  });
+});
+
+/**
+ * PRD v2 §23 "one workflow step fails after earlier paid work": completed obligations are kept, the next
+ * steps stop, and only the eligible amounts are refunded (plan Step 16, security matrix row §23-19).
+ */
+describe("a workflow step that fails after an earlier paid step", () => {
+  it("keeps the paid step settled, stops the run, and refunds only what the failed step's terms allow", async () => {
+    const def = await P.call("POST", "/v2/workflows", {
+      token: st.agentToken,
+      body: transformThenCompute("paid then failed"),
+    });
+    expect(def.status, JSON.stringify(def.body)).toBe(201);
+    const run = await P.call("POST", `/v2/workflows/${def.body.workflowId}/runs`, {
+      token: st.agentToken,
+      body: { mandateId: st.mandateId, budgetBaseUnits: (BigInt(PER_JOB) * 2n).toString() },
+    });
+    expect(run.status, JSON.stringify(run.body)).toBe(201);
+    const runId = run.body.runId as string;
+    const r = runner();
+    const provider = s.accounts.providerP.address;
+
+    // Step 1 (data.transform) is delivered honestly and paid.
+    await r.advanceWorkflow(runId);
+    const honest = worker();
+    await honest.signPendingQuotes();
+    const first = await r.fundPending();
+    expect(first.map((a) => a.outcome)).toEqual(["FUNDED"]);
+    await settleAll([first[0]!.jobId], honest);
+    expect(await jobStatus(first[0]!.jobId)).toBe("COMPLETED");
+
+    // Step 2 (compute.batch) is quoted from step 1's output, funded, and delivered wrong.
+    const quoted = (await r.advanceWorkflow(runId)) as any;
+    expect(quoted.steps.find((x: any) => x.stepId === "totals").status).toBe("QUOTED");
+    const wrong = worker({ wrongCompute: true });
+    await wrong.signPendingQuotes();
+    const vaultBefore = await balance(st.vault);
+    const providerBefore = await balance(provider);
+    const second = await r.fundPending();
+    expect(second.map((a) => a.outcome)).toEqual(["FUNDED"]);
+    const failedJob = second[0]!.jobId;
+    await settleAll([failedJob], wrong);
+    expect(await jobStatus(failedJob)).toBe("REJECTED");
+    await P.pumpUntil(
+      async () =>
+        (
+          await s.sql<{ n: number }[]>`
+            SELECT count(*)::int AS n FROM claims c JOIN jobs j ON j.id = c.job_row_id
+             WHERE j.job_id = ${failedJob} AND c.paid = c.credited`
+        )[0]!.n === 2,
+      "evaluator fee and refund paid",
+    );
+
+    // The run stops with the reason; the paid step stays settled.
+    const done = (await r.advanceWorkflow(runId)) as any;
+    expect(done.status, JSON.stringify(done)).toBe("FAILED");
+    expect(done.steps.find((x: any) => x.stepId === "normalize")).toMatchObject({
+      status: "SUCCEEDED",
+    });
+    expect(done.steps.find((x: any) => x.stepId === "totals")).toMatchObject({
+      status: "FAILED",
+    });
+    const [paid] = await s.sql<{ unpaid: number; claims: number }[]>`
+      SELECT count(*) FILTER (WHERE c.paid <> c.credited)::int AS unpaid, count(*)::int AS claims
+        FROM claims c JOIN jobs j ON j.id = c.job_row_id WHERE j.job_id = ${first[0]!.jobId}`;
+    expect(paid).toEqual({ unpaid: 0, claims: 3 }); // worker, evaluator and platform, all paid
+
+    // Only the failed step's eligible amount came back: the vault paid exactly its evaluator fee, and
+    // the provider got nothing for it.
+    const [price] = await s.sql<{ evaluator: string }[]>`
+      SELECT q.agreement->'price'->>'evaluator' AS evaluator FROM jobs j JOIN quotes q ON q.id = j.quote_id
+       WHERE j.job_id = ${failedJob}`;
+    expect(vaultBefore - (await balance(st.vault))).toBe(BigInt(price!.evaluator));
+    expect(await balance(provider)).toBe(providerBefore);
+
+    // Nothing else is quoted or funded for this run.
+    expect(await r.fundPending()).toEqual([]);
   });
 });
