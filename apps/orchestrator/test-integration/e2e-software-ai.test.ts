@@ -37,6 +37,7 @@ import {
 } from "../../../categories/software-code/src/index.ts";
 import { profileRefOf } from "../../../packages/plugin-sdk/src/index.ts";
 import { createProvider } from "../../../packages/provider-sdk-ts/src/index.ts";
+import { detectRuntime } from "../../../packages/sandbox/src/index.ts";
 import { bootstrapPlatform } from "../../api/src/cli/bootstrap.ts";
 import type { Stack } from "../../api/test-integration/harness.ts";
 import { onboardProvider, type Platform, setupCustomer, startPlatform } from "./platform.ts";
@@ -408,6 +409,8 @@ describe("software.code (sandboxed, ADR-011)", () => {
       3,
     );
     expect(r.outcome).toMatchObject({ settlementPath: "ACCEPTED", deliveryVerdict: "ACCEPT" });
+    // Run by the strongest sandbox this host offers: gVisor when installed (ADR-011).
+    expect(r.outcome.subjectOutcome.runtime).toBe(await detectRuntime());
     expect(r.outcome.subjectOutcome).toMatchObject({
       mode: "repair",
       visible: { passed: 3, total: 3 },

@@ -1,7 +1,8 @@
 # ADR-011: sealed evaluation inputs and the code sandbox
 
-- Status: accepted for local testing. `software.code` stays **not hireable** until a security review
-  signs off this sandbox on the deployment host.
+- Status: accepted. gVisor is installed on the development host (`runsc release-20261130.0`) and the
+  sandbox runs under it. `software.code` stays **not hireable** until the review in
+  `docs/security-review/software-code-sandbox.md` is signed off for the deployment host.
 - Date: 2026-12-06
 - Context: plan Step 8 (`software.browser`, `software.code`, `ai.assessment`); PRD v2 §15 (execution
   models) and §16.2–16.4; `AGENTS.md` ("no arbitrary code execution").
