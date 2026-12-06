@@ -117,6 +117,13 @@ export async function mandate(ctx: Ctx) {
   const days = Number(flag(ctx, "days") ?? 7);
   const maxJobDuration = Number(flag(ctx, "max-job-seconds") ?? 900);
   if (!(days > 0 && days <= 365)) throw new UsageError("--days is between 1 and 365");
+  // Human reviewers (ADR-012) the owner approves as evaluator of record for these services.
+  const reviewers = (flag(ctx, "reviewer") ?? "")
+    .split(",")
+    .map((x) => x.trim().toLowerCase())
+    .filter(Boolean);
+  for (const r of reviewers)
+    if (!/^0x[0-9a-f]{40}$/.test(r)) throw new UsageError("--reviewer is a list of addresses");
 
   const rpcUrl = need(ctx, "rpc", "QDAY_RPC_URL");
   const chainId = Number(need(ctx, "chain-id", "CHAIN_ID"));
@@ -163,6 +170,7 @@ export async function mandate(ctx: Ctx) {
     perJobCap: perJobCap.toString(),
     depositBaseUnits: deposit.toString(),
     allowedServiceVersionIds: services,
+    ...(reviewers.length > 0 ? { reviewers } : {}),
   });
 
   // ---- check every prepared transaction before signing any
@@ -222,8 +230,15 @@ export async function mandate(ctx: Ctx) {
           else if (lower(provider) !== want.provider)
             problems.push(`${at}: provider ${provider} is not ${want.id}'s payout address`);
           if (!allowed) problems.push(`${at}: does not allow`);
-          if (evaluatorPin && lower(evaluator) !== evaluatorPin)
-            problems.push(`${at}: evaluator ${evaluator} is not EVALUATOR_ADDRESS`);
+          // The evaluator must be the pinned platform evaluator or a reviewer this owner named.
+          if (
+            evaluatorPin &&
+            lower(evaluator) !== evaluatorPin &&
+            !reviewers.includes(lower(evaluator))
+          )
+            problems.push(
+              `${at}: evaluator ${evaluator} is neither EVALUATOR_ADDRESS nor a --reviewer`,
+            );
           evaluators.add(lower(evaluator));
           approved.add(lower(svh));
         } else problems.push(`${at}: vault.${d.functionName}`);

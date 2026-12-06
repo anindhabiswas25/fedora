@@ -46,6 +46,12 @@ async function intentFrom(ctx: Ctx): Promise<IntentV2> {
   const category = flag(ctx, "category");
   const service = flag(ctx, "service");
   const profile = flag(ctx, "profile");
+  // Human review (ADR-012): the named reviewer's wallet becomes the evaluator of record.
+  const reviewer = flag(ctx, "reviewer");
+  const rubric = flag(ctx, "rubric");
+  if (!!reviewer !== !!rubric) throw new UsageError("--reviewer and --rubric go together");
+  if (reviewer && !/^0x[0-9a-fA-F]{40}$/.test(reviewer))
+    throw new UsageError("--reviewer is an address");
   return {
     type: "fedora.intent",
     schemaVersion: "2.0",
@@ -63,6 +69,7 @@ async function intentFrom(ctx: Ctx): Promise<IntentV2> {
     ).toString(),
     maxDurationSeconds: Number(flag(ctx, "max-seconds") ?? 900),
     mandateId: need(ctx, "mandate", "FEDORA_MANDATE_ID") as Hex,
+    ...(reviewer && rubric ? { review: { reviewer: reviewer as Hex, rubric } } : {}),
   };
 }
 

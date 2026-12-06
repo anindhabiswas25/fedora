@@ -1,4 +1,6 @@
 import { execFile } from "node:child_process";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { canonicalize } from "@fedora/domain";
 import { serviceVersionHash } from "@fedora/qday";
@@ -25,6 +27,7 @@ import {
 import { profileRefOf } from "../../../packages/plugin-sdk/src/index.ts";
 import { createProvider } from "../../../packages/provider-sdk-ts/src/index.ts";
 import type { Stack } from "../../api/test-integration/harness.ts";
+import { runCli } from "../../cli/src/main.ts";
 import { onboardProvider, type Platform, setupCustomer, startPlatform } from "./platform.ts";
 
 /**
@@ -48,6 +51,7 @@ const st = {} as {
   providerToken: string;
   providerId: string;
   agentToken: string;
+  ownerToken: string;
   mandateId: Hex;
   vault: Address;
   reviewerToken: string;
@@ -357,6 +361,7 @@ beforeAll(async () => {
     perJobCap: "700000",
   });
   st.agentToken = cust.agent.token;
+  st.ownerToken = cust.ownerToken;
   st.vault = cust.vault;
   // The owner approves both services, with the platform evaluator and with the reviewer as evaluator.
   const prep = await P.call("POST", "/v1/mandates/prepare", {
@@ -624,5 +629,86 @@ describe("DOC-01: invoice extraction", () => {
       anomalies: ["ARITHMETIC_MISMATCH"],
       paymentInitiated: false,
     });
+  });
+});
+
+describe("CLI: a reviewed job from the command line (fedora mandate --reviewer, fedora hire --reviewer)", () => {
+  const cli = async (args: string[], env: Record<string, string>) => {
+    const out: string[] = [];
+    const err: string[] = [];
+    const code = await runCli(
+      args,
+      {
+        FEDORA_API_URL: P.baseUrl,
+        QDAY_RPC_URL: s.rpcUrl,
+        CHAIN_ID: "31337",
+        ESCROW_ADDRESS: s.escrow,
+        VAULT_FACTORY_ADDRESS: s.factory,
+        // The platform evaluator is pinned: only it or a named reviewer may be an approved evaluator.
+        EVALUATOR_ADDRESS: s.accounts.evaluator.address,
+        ...env,
+      },
+      { out: (l) => void out.push(l), err: (l) => void err.push(l) },
+    );
+    return { code, out: out.join("\n"), err: err.join("\n") };
+  };
+
+  it("the owner approves the reviewer; the buyer hires with review terms; the reviewer is the evaluator of record", async () => {
+    const m = await cli(
+      [
+        "mandate",
+        "--agent",
+        s.accounts.agentA.address,
+        "--service",
+        st.research.svId,
+        "--reviewer",
+        reviewer.address,
+        "--total",
+        "1",
+        "--per-job",
+        "0.7",
+        "--deposit",
+        "0",
+        "--json",
+      ],
+      { FEDORA_TOKEN: st.ownerToken, FEDORA_WALLET_KEY: s.accounts.ownerA.privateKey },
+    );
+    expect(m.code, m.err).toBe(0);
+    const mandate = JSON.parse(m.out);
+    expect(mandate.evaluators).toContain(reviewer.address.toLowerCase());
+
+    const dir = await mkdtemp(path.join(tmpdir(), "fedora-review-cli-"));
+    const input = path.join(dir, "question.json");
+    await writeFile(input, JSON.stringify(HARBOR_QUESTION));
+    const hire = (extra: string[]) =>
+      cli(
+        [
+          "hire",
+          "--category",
+          "research.report",
+          "--capability",
+          "research.report",
+          "--profile",
+          "research-source-v1",
+          "--service",
+          st.research.svId,
+          "--input",
+          input,
+          "--max",
+          "0.7",
+          "--mandate",
+          mandate.mandateId,
+          "--no-wait",
+          "--json",
+          ...extra,
+        ],
+        { FEDORA_TOKEN: st.agentToken },
+      );
+    expect((await hire(["--reviewer", reviewer.address])).code).not.toBe(0); // no rubric
+    const q = await hire(["--reviewer", reviewer.address, "--rubric", RUBRIC]);
+    expect(q.code, q.err).toBe(0);
+    const quote = JSON.parse(q.out);
+    expect(quote.agreement.evaluator.toLowerCase()).toBe(reviewer.address.toLowerCase());
+    expect(quote.agreement.review).toMatchObject({ rubric: RUBRIC });
   });
 });

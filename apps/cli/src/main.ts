@@ -25,6 +25,7 @@ Owner (customer organization)
             an approved staging target and the pinned suites it may be tested with
   mandate   --agent <0x…> --service <sv_…>[,…] --total <tUSD8> --per-job <tUSD8>
             [--daily <tUSD8>] [--deposit <tUSD8>] [--days 7] [--max-job-seconds 900]
+            [--reviewer <0x…>[,…]]   human reviewers approved as evaluator of record (ADR-012)
             Vault, deposit and capped mandate, signed with your wallet (FEDORA_WALLET_KEY) after every
             prepared transaction is checked against these flags and the chain (QDAY_RPC_URL, CHAIN_ID,
             VAULT_FACTORY_ADDRESS, ESCROW_ADDRESS; EVALUATOR_ADDRESS pins the evaluator).
@@ -45,7 +46,7 @@ Any category (v2)
   categories [--hireable]         categories, their evidence-based status and capabilities
   hire      --capability <id>[,…] --input <file.json> --max <tUSD8> [--category <id>] [--service <sv_…>]
             [--profile <id>] [--assurance <mode>[,…]] [--data-class public] [--acceptance <file.json>]
-            [--max-seconds 900] [--mandate <0x…>] [--dry-run] [--no-wait]
+            [--max-seconds 900] [--mandate <0x…>] [--reviewer <0x…> --rubric <text>] [--dry-run] [--no-wait]
             --dry-run shows every eligible and excluded service with its reasons; nothing is quoted.
             Then fund, status and receipt work as for any job (v1 or v2 is detected).
 
@@ -130,6 +131,8 @@ const STRING_OPTIONS = [
   "input",
   "acceptance",
   "assurance",
+  "reviewer",
+  "rubric",
   "data-class",
   "max-seconds",
 ];

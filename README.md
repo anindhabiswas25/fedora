@@ -27,9 +27,9 @@ real jobs settled on Aevum testnet, `ACTIVE_TESTNET` means activated there. None
 | `data.retrieve` | `data-provenance-v1` | **TESTED_AEVUM** |
 | `software.browser` | `browser-replay-v1` | TESTED_LOCAL |
 | `ai.assessment` | `agent-benchmark-v1` | TESTED_LOCAL |
-| `research.report` | `research-source-v1` (human review) | TESTED_LOCAL |
+| `research.report` | `research-source-v1` (human review) | **TESTED_AEVUM** (platform-operated testnet reviewer) |
 | `documents.extract` | `document-grounding-v1` (human escalation) | **TESTED_AEVUM** |
-| `content.generate` | `human-review-v1` (human review) | TESTED_LOCAL |
+| `content.generate` | `human-review-v1` (human review) | **TESTED_AEVUM** (platform-operated testnet reviewer) |
 | `operations.monitor` | `monitor-check-v1` | **TESTED_AEVUM** |
 | `enterprise.private` | `tenant-policy-v1` (customer gateway) | TESTED_LOCAL |
 | `software.code` | `code-test-v1` | IMPLEMENTED: not hireable until a sandbox security review (ADR-011) |
