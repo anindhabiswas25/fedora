@@ -86,4 +86,38 @@ describe("pinned fetch (DNS rebinding)", () => {
       srv.close();
     }
   });
+
+  it("enforces a total deadline against a slow-drip server, and cancels on abort", async () => {
+    const srv = createServer((_req, res) => {
+      res.writeHead(200);
+      const t = setInterval(() => res.write("."), 500); // never finishes, never idle
+      res.on("close", () => clearInterval(t));
+    });
+    await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
+    const port = (srv.address() as { port: number }).port;
+    try {
+      const started = Date.now();
+      await expect(
+        pinnedFetch(new URL(`http://x.invalid:${port}/`), "GET", {}, null, {
+          address: "127.0.0.1",
+          family: 4,
+        }),
+      ).rejects.toThrow(/deadline/);
+      expect(Date.now() - started).toBeLessThan(12_000);
+      const ac = new AbortController();
+      const p = pinnedFetch(
+        new URL(`http://x.invalid:${port}/`),
+        "GET",
+        {},
+        null,
+        { address: "127.0.0.1", family: 4 },
+        ac.signal,
+      );
+      setTimeout(() => ac.abort(), 200);
+      await expect(p).rejects.toThrow(/aborted/);
+    } finally {
+      srv.closeAllConnections();
+      srv.close();
+    }
+  }, 20_000);
 });

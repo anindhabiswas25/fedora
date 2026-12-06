@@ -66,6 +66,7 @@ export function confinedBrowser(opts: { baseUrl: string; allowPrivate?: boolean 
 
     async run(scenario: Scenario, viewport) {
       const pinned = await pin();
+      const inflight = new AbortController();
       const browser = await chromium.launch({
         headless: true,
         args: [`--host-resolver-rules=${pinned.rules}`],
@@ -88,6 +89,7 @@ export function confinedBrowser(opts: { baseUrl: string; allowPrivate?: boolean 
             req.headers(),
             req.postDataBuffer(),
             pinned,
+            inflight.signal,
           ).catch(() => null);
           if (!resp) return route.abort("failed");
           const loc = resp.headers.location;
@@ -152,6 +154,7 @@ export function confinedBrowser(opts: { baseUrl: string; allowPrivate?: boolean 
         }
         return out;
       } finally {
+        inflight.abort();
         await browser.close();
       }
     },
@@ -171,6 +174,7 @@ export function pinnedFetch(
   headers: Record<string, string>,
   body: Buffer | null,
   pinned: { address: string; family: 4 | 6 },
+  signal?: AbortSignal,
 ): Promise<{ status: number; headers: Record<string, string>; body: Buffer }> {
   const mod = url.protocol === "https:" ? https : http;
   const fixedLookup = (_h: string, opts: unknown, cb: (...a: unknown[]) => void) => {
@@ -180,6 +184,14 @@ export function pinnedFetch(
   };
   const { host: _drop, ...rest } = headers;
   return new Promise((resolve, reject) => {
+    // A total deadline that never resets (Node's `timeout` is only an idle timeout: a slow drip would
+    // keep it alive), plus cancellation when the run ends.
+    let deadline: NodeJS.Timeout | undefined;
+    const done = () => {
+      clearTimeout(deadline);
+      signal?.removeEventListener("abort", onAbort);
+    };
+    const onAbort = () => r.destroy(new Error("aborted"));
     const r = mod.request(
       url,
       {
@@ -202,6 +214,7 @@ export function pinnedFetch(
           for (const [k, v] of Object.entries(res.headers))
             if (v !== undefined)
               h[k] = Array.isArray(v) ? v.join(k === "set-cookie" ? "\n" : ", ") : v;
+          done();
           resolve({ status: res.statusCode ?? 502, headers: h, body: Buffer.concat(chunks) });
         });
         res.on("error", reject);
@@ -217,8 +230,14 @@ export function pinnedFetch(
           r.destroy(new Error("connected to an unexpected address"));
       });
     });
+    deadline = setTimeout(() => r.destroy(new Error("deadline")), 10_000);
+    if (signal?.aborted) r.destroy(new Error("aborted"));
+    else signal?.addEventListener("abort", onAbort, { once: true });
     r.on("timeout", () => r.destroy(new Error("timeout")));
-    r.on("error", reject);
+    r.on("error", (e) => {
+      done();
+      reject(e);
+    });
     if (body) r.write(body);
     r.end();
   });
