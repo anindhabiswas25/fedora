@@ -498,7 +498,10 @@ describe("CLI v2", () => {
   it("lists categories, dry-runs an intent, and reads a v2 receipt", async () => {
     const cats = await cli(["categories", "--hireable", "--json"]);
     expect(cats.code, cats.err).toBe(0);
-    expect(JSON.parse(cats.out).map((c: any) => c.categoryId)).toEqual(["software.api"]);
+    expect(JSON.parse(cats.out).map((c: any) => c.categoryId)).toEqual([
+      "data.transform",
+      "software.api",
+    ]);
 
     const dir = await mkdtemp(path.join(tmpdir(), "fedora-cli-"));
     const input = path.join(dir, "input.json");

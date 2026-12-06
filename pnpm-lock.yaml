@@ -204,6 +204,24 @@ importers:
         specifier: workspace:*
         version: link:../../packages/test-fixtures
 
+  categories/data-transform:
+    dependencies:
+      '@fedora/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@fedora/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      '@fedora/qday':
+        specifier: workspace:*
+        version: link:../../packages/qday
+      '@fedora/schemas':
+        specifier: workspace:*
+        version: link:../../packages/schemas
+      viem:
+        specifier: 2.58.8
+        version: 2.58.8(typescript@7.0.2)
+
   categories/software-api:
     dependencies:
       '@fedora/domain':
@@ -270,6 +288,9 @@ importers:
 
   packages/catalog:
     dependencies:
+      '@fedora/category-data-transform':
+        specifier: workspace:*
+        version: link:../../categories/data-transform
       '@fedora/category-software-api':
         specifier: workspace:*
         version: link:../../categories/software-api

@@ -18,8 +18,11 @@ from fedora_provider import (  # noqa: E402
     evidence_hash,
     input_hash,
     keccak256,
+    quote_digest,
+    quote_message,
     sha256_label,
     sign_delivery,
+    sign_quote,
 )
 from fedora_provider.eip712 import delivery_struct_hash  # noqa: E402
 from fedora_provider.evidence import UNSET  # noqa: E402
@@ -98,6 +101,14 @@ class GoldenVectorsV2(unittest.TestCase):
         self.assertEqual(address_of(PROVIDER_KEY), d["signer"].lower())
         sig = sign_delivery(PROVIDER_KEY, dom["chainId"], dom["escrow"], msg["jobId"], msg["termsHash"], msg["evidenceHash"])
         self.assertEqual(sig, d["signature"].lower())
+
+    def test_quote_signature_matches_viem(self):
+        q, dom = V2["quote"], V2["domain"]
+        a = V2["documents"]["agreement"]["json"]
+        msg = quote_message(a)
+        self.assertEqual({k: str(v).lower() for k, v in msg.items()}, {k: str(v).lower() for k, v in q["message"].items()})
+        self.assertEqual("0x" + quote_digest(dom["chainId"], a["vault"], msg).hex(), q["digest"])
+        self.assertEqual(sign_quote(PROVIDER_KEY, dom["chainId"], a), q["signature"].lower())
 
     def test_v1_and_v2_terms_differ(self):
         sep = V2["separation"]

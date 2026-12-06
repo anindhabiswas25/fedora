@@ -59,7 +59,7 @@ interface StoredEvaluation {
 
 /**
  * The environment a profile's verifier runs in, built by the host from the job's own records (never from
- * the provider). Only profiles listed here can be evaluated; others are refused.
+ * the provider). api-replay-v1 gets its approved target; null means that target is gone (refused).
  */
 async function environmentFor(sql: Sql, profileId: string, quoteId: string, allowPrivate: boolean) {
   if (profileId === "api-replay-v1") {
@@ -75,7 +75,9 @@ async function environmentFor(sql: Sql, profileId: string, quoteId: string, allo
       }),
     };
   }
-  return null;
+  // Every other reviewed profile recomputes from the committed agreement and evidence alone: it gets no
+  // host resources (no network, no buyer records). A profile that needed some would fail and abstain.
+  return {};
 }
 
 export type EvaluateJobResult =

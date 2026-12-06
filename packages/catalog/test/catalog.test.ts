@@ -6,7 +6,12 @@ import {
 } from "@fedora/domain";
 import { validate } from "@fedora/schemas";
 import { describe, expect, it } from "vitest";
-import { CATEGORY_CATALOG, catalogEntry, LEGACY_V1_MAPPING } from "../src/index.ts";
+import {
+  CATEGORY_CATALOG,
+  catalogEntry,
+  LEGACY_V1_MAPPING,
+  REVIEWED_PROFILES,
+} from "../src/index.ts";
 
 describe("reviewed category catalog (PRD v2 §4)", () => {
   it("has the 13 PRD v2 categories, each a valid v2 category document", () => {
@@ -19,13 +24,20 @@ describe("reviewed category catalog (PRD v2 §4)", () => {
     }
   });
 
-  it("labels only software.api as tested, with evidence; every other category is planned (M-02)", () => {
+  it("labels a category tested only with evidence and a reviewed profile; the rest are planned (M-02)", () => {
+    const reviewed = new Set(REVIEWED_PROFILES.map((p) => p.plugin.descriptor.profileId));
     for (const e of CATEGORY_CATALOG) {
-      if (e.definition.categoryId === "software.api") {
+      const id = e.definition.categoryId;
+      if (id === "software.api") {
         expect(e.initialStatus).toBe("active_testnet");
         expect(e.initialEvidence).toMatch(/aevum-deployment\.md/);
+      } else if (id === "data.transform") {
+        // Step 6: tested locally only; Aevum evidence would move it further, through the operator API.
+        expect(e.initialStatus).toBe("tested_local");
+        expect(e.initialEvidence).toMatch(/step-6-data-transform\.md/);
+        expect(reviewed.has(e.definition.defaultProfileId)).toBe(true);
       } else {
-        expect(e.initialStatus, e.definition.categoryId).toBe("planned");
+        expect(e.initialStatus, id).toBe("planned");
         expect(isHireableStatus(e.initialStatus)).toBe(false);
       }
     }

@@ -6,6 +6,7 @@
  * Every category except `software.api` starts `planned`: a catalog entry is not a functioning service
  * (PRD v2 §0). A category moves forward only with recorded evidence (`@fedora/domain` catalog rules).
  */
+import { dataTransformPlugin } from "@fedora/category-data-transform";
 import { apiReplayPlugin } from "@fedora/category-software-api";
 import type { CatalogStatusValue } from "@fedora/domain";
 import type { CategoryDefinition, RiskTier } from "@fedora/schemas";
@@ -44,6 +45,18 @@ function category(
 const planned = (definition: CategoryDefinition, planStep: number): CatalogEntry => ({
   definition,
   initialStatus: "planned",
+  planStep,
+});
+
+/** A category whose reviewed profile passed its local evidence (not yet run on Aevum). */
+const tested = (
+  definition: CategoryDefinition,
+  planStep: number,
+  evidence: string,
+): CatalogEntry => ({
+  definition,
+  initialStatus: "tested_local",
+  initialEvidence: evidence,
   planStep,
 });
 
@@ -118,7 +131,7 @@ export const CATEGORY_CATALOG: readonly CatalogEntry[] = [
     ),
     7,
   ),
-  planned(
+  tested(
     category(
       "data.transform",
       "Data transformation",
@@ -132,6 +145,9 @@ export const CATEGORY_CATALOG: readonly CatalogEntry[] = [
       "data-transform-v1",
     ),
     6,
+    "categories/data-transform/test (conformance: 15 gold cases, determinism, tamper; TypeScript and Python " +
+      "implementations agree on 403 inputs); apps/orchestrator/test-integration/e2e-v2.test.ts (settled locally); " +
+      "docs/release-evidence/step-6-data-transform.md",
   ),
   planned(
     category(
@@ -254,5 +270,12 @@ export const REVIEWED_PROFILES = [
     initialEvidence:
       "categories/software-api/test/conformance.test.ts (13 gold cases, determinism and tamper cases, pnpm check); " +
       "docs/release-evidence/step-4-plugin-sdk.md",
+  },
+  {
+    plugin: dataTransformPlugin,
+    initialStatus: "tested_local" as const,
+    initialEvidence:
+      "categories/data-transform/test/conformance.test.ts (15 gold cases, determinism and tamper cases); " +
+      "categories/data-transform/test/cross-impl.test.ts; docs/release-evidence/step-6-data-transform.md",
   },
 ] as const;

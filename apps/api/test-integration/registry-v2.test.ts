@@ -307,7 +307,7 @@ describe("catalog from reviewed code (PRD v2 §4, M-02)", () => {
     expect(r.body.data[0].statusEvidence).toMatch(/conformance\.test\.ts/);
   });
 
-  it("lists the reviewed categories; only software.api is tested, every other one is planned", async () => {
+  it("lists the reviewed categories; only those with evidence are tested, every other one is planned", async () => {
     const r = await call("GET", "/v2/categories", { token: st.providerToken });
     expect(r.status).toBe(200);
     const byId = new Map<string, any>(r.body.data.map((c: any) => [c.categoryId, c]));
@@ -318,8 +318,15 @@ describe("catalog from reviewed code (PRD v2 §4, M-02)", () => {
       hireableServiceVersions: 1,
     });
     expect(byId.get("software.api").statusEvidence).toContain("aevum-deployment.md");
+    // Step 6: data.transform is tested locally from its own evidence; no service is published here yet.
+    expect(byId.get("data.transform")).toMatchObject({
+      status: "tested_local",
+      hireable: true,
+      hireableServiceVersions: 0,
+    });
+    expect(byId.get("data.transform").statusEvidence).toContain("step-6-data-transform.md");
     for (const [id, c] of byId) {
-      if (id === "software.api") continue;
+      if (id === "software.api" || id === "data.transform") continue;
       expect(c, id).toMatchObject({
         status: "planned",
         hireable: false,
@@ -593,6 +600,7 @@ describe("G-02 and M-02: a v2 service in a new category", () => {
     });
     const cats = await call("GET", "/v2/categories?hireable=true", { token: st.providerToken });
     expect(cats.body.data.map((c: any) => c.categoryId).sort()).toEqual([
+      "data.transform",
       "software.api",
       "testkit.sum",
     ]);
@@ -645,13 +653,13 @@ describe("G-02 and M-02: a v2 service in a new category", () => {
       token: st.providerToken,
     });
     expect(missing.body.code).toBe("PROFILE_NOT_ENABLED");
-    const planned = await call("GET", "/v2/services?categoryId=data.transform", {
+    const planned = await call("GET", "/v2/services?categoryId=research.report", {
       token: st.providerToken,
     });
     expect(planned.body).toEqual({
       data: [],
       nextCursor: null,
-      category: { categoryId: "data.transform", status: "planned", hireable: false },
+      category: { categoryId: "research.report", status: "planned", hireable: false },
     });
   });
 });

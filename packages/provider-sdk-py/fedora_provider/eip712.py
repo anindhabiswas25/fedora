@@ -18,6 +18,24 @@ _G = (
 
 DOMAIN_TYPE = "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"
 DELIVERY_TYPE = "Delivery(bytes32 jobId,bytes32 termsHash,bytes32 evidenceHash)"
+QUOTE_FIELDS = [
+    ("jobId", "bytes32"),
+    ("vault", "address"),
+    ("mandateId", "bytes32"),
+    ("provider", "address"),
+    ("evaluator", "address"),
+    ("platform", "address"),
+    ("token", "address"),
+    ("serviceVersionHash", "bytes32"),
+    ("termsHash", "bytes32"),
+    ("workerFee", "uint256"),
+    ("evaluatorFee", "uint256"),
+    ("platformFee", "uint256"),
+    ("quoteExpiry", "uint64"),
+    ("deliveryDeadline", "uint64"),
+    ("reviewDeadline", "uint64"),
+]
+QUOTE_TYPE = "Quote(" + ",".join(f"{t} {n}" for n, t in QUOTE_FIELDS) + ")"
 
 
 def _add(p, q):
@@ -114,3 +132,53 @@ def sign_digest(private_key: str, digest: bytes) -> str:
 
 def sign_delivery(private_key: str, chain_id: int, escrow: str, job_id: str, terms_hash: str, evidence_hash: str) -> str:
     return sign_digest(private_key, delivery_digest(chain_id, escrow, job_id, terms_hash, evidence_hash))
+
+
+def _word(kind: str, value) -> bytes:
+    if kind == "bytes32":
+        return _b32(value)
+    if kind == "address":
+        b = bytes.fromhex(value[2:])
+        if len(b) != 20:
+            raise ValueError("expected an address")
+        return bytes(12) + b
+    n = int(value)
+    if n < 0 or n >= (1 << (256 if kind == "uint256" else 64)):
+        raise ValueError(f"{kind} out of range")
+    return n.to_bytes(32, "big")
+
+
+def quote_message(agreement: dict) -> dict:
+    """The EIP-712 Quote for an agreement (v1 or v2), built from the agreement itself."""
+    from .commitments import commit
+
+    return {
+        "jobId": agreement["jobId"],
+        "vault": agreement["vault"],
+        "mandateId": agreement["mandateId"],
+        "provider": agreement["provider"],
+        "evaluator": agreement["evaluator"],
+        "platform": agreement["platform"],
+        "token": agreement["token"],
+        "serviceVersionHash": agreement["serviceVersionHash"],
+        "termsHash": commit(agreement),
+        "workerFee": agreement["price"]["worker"],
+        "evaluatorFee": agreement["price"]["evaluator"],
+        "platformFee": agreement["price"]["platform"],
+        "quoteExpiry": agreement["quoteExpiry"],
+        "deliveryDeadline": agreement["deliveryDeadline"],
+        "reviewDeadline": agreement["reviewDeadline"],
+    }
+
+
+def quote_struct_hash(message: dict) -> bytes:
+    return keccak256(keccak256(QUOTE_TYPE.encode()) + b"".join(_word(t, message[n]) for n, t in QUOTE_FIELDS))
+
+
+def quote_digest(chain_id: int, vault: str, message: dict) -> bytes:
+    """Quote's verifyingContract is the customer's FedoraVault."""
+    return keccak256(b"\x19\x01" + domain_separator(chain_id, vault) + quote_struct_hash(message))
+
+
+def sign_quote(private_key: str, chain_id: int, agreement: dict) -> str:
+    return sign_digest(private_key, quote_digest(chain_id, agreement["vault"], quote_message(agreement)))

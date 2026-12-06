@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 from .commitments import commit
-from .eip712 import address_of, sign_delivery
+from .eip712 import address_of, sign_delivery, sign_quote
 from .evidence import build_manifest_v2, evidence_hash
 from .keccak import keccak256
 
@@ -84,6 +84,7 @@ class Provider:
         escrow: str,
         handler: Handler,
         send_transaction: Callable[[dict[str, Any]], str] | None = None,
+        quote_prices: dict[str, str] | None = None,
     ):
         self.base = api_url.rstrip("/")
         self.principal_id = principal_id
@@ -95,6 +96,8 @@ class Provider:
         self.escrow = escrow.lower()
         self.handler = handler
         self.send_transaction = send_transaction
+        # serviceVersionHash -> worker price (base units) this provider agrees to sign for.
+        self.quote_prices = {k.lower(): v for k, v in (quote_prices or {}).items()}
         self._token: tuple[str, float] | None = None
 
     # -- transport -----------------------------------------------------------------------------------
@@ -181,6 +184,48 @@ class Provider:
         if j["deliveryDeadline"] != int(a["deliveryDeadline"]):
             problems.append("ONCHAIN_DEADLINE_MISMATCH")
         return problems
+
+    # -- quotes --------------------------------------------------------------------------------------
+    def quote_problems(self, q: dict[str, Any], now: float) -> list[str]:
+        """Why this provider must not sign (empty: sign). Built from the agreement, never the API's typed data."""
+        a = q["agreement"]
+        problems = []
+        price = self.quote_prices.get(a["serviceVersionHash"].lower())
+        if price is None:
+            problems.append("UNKNOWN_SERVICE_VERSION")
+        elif a["price"]["worker"] != price:
+            problems.append("PRICE_MISMATCH")
+        if a["provider"].lower() != self.address:
+            problems.append("NOT_MY_ADDRESS")
+        if a["chainId"] != self.chain_id:
+            problems.append("CHAIN_MISMATCH")
+        if a.get("schemaVersion") != "2.0":
+            problems.append("SCHEMA_VERSION_MISMATCH")
+        if not a["quoteExpiry"] > now:
+            problems.append("QUOTE_EXPIRED")
+        if not a["quoteExpiry"] < a["deliveryDeadline"] < a["reviewDeadline"]:
+            problems.append("DEADLINES_OUT_OF_ORDER")
+        if commit(a) != q["termsHash"].lower():
+            problems.append("TERMS_HASH_MISMATCH")
+        return problems
+
+    def sign_pending_quotes(self) -> dict[str, list[Any]]:
+        """Signs (or declines, with reasons) every v2 quote waiting for this provider."""
+        out: dict[str, list[Any]] = {"signed": [], "declined": []}
+        _, page = self.api("GET", "/provider/quotes?limit=20")
+        for q in (page or {}).get("data", []):
+            reasons = self.quote_problems(q, time.time())
+            try:
+                if reasons:
+                    self.api("POST", f"/quotes/{q['quoteId']}/decline")
+                    out["declined"].append({"quoteId": q["quoteId"], "reasons": reasons})
+                    continue
+                sig = sign_quote(self.private_key, self.chain_id, q["agreement"])
+                self.api("POST", f"/quotes/{q['quoteId']}/signature", {"signature": sig})
+                out["signed"].append(q["quoteId"])
+            except FedoraApiError:
+                pass  # expired or withdrawn meanwhile; the API refuses and will not list it again
+        return out
 
     # -- one job -------------------------------------------------------------------------------------
     def poll_once(self) -> dict[str, Any]:
