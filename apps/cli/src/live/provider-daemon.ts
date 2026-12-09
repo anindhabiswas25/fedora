@@ -12,7 +12,8 @@
  */
 import { execFile } from "node:child_process";
 import path from "node:path";
-import { createWalletClient, type Hex, http } from "viem";
+import { jobEscrowAbi } from "@fedora/qday";
+import { createWalletClient, encodeFunctionData, type Hex, http } from "viem";
 import {
   API,
   account,
@@ -84,6 +85,14 @@ while (!stop) {
       const tx = r.job.submit as { to: Hex; data: Hex };
       if (tx.to.toLowerCase() !== chainEnv.ESCROW_ADDRESS?.toLowerCase())
         throw new Error("submit is not to the escrow");
+      // Sign only JobEscrow.submit(jobId, evidenceHash) for this round's job: rebuild the calldata and compare.
+      const expected = encodeFunctionData({
+        abi: jobEscrowAbi,
+        functionName: "submit",
+        args: [r.job.jobId as Hex, r.job.evidenceHash as Hex],
+      });
+      if (tx.data.toLowerCase() !== expected.toLowerCase())
+        throw new Error("submit calldata does not match the delivered job");
       const hash = await wallet.sendTransaction({ to: tx.to, data: tx.data, value: 0n });
       const rc = await publicClient.waitForTransactionReceipt({ hash });
       log("delivered", { evidenceHash: r.job.evidenceHash, submitTx: hash, status: rc.status });
