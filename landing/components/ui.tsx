@@ -88,16 +88,6 @@ export function Notice({
   );
 }
 
-/** The one disclosure every money surface carries (UX PRD §9.1). */
-export function TestnetNotice() {
-  return (
-    <Notice tone="warn" title={`${CHAIN_NAME}.`}>
-      Amounts are in tUSD8, a testnet token with no real-world value. The contracts are unaudited. Do not use
-      real funds.
-    </Notice>
-  );
-}
-
 export function StateBlock({
   title,
   children,

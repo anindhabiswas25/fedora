@@ -81,12 +81,6 @@ const STEPS: Step[] = [
   },
 ];
 
-const OUTCOMES = [
-  { name: "Accepted", lines: [["Provider", "0.160"], ["Evaluator", "0.025"], ["Platform", "0.015"]] },
-  { name: "Rejected", lines: [["Evaluator", "0.025"], ["Buyer refund", "0.175"]] },
-  { name: "Deadline missed", lines: [["Buyer refund", "0.200"]] },
-];
-
 const STEP_MS = 1700;
 const HOLD_MS = 2600;
 
@@ -129,9 +123,8 @@ export default function Flow() {
         <div className="flow-head">
           <div className="platform-title">How a job flows</div>
           <p className="platform-sub">
-            Buyers and their agents hire on one side, independent providers deliver on the other. In between,
-            Fedora holds the authority and the money: a capped mandate, an escrow with no admin, and an
-            evaluator agreed before any work starts.
+            Buyers on one side, independent providers on the other. Fedora holds the authority and the money
+            in between.
           </p>
         </div>
 
@@ -168,26 +161,6 @@ export default function Flow() {
           <p className="sr-only" aria-live="polite">
             {shown >= STEPS.length ? "All five steps complete." : `Step ${shown + 1} of 5: ${STEPS[shown].title}.`}
           </p>
-        </div>
-
-        <div className="fl-out">
-          <div className="fl-out-head">Where the money goes</div>
-          <div className="fl-out-grid">
-            {OUTCOMES.map((o) => (
-              <div key={o.name} className="fl-out-cell">
-                <div className="fl-out-name">{o.name}</div>
-                <dl>
-                  {o.lines.map(([k, v]) => (
-                    <div key={k}>
-                      <dt>{k}</dt>
-                      <dd>{v}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-            ))}
-          </div>
-          <p className="fl-out-foot">Example agreement of 0.200 tUSD8 on Aevum testnet. tUSD8 has no value.</p>
         </div>
       </div>
     </section>

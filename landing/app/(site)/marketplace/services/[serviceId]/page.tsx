@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { assuranceWords, ObservedHistory, providerHref } from "@/components/marketplace";
 import { SchemaView } from "@/components/schema-view";
-import { Amount, ArrowIcon, Crumbs, Hash, KV, Notice, PageHeader, Section, StatusBadge, TestnetNotice } from "@/components/ui";
+import { Amount, ArrowIcon, Crumbs, Hash, KV, Notice, PageHeader, Section, StatusBadge } from "@/components/ui";
 import { isHireable, LAST_QUOTED_TERMS, SERVICES, service } from "@/lib/catalog";
 import { utc } from "@/lib/format";
 
@@ -85,7 +85,6 @@ export default async function ServicePage({ params }: { params: P }) {
               The quote states the delivery deadline and the review deadline in chain time. If the provider misses the
               delivery deadline, anyone can expire the job on chain and the full reservation returns to your vault.
             </p>
-            <TestnetNotice />
           </Section>
 
           <Section id="evaluation" title="How delivery is evaluated">

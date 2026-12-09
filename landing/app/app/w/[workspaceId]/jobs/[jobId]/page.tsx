@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { type ArtifactList, type JobStatus, nextStep, type Receipt } from "@/components/app/jobs";
 import { ApiView, ErrorState, RawRecord } from "@/components/app/kit";
 import { useWorkspace } from "@/components/app/shell";
-import { AddressLink, Amount, Crumbs, Hash, KV, Notice, PageHeader, StateBlock, StatusBadge, TestnetNotice, TxLink } from "@/components/ui";
+import { AddressLink, Amount, Crumbs, Hash, KV, Notice, PageHeader, StateBlock, StatusBadge, TxLink } from "@/components/ui";
 import { useApi } from "@/lib/api";
 import { relative, shortHash, utc } from "@/lib/format";
 
@@ -148,7 +148,6 @@ function Payments({ r, jobId }: { r: Receipt | null; jobId: string }) {
   if (!r) return <StateBlock title="No receipt yet" />;
   return (
     <div className="stack">
-      <TestnetNotice />
       <KV rows={[
         ["Reserved", <Amount key="t" baseUnits={r.fees.total.baseUnits} unit={r.chain.tokenSymbol} />],
         ["Worker", <Amount key="w" baseUnits={r.fees.worker.baseUnits} unit={r.chain.tokenSymbol} />],

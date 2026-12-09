@@ -5,6 +5,7 @@ import Platform from "@/components/Platform";
 import Fundamentals from "@/components/Fundamentals";
 import Solutions from "@/components/Solutions";
 import TalkToTeam from "@/components/TalkToTeam";
+import SiteFooter from "@/components/SiteFooter";
 
 export default function Home() {
   return (
@@ -16,6 +17,7 @@ export default function Home() {
       <Solutions />
       <Flow />
       <TalkToTeam />
+      <SiteFooter />
     </>
   );
 }

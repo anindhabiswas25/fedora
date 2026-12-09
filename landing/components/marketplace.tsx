@@ -25,7 +25,10 @@ function SettledCount({ categoryId }: { categoryId: string }) {
     <>
       {total} {total === 1 ? "job" : "jobs"}
       <span className="svc-fact-sub">
-        {n("COMPLETED")} accepted, {n("REJECTED")} rejected, {n("EXPIRED")} expired
+        {[["accepted", n("COMPLETED")], ["rejected", n("REJECTED")], ["expired", n("EXPIRED")]]
+          .filter(([, k]) => k)
+          .map(([w, k]) => `${k} ${w}`)
+          .join(" · ")}
       </span>
     </>
   );
@@ -40,11 +43,19 @@ const ASSURANCE_WORDS: Record<string, string> = {
 };
 export const assuranceWords = (m: string) => ASSURANCE_WORDS[m] ?? m;
 
+/** First clause of a category description: what the service does (the card's chips say how it is checked). */
+const summary = (d: string) => {
+  const first = d.split(";")[0]?.trim() ?? d;
+  return /[.!?]$/.test(first) ? first : `${first}.`;
+};
+
 /** The universal service card (UX PRD §5.1): the same shell for every category. */
 export function ServiceCard({ s }: { s: PublicService }) {
   const c = s.category;
   const hireable = isHireable(c) && s.status === "ACTIVE";
-  const modes = s.profile?.assuranceModes ?? [];
+  const all = s.profile?.assuranceModes ?? [];
+  // Integrity applies to every job; on the card, show only the checks that tell services apart.
+  const modes = all.length > 1 ? all.filter((m) => m !== "a0-integrity") : all;
   return (
     <a className="card card-link" href={`/marketplace/services/${s.id}`}>
       <div className="row-between">
@@ -54,7 +65,7 @@ export function ServiceCard({ s }: { s: PublicService }) {
       <div>
         <h3 className="card-title">{c.displayName}</h3>
         <p className="card-text" style={{ marginTop: 6 }}>
-          {c.description}
+          {summary(c.description)}
         </p>
       </div>
       <div className="svc-facts">
@@ -72,7 +83,7 @@ export function ServiceCard({ s }: { s: PublicService }) {
       </div>
       <div className="card-foot">
         <span>
-          First-party reference provider
+          First-party provider
         </span>
         <span style={{ marginLeft: "auto", color: "var(--fg-default)" }} className="row">
           {hireable ? "View service" : "View (not hireable)"} <ArrowIcon />

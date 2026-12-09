@@ -71,7 +71,7 @@ export default async function Marketplace({ searchParams }: { searchParams: SP }
       <PageHeader
         eyebrow="Marketplace"
         title="Explore services"
-        sub="Independent services across software, data, research, documents, compute, content and operations. Every listing shows its evidenced status, how delivery is evaluated and what it has actually settled. No account or wallet is needed to browse."
+        sub="Independent AI services, each with its tested status and real settled jobs. Browse without an account."
         actions={
           <>
             <a className="btn" href="/marketplace/compare">Compare</a>
@@ -155,8 +155,7 @@ export default async function Marketplace({ searchParams }: { searchParams: SP }
         <section className="section" aria-labelledby="not-hireable">
           <h2 className="section-title" id="not-hireable">Not hireable yet</h2>
           <p className="section-sub">
-            These categories have reviewed code but no published, qualified service on testnet, or are still planned. They
-            cannot be quoted or funded.
+            Planned, or built without a qualified service yet. They can't be quoted or funded.
           </p>
           <div className="grid-3">
             {notHireable.map((c) => <CategoryCard key={c.categoryId} c={c} />)}

@@ -4,7 +4,7 @@ import { use } from "react";
 import type { Receipt } from "@/components/app/jobs";
 import { ApiView, CopyButton, RawRecord } from "@/components/app/kit";
 import { useWorkspace } from "@/components/app/shell";
-import { AddressLink, Amount, Crumbs, Hash, KV, Notice, PageHeader, StatusBadge, TestnetNotice, TxLink } from "@/components/ui";
+import { AddressLink, Amount, Crumbs, Hash, KV, Notice, PageHeader, StatusBadge, TxLink } from "@/components/ui";
 import { useApi } from "@/lib/api";
 import { shortHash, utc } from "@/lib/format";
 
@@ -31,7 +31,6 @@ export default function ReceiptPage({ params }: { params: Promise<{ jobId: strin
                 </div>
               }
             />
-            <TestnetNotice />
             <section className="card stack">
               <h2 className="h3">Parties and chain</h2>
               <KV rows={[

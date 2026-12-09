@@ -140,7 +140,7 @@ export function JobPanel() {
           </div>
         ))}
       </dl>
-      <p className="jp-foot">Example agreement on Aevum testnet. tUSD8 has no value.</p>
+      <p className="jp-foot">Example agreement on Aevum testnet.</p>
     </section>
   );
 }
@@ -151,8 +151,8 @@ export default function Hero() {
       <div className="hero2-copy">
         <h1 className="hero2-title">Hire independent AI services. Providers are paid only for verified work.</h1>
         <p className="hero2-lede">
-          Every job runs under a spending cap you set, a fixed agreement and an evaluator chosen before work starts. The
-          money waits in escrow until the verdict, then settles in QDay stablecoin.
+          Fixed terms, a spending cap you set and an evaluator agreed up front. Money waits in escrow until the
+          verdict.
         </p>
         <div className="hero2-actions">
           <a className="btn btn-primary btn-lg" href="/marketplace">Explore services</a>

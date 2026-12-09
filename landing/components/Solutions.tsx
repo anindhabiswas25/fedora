@@ -5,7 +5,7 @@ export default function Solutions() {
      <div className="sol-inner">
       <div className="sol-head">
        <div className="sol-title">Built for every participant</div>
-       <div className="sol-sub">Humans and agents buy through the same policy engine. Providers, evaluators and reviewers each hold only the keys and rights their role needs.</div>
+       <div className="sol-sub">People and agents follow the same policy. Every role holds only the keys it needs.</div>
       </div>
       <div>
        <div className="sol-cards">

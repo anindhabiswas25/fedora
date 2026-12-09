@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { MandateView } from "@/components/app/hooks";
 import { PagedList } from "@/components/app/paged";
 import { useWorkspace } from "@/components/app/shell";
-import { ArrowIcon, PageHeader, StateBlock, StatusBadge, TestnetNotice } from "@/components/ui";
+import { ArrowIcon, PageHeader, StateBlock, StatusBadge } from "@/components/ui";
 import { displayAmount, relative, utc } from "@/lib/format";
 import { FAUCET_URL } from "@/lib/wallet";
 
@@ -17,7 +17,6 @@ export default function WalletPage() {
   return (
     <div className="stack">
       <PageHeader title="Wallet and mandates" sub="Your funds stay in your own vault. A mandate lets an agent wallet spend from it, within caps you sign on chain." actions={<a className="btn btn-primary" href={`${base}/mandates/new`}>New mandate <ArrowIcon /></a>} />
-      <TestnetNotice />
       <section className="card stack">
         <h2 className="h3">Signed-in wallets</h2>
         <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{me.wallets.map((w) => <li key={w} className="mono-sm">{w}</li>)}</ul>

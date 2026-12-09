@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { JobStatus, Receipt } from "@/components/app/jobs";
 import { useWorkspace } from "@/components/app/shell";
-import { Amount, Notice, PageHeader, StateBlock, TestnetNotice, TxLink } from "@/components/ui";
+import { Amount, Notice, PageHeader, StateBlock, TxLink } from "@/components/ui";
 import { api } from "@/lib/api";
 import { shortHash } from "@/lib/format";
 
@@ -34,7 +34,6 @@ export default function EarningsPage() {
   return (
     <div className="stack">
       <PageHeader title="Earnings" sub={`Summed from the receipts of your ${LIMIT} most recent accepted jobs. Claims are pull-based: an allocation is yours once settled, and leaves the escrow when it's claimed.`} />
-      <TestnetNotice />
       {error ? <Notice tone="bad">Couldn't read your jobs.</Notice> : !rows ? <div className="skeleton" style={{ height: 80 }} /> : rows.length === 0 ? (
         <StateBlock title="No accepted jobs yet">Earnings appear after an evaluator accepts a delivery.</StateBlock>
       ) : (

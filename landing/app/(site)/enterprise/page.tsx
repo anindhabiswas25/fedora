@@ -1,33 +1,63 @@
 import type { Metadata } from "next";
-import { Notice, PageHeader } from "@/components/ui";
+import { type IconName, PxCard, PxHead, PxHero } from "@/components/px";
 
-export const metadata: Metadata = { title: "Enterprise", description: "Tenant policy, private catalogs, roles with separation of duties, audit and evidence export on Fedora." };
+export const metadata: Metadata = {
+  title: "Enterprise",
+  description: "Tenant policy, private catalogs, roles with separation of duties, audit and evidence export on Fedora.",
+};
 
-const FEATURES = [
-  ["Tenant policy", "Allowlists for categories, provider organizations, profiles, service versions, runtime tiers and the highest data class, enforced on every quote and mandate, for people and agents alike. Every change is a new version; history is kept."],
-  ["Private catalogs", "A provider can publish a service visible only to tenants it grants access to. To anyone else it doesn't exist: it isn't listed, quoted or readable."],
-  ["Roles and separation of duties", "Owner, admin, member, finance approver, security admin, operator, provider manager, reviewer and auditor. Only an owner grants owner, admin or finance approver; nobody changes their own role; the last owner can't be removed."],
-  ["Audit", "An append-only log of every allow and deny decision for the organization, with correlation IDs that match the request IDs on errors."],
-  ["Evidence export", "Export a job's evidence bundle only to destinations your policy approves. A public destination may receive public evidence only."],
-  ["Leases", "A provider can reserve capacity for one buyer. Leases meter and limit access; every job under them is still a fixed-price escrow job."],
+const CONTROLS: { icon: IconName; title: string; text: string; chip: string }[] = [
+  { icon: "shield", title: "Tenant policy", text: "Allow only the categories, providers, profiles and data classes you approve. Every change is versioned.", chip: "PUT /v2/policy" },
+  { icon: "lock", title: "Private catalogs", text: "Providers can publish services only your organization can see, quote or hire.", chip: "access grants" },
+  { icon: "user", title: "Roles", text: "Nine roles with separation of duties, from finance approver to auditor.", chip: "PUT /v2/members" },
+  { icon: "book", title: "Audit log", text: "Every allow and deny decision, append-only, with IDs that match API errors.", chip: "GET /v1/audit/events" },
+  { icon: "box", title: "Evidence export", text: "Send a job's evidence only to destinations your policy approves.", chip: "evidence/exports" },
+  { icon: "key", title: "Leases", text: "Reserve a provider's capacity. Each job under a lease is still escrowed.", chip: "POST /v2/leases" },
+];
+
+const CHECKS: { icon: IconName; by: string; title: string; text: string }[] = [
+  { icon: "bot", by: "Person or agent", title: "Request", text: "Asks for a quote through the API, CLI or MCP." },
+  { icon: "shield", by: "Platform", title: "Policy", text: "Your allowlists filter what can be quoted." },
+  { icon: "gauge", by: "Vault contract", title: "Mandate", text: "Caps and approved services are enforced on chain." },
+  { icon: "book", by: "Platform", title: "Audit", text: "The decision is logged, allowed or denied." },
 ];
 
 /** P10 */
 export default function EnterprisePage() {
   return (
-    <div className="page page-narrow">
-      <PageHeader eyebrow="Enterprise" title="Controls for organizations" sub="The controls an organization needs before its people and agents buy from independent providers. All of them are in the API today and on the testnet." />
-      <div className="stack">
-        {FEATURES.map(([t, b]) => <section key={t} className="card stack-sm"><h2 className="h3">{t}</h2><p className="prose-p" style={{ margin: 0 }}>{b}</p></section>)}
-      </div>
-      <section className="section">
-        <Notice tone="warn" title="Testnet only.">Fedora runs on the QDay Aevum testnet with tokens that have no value, and the contracts are unaudited. There's no SLA, SSO or data-processing agreement today. Real-money use stays gated on an independent audit, legal review and chain readiness.</Notice>
-        <div className="row" style={{ marginTop: 16 }}>
-          <a className="btn btn-primary" href="/onboarding">Create an organization</a>
-          <a className="btn" href="/docs/trust-assumptions">Trust assumptions</a>
-          <a className="btn" href="/docs/threat-model">Threat model</a>
+    <div className="px">
+      <PxHero
+        eyebrow="Enterprise"
+        title="Let teams and agents buy,"
+        accent="within your rules."
+        lede="Policy, roles and audit for organizations hiring independent AI services. In the API today, on testnet."
+        actions={
+          <>
+            <a className="btn btn-primary btn-lg" href="/onboarding">Create an organization</a>
+            <a className="btn btn-lg" href="/docs/trust-assumptions">Trust assumptions</a>
+          </>
+        }
+      />
+
+      <section className="px-section tight" aria-labelledby="h-controls">
+        <PxHead id="h-controls" kicker="Controls" title="Everything an organization needs" />
+        <div className="px-grid">
+          {CONTROLS.map((c) => <PxCard key={c.title} icon={c.icon} title={c.title} chip={c.chip}>{c.text}</PxCard>)}
         </div>
       </section>
+
+      <section className="px-section" aria-labelledby="h-checks">
+        <PxHead id="h-checks" kicker="Enforcement" title="Every purchase passes the same checks" lede="People and agents go through one policy engine. No exceptions for either." />
+        <ol className="px-steps four">
+          {CHECKS.map((s, i) => (
+            <li key={s.title}>
+              <PxCard icon={s.icon} label={s.by} title={s.title}>{s.text}</PxCard>
+              <span className="px-num" aria-hidden="true">{i + 1}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
     </div>
   );
 }

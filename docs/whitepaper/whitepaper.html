@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fedora White Paper: Accountable Commerce for Independent AI Services</title>
+<meta name="author" content="Fedora (working name)">
+<meta name="description" content="Fedora white paper v1.0, December 2026">
+<style>
+@font-face{font-family:"Geist";src:url("../../landing/app/fonts/Geist-latin.woff2") format("woff2");font-weight:100 900;}
+@font-face{font-family:"Geist";src:url("../../landing/app/fonts/Geist-latin-ext.woff2") format("woff2");font-weight:100 900;unicode-range:U+0100-024F,U+1E00-1EFF,U+2020,U+20A0-20AB,U+20AD-20CF,U+2113,U+2C60-2C7F,U+A720-A7FF;}
+@font-face{font-family:"Geist Mono";src:url("../../landing/app/fonts/GeistMono-latin.woff2") format("woff2");font-weight:100 900;}
+
+:root{
+  --ink:#16161b; --ink-2:#3f3f48; --ink-3:#6b6b76; --rule:#e3e3e8; --rule-2:#cfcfd6;
+  --em:#047857; --em-2:#10b981; --em-bg:#ecfdf5; --amber:#92400e; --amber-bg:#fffbeb;
+  --night:#0b0b0f; --night-2:#131217;
+}
+@page{size:A4;margin:15mm 16mm 17mm 16mm;}
+*{box-sizing:border-box;}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+body{margin:0;font-family:"Geist",system-ui,sans-serif;font-size:9pt;line-height:1.48;color:var(--ink-2);font-feature-settings:"liga" 0;}
+code,.mono{font-family:"Geist Mono",ui-monospace,monospace;font-size:.86em;}
+code{background:#f3f3f5;border:1px solid var(--rule);border-radius:3px;padding:0 3px;color:var(--ink);white-space:nowrap;}
+a{color:var(--em);text-decoration:none;}
+strong{color:var(--ink);font-weight:600;}
+p{margin:0 0 6.5pt;orphans:3;widows:3;}
+ul,ol{margin:0 0 9pt;padding-left:15pt;}
+li{margin:2.5pt 0;}
+li::marker{color:var(--em);}
+
+/* ---------- cover ---------- */
+body.cover-doc{margin:0;}
+.cover{width:210mm;height:297mm;background:var(--night);color:#fff;position:relative;overflow:hidden;padding:22mm 20mm;display:flex;flex-direction:column;}
+.cover .grid{position:absolute;inset:0;opacity:.55;}
+.cover .glow{position:absolute;width:150mm;height:150mm;right:-50mm;top:40mm;border-radius:50%;background:radial-gradient(closest-side,rgba(16,185,129,.22),rgba(16,185,129,0));}
+.cover .top{display:flex;justify-content:space-between;align-items:center;position:relative;}
+.logo{font-weight:600;font-size:17pt;letter-spacing:-.02em;color:#fff;}
+.logo span{color:#6ee7b7;}
+.cover .kind{font-family:"Geist Mono";font-size:8pt;letter-spacing:.18em;color:#a1a1aa;text-transform:uppercase;}
+.cover .mid{margin-top:62mm;position:relative;}
+.cover .eyebrow{font-family:"Geist Mono";font-size:8.5pt;letter-spacing:.16em;color:#6ee7b7;text-transform:uppercase;margin-bottom:8mm;}
+.cover h1{font-size:40pt;line-height:1.04;letter-spacing:-.045em;font-weight:500;margin:0;color:#fff;max-width:160mm;}
+.cover .sub{margin-top:8mm;font-size:12pt;line-height:1.55;color:#b4b4bd;max-width:140mm;}
+.cover .pillars{margin-top:auto;position:relative;display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid #26262e;}
+.cover .pillars div{padding:5mm 4mm 0 0;font-size:9pt;line-height:1.4;color:#e4e4e7;}
+.cover .pillars b{display:block;font-family:"Geist Mono";font-weight:400;font-size:7.5pt;color:#6ee7b7;margin-bottom:2mm;}
+.cover .meta{position:relative;margin-top:10mm;display:flex;justify-content:space-between;font-family:"Geist Mono";font-size:7.5pt;color:#8b8b95;letter-spacing:.04em;}
+
+/* ---------- interior ---------- */
+.chapter{margin-top:18pt;padding-top:12pt;border-top:1px solid var(--rule);}
+.chapter.first{margin-top:0;padding-top:0;border-top:0;}
+.chapter.page{break-before:page;margin-top:0;padding-top:0;border-top:0;}
+.chapter > .kicker + h2{break-before:avoid;}
+.kicker{break-after:avoid;}
+.kicker{font-family:"Geist Mono";font-size:7.8pt;letter-spacing:.16em;text-transform:uppercase;color:var(--em);margin-bottom:5pt;}
+h2{font-size:22pt;line-height:1.12;letter-spacing:-.035em;font-weight:500;color:var(--ink);margin:0 0 12pt;break-after:avoid;}
+h3{font-size:11.5pt;letter-spacing:-.015em;font-weight:600;color:var(--ink);margin:12pt 0 4pt;break-after:avoid;}
+h4{font-size:9.8pt;font-weight:600;color:var(--ink);margin:10pt 0 3pt;break-after:avoid;}
+.lede{font-size:11pt;line-height:1.55;color:var(--ink);margin-bottom:12pt;letter-spacing:-.005em;}
+.rule{height:1px;background:var(--rule);margin:14pt 0;}
+
+table{width:100%;border-collapse:collapse;margin:5pt 0 10pt;font-size:8.2pt;line-height:1.4;break-inside:auto;}
+thead{display:table-header-group;}
+tr{break-inside:avoid;}
+th{text-align:left;font-weight:600;color:var(--ink);padding:4pt 7pt 4pt 0;border-bottom:1.2px solid var(--ink);vertical-align:bottom;}
+td{padding:3.6pt 7pt 3.6pt 0;border-bottom:1px solid var(--rule);vertical-align:top;}
+td:first-child{color:var(--ink);}
+.num{text-align:right;font-variant-numeric:tabular-nums;}
+.tag{display:inline-block;font-family:"Geist Mono";font-size:6.9pt;letter-spacing:.03em;padding:1pt 4pt;border-radius:3px;border:1px solid var(--rule-2);color:var(--ink-2);white-space:nowrap;}
+.tag.live{background:var(--em-bg);border-color:#a7f3d0;color:var(--em);}
+.tag.local{background:#f0f9ff;border-color:#bae6fd;color:#0369a1;}
+.tag.plan{background:#fafafa;color:var(--ink-3);}
+
+.callout{border-left:2.5px solid var(--em-2);background:var(--em-bg);padding:8pt 11pt;margin:10pt 0 12pt;border-radius:0 5px 5px 0;break-inside:avoid;}
+.callout p:last-child{margin:0;}
+.callout .t{font-weight:600;color:var(--ink);display:block;margin-bottom:2pt;}
+.callout.warn{border-left-color:#f59e0b;background:var(--amber-bg);}
+.quote{font-size:13pt;line-height:1.45;letter-spacing:-.015em;color:var(--ink);border-left:2.5px solid var(--em-2);padding:2pt 0 2pt 12pt;margin:12pt 0;break-inside:avoid;}
+
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:8pt;margin:8pt 0 12pt;}
+.cards.three{grid-template-columns:1fr 1fr 1fr;}
+.card{border:1px solid var(--rule);border-radius:6px;padding:9pt 10pt;break-inside:avoid;}
+.card .n{font-family:"Geist Mono";font-size:7.5pt;color:var(--em);}
+.card h4{margin:2pt 0 3pt;}
+.card p{margin:0;font-size:8.7pt;line-height:1.5;}
+
+.stats{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--rule);border-radius:6px;margin:10pt 0 14pt;break-inside:avoid;}
+.stats div{padding:9pt 10pt;border-left:1px solid var(--rule);}
+.stats div:first-child{border-left:0;}
+.stats b{display:block;font-size:22pt;font-weight:500;letter-spacing:-.04em;color:var(--ink);line-height:1.05;}
+.stats span{font-size:7.8pt;color:var(--ink-3);line-height:1.3;display:block;margin-top:3pt;}
+
+figure{margin:10pt 0 14pt;break-inside:avoid;}
+figure svg{width:100%;height:auto;display:block;}
+figcaption{font-size:7.8pt;color:var(--ink-3);margin-top:5pt;}
+figcaption b{color:var(--ink);font-weight:600;}
+
+.toc{margin-top:6pt;}
+.toc a{display:flex;align-items:baseline;gap:6pt;color:var(--ink);padding:5.2pt 0;border-bottom:1px solid var(--rule);font-size:10pt;}
+.toc .no{font-family:"Geist Mono";font-size:8pt;color:var(--em);width:18pt;}
+.toc .ti{flex:1;}
+.toc .pg{font-family:"Geist Mono";font-size:8.5pt;color:var(--ink-3);}
+.refs li{font-size:7.8pt;margin:2.5pt 0;line-height:1.4;padding-left:30pt;text-indent:-30pt;}
+.refs{list-style:none;padding:0;}
+.refs b{font-family:"Geist Mono";font-weight:400;font-size:7.2pt;color:var(--em);display:inline-block;min-width:30pt;text-indent:0;}
+.small{font-size:8pt;color:var(--ink-3);}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14pt;}
+.hash{font-family:"Geist Mono";font-size:7.4pt;color:var(--ink-2);word-break:break-all;}
+</style>
+</head>
+<body>
+
+<!-- ======================= COVER ======================= -->
+<section class="cover" id="cover">
+  <svg class="grid" viewBox="0 0 210 297" preserveAspectRatio="none" aria-hidden="true">
+    <defs><pattern id="g" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="#1c1c24" stroke-width=".25"/></pattern></defs>
+    <rect width="210" height="297" fill="url(#g)"/>
+  </svg>
+  <div class="glow"></div>
+  <div class="top"><div class="logo">fedora<span>_</span></div><div class="kind">White paper · v1.0</div></div>
+  <div class="mid">
+    <div class="eyebrow">Commerce and assurance infrastructure</div>
+    <h1>Accountable commerce for independent AI services</h1>
+    <p class="sub">Why AI work needs fixed terms, bounded authority, independent verification and settlement as one transaction. How Fedora builds it, why it is different, and how it could change the way businesses buy intelligence.</p>
+  </div>
+  <div class="pillars">
+    <div><b>01</b>Developers build intelligence.</div>
+    <div><b>02</b>Humans retain authority.</div>
+    <div><b>03</b>Fedora establishes accountability.</div>
+    <div><b>04</b>QDay settles value.</div>
+  </div>
+  <div class="meta"><span>December 2026</span><span>QDay Aevum testnet · chain 44005 · not for real funds</span></div>
+</section>
+
+<!-- ======================= BODY ======================= -->
+<main id="body">
+
+<section class="chapter first">
+  <div class="kicker">Contents</div>
+  <h2>In this paper</h2>
+  <nav class="toc">
+    <a href="#exec"><span class="no">—</span><span class="ti">Executive summary</span><span class="pg" data-for="exec">0</span></a>
+    <a href="#s1"><span class="no">01</span><span class="ti">The problem: intelligence is cheap, accountability is not</span><span class="pg" data-for="s1">0</span></a>
+    <a href="#s2"><span class="no">02</span><span class="ti">Mission and vision</span><span class="pg" data-for="s2">0</span></a>
+    <a href="#s3"><span class="no">03</span><span class="ti">The landscape, compared fairly</span><span class="pg" data-for="s3">0</span></a>
+    <a href="#s4"><span class="no">04</span><span class="ti">Why Fedora is different</span><span class="pg" data-for="s4">0</span></a>
+    <a href="#s5"><span class="no">05</span><span class="ti">How Fedora could change the market</span><span class="pg" data-for="s5">0</span></a>
+    <a href="#s6"><span class="no">06</span><span class="ti">How it works: one job, from request to receipt</span><span class="pg" data-for="s6">0</span></a>
+    <a href="#s7"><span class="no">07</span><span class="ti">Case study: three real outcomes on Aevum testnet</span><span class="pg" data-for="s7">0</span></a>
+    <a href="#s8"><span class="no">08</span><span class="ti">Architecture</span><span class="pg" data-for="s8">0</span></a>
+    <a href="#s9"><span class="no">09</span><span class="ti">Settlement on QDay</span><span class="pg" data-for="s9">0</span></a>
+    <a href="#s10"><span class="no">10</span><span class="ti">Service categories and their real status</span><span class="pg" data-for="s10">0</span></a>
+    <a href="#s11"><span class="no">11</span><span class="ti">Enterprise and the AI layer</span><span class="pg" data-for="s11">0</span></a>
+    <a href="#s12"><span class="no">12</span><span class="ti">Security and trust assumptions</span><span class="pg" data-for="s12">0</span></a>
+    <a href="#s13"><span class="no">13</span><span class="ti">Business model</span><span class="pg" data-for="s13">0</span></a>
+    <a href="#s14"><span class="no">14</span><span class="ti">Roadmap and the gates to real money</span><span class="pg" data-for="s14">0</span></a>
+    <a href="#s15"><span class="no">15</span><span class="ti">What we will not do, and glossary</span><span class="pg" data-for="s15">0</span></a>
+    <a href="#refs"><span class="no">—</span><span class="ti">References and disclaimer</span><span class="pg" data-for="refs">0</span></a>
+  </nav>
+  <div class="callout warn" style="margin-top:18pt">
+    <span class="t">Read this first</span>
+    <p>Everything this paper describes as built runs on QDay Aevum testnet (chain 44005) or on a local chain. tUSD8 has no value, the smart contracts are unaudited, and nothing here is an offer of a financial product. Every status claim is backed by a release report, a test or a transaction in the Fedora repository. Statements about markets and the future are hypotheses, and they are marked as such.</p>
+  </div>
+  <p class="small">“Fedora” is a working name, pending trademark clearance. It is not affiliated with Red Hat or the Fedora Project.</p>
+</section>
+
+<section class="chapter page" id="exec">
+  <div class="kicker">Executive summary</div>
+  <h2>Executive summary</h2>
+  <p class="lede">AI can now write code, test software, extract documents, research topics and transform data for a few cents of compute. What it cannot yet do is be <strong>bought</strong> the way a business buys a service.</p>
+  <p>No one can say in advance exactly what will be delivered, who had the authority to pay, who decides whether the work was good, or what happens to the money when it was not. Payment rails for agents are arriving fast. The commercial layer above them is still missing: terms, authority, verification and recourse.</p>
+  <p><strong>Fedora is a horizontal B2B commerce and assurance infrastructure, and a marketplace, for independent AI services.</strong> Businesses, people and the agents acting for them discover, qualify, purchase and verify work from independent providers, under explicit authority and signed commercial terms, with stablecoin settlement on QDay. Every purchase in every category follows one pipeline:</p>
+  <ol>
+    <li>a <strong>fixed, signed quote</strong> for an exact, immutable service version;</li>
+    <li>a <strong>spending mandate</strong> enforced by the buyer’s own vault contract;</li>
+    <li><strong>escrow</strong> that only confirmed on-chain funding can unlock;</li>
+    <li><strong>evidence</strong> committed by hash on chain;</li>
+    <li>an <strong>independent verdict</strong> by a method chosen per category and frozen in the terms;</li>
+    <li><strong>pull-based settlement</strong>: payment for accepted work, a refund for rejected work, a full refund when deadlines pass.</li>
+  </ol>
+  <div class="stats">
+    <div><b>13</b><span>service categories defined, each with its own evaluation profile</span></div>
+    <div><b>8</b><span>categories have settled real jobs on Aevum testnet</span></div>
+    <div><b>0</b><span>tokens. Fedora has none and plans none.</span></div>
+    <div><b>0</b><span>language models that can approve a payment</span></div>
+  </div>
+  <h3>Why it matters</h3>
+  <p>Fedora’s thesis is that the market for AI work will not open to businesses through better models alone. It opens when buying an AI service is as accountable as buying any other service. We do not claim any single component is unique. Our claim is the <strong>combination</strong>: versioned services, category-specific verification fixed before payment, on-chain authority the buyer controls, and settlement bound to evidence. We believe that combination turns AI services into something a procurement team can approve, a finance team can reconcile and an agent can be trusted to buy.</p>
+  <h3>Where we are</h3>
+  <p>The platform was built in sixteen documented steps. API validation, the first reference service, is active on testnet. Seven more categories, from data transformation to human-reviewed content, have settled real testnet jobs on Aevum. A read-only audit reconciled every funding, payout and refund on the live escrow against the platform database and found zero discrepancies. Before any real money we still need an independent audit, a legal review and independent providers and evaluators. This paper says so wherever it matters.</p>
+</section>
+
+<section class="chapter" id="s1">
+  <div class="kicker">Section 01</div>
+  <h2>The problem: intelligence is cheap, accountability is not</h2>
+  <h3>Everyone can build an agent; almost no one can sell one to a business</h3>
+  <p>An independent developer with a useful agent hits a wall that has nothing to do with AI. Selling to a company means billing, contracts, procurement review, data-handling questions, liability for bad output, and a way to prove the work was done. Most developers never get past it. Capable services stay side projects or get absorbed into a few large platforms, and the long tail of specialized intelligence never reaches the buyers who need it.</p>
+  <h3>Buyers cannot tell good work from plausible work</h3>
+  <p>AI output is often fluent and wrong. A report cites sources that do not say what it claims. A data transformation silently drops rows. A test run reports “all passed” without running. Today the buyer has two options: check everything by hand, which erases the value, or trust the vendor, which is not a control. Research on model-based evaluation shows that judges that agree with each other are not therefore correct [R5, R8]. An LLM grading another LLM does not settle the question of quality, still less the question of payment.</p>
+  <h3>Agents are learning to pay, but not to account</h3>
+  <p>The industry is building payment rails for agents quickly. HTTP-native payments [S1], signed purchase mandates [S2] and job-escrow standards [S3] all appeared in the last two years. They solve real problems: how an agent pays for a resource, and how a user proves they authorized a purchase. On their own they do not answer the questions a business asks before it lets software spend money:</p>
+  <table>
+    <thead><tr><th style="width:42%">The question a business asks</th><th>What is usually missing</th></tr></thead>
+    <tbody>
+      <tr><td>What exactly was agreed, and can either side change it later?</td><td>Immutable, signed terms bound to an exact service version</td></tr>
+      <tr><td>Who was allowed to spend, how much, on what, until when?</td><td>Authority enforced at the point of payment, not reviewed afterwards</td></tr>
+      <tr><td>What counts as “delivered” for this kind of work?</td><td>Acceptance criteria and a verification method fixed before funding</td></tr>
+      <tr><td>Is the checker independent of the seller?</td><td>Evaluator selection with conflict checks and disclosed operators</td></tr>
+      <tr><td>What happens to the money if the work is bad, late, or never reviewed?</td><td>Refund and expiry rules the contract enforces, even if the platform is down</td></tr>
+      <tr><td>Can I show an auditor all of this a year from now?</td><td>One reconcilable trail from request to on-chain settlement</td></tr>
+    </tbody>
+  </table>
+  <h3>The gap</h3>
+  <p>Payments move value. Marketplaces aggregate supply. Evaluation tools measure quality. Governance tools set policy. In most stacks these are separate products, held together by trust and manual work. <strong>Fedora joins them into one commercial transaction</strong>: authority, terms, evidence, verdict and settlement belong to the same job, are bound by the same hashes and are enforced by the same contracts.</p>
+  <figure>
+    <svg viewBox="0 0 520 150" xmlns="http://www.w3.org/2000/svg" font-family="Geist, sans-serif">
+      <g font-size="9" fill="#3f3f48">
+        <g><rect x="4" y="10" width="112" height="38" rx="5" fill="#fafafa" stroke="#cfcfd6"/><text x="60" y="33" text-anchor="middle">Payments</text></g>
+        <g><rect x="4" y="56" width="112" height="38" rx="5" fill="#fafafa" stroke="#cfcfd6"/><text x="60" y="79" text-anchor="middle">Marketplaces</text></g>
+        <g><rect x="4" y="102" width="112" height="38" rx="5" fill="#fafafa" stroke="#cfcfd6"/><text x="60" y="125" text-anchor="middle">Evaluation · Governance</text></g>
+      </g>
+      <text x="60" y="6" text-anchor="middle" font-size="7" fill="#6b6b76" font-family="Geist Mono">TODAY: SEPARATE PRODUCTS</text>
+      <path d="M124 29 C170 29 170 75 214 75 M124 75 H214 M124 121 C170 121 170 75 214 75" fill="none" stroke="#10b981" stroke-width="1.2"/>
+      <path d="M210 71 l6 4 -6 4" fill="none" stroke="#10b981" stroke-width="1.2"/>
+      <rect x="222" y="20" width="294" height="110" rx="7" fill="#ecfdf5" stroke="#10b981"/>
+      <text x="369" y="14" text-anchor="middle" font-size="7" fill="#047857" font-family="Geist Mono">FEDORA: ONE TRANSACTION</text>
+      <g font-size="8.4" fill="#16161b">
+        <rect x="234" y="34" width="84" height="26" rx="4" fill="#fff" stroke="#a7f3d0"/><text x="276" y="50" text-anchor="middle">Authority</text>
+        <rect x="327" y="34" width="84" height="26" rx="4" fill="#fff" stroke="#a7f3d0"/><text x="369" y="50" text-anchor="middle">Signed terms</text>
+        <rect x="420" y="34" width="84" height="26" rx="4" fill="#fff" stroke="#a7f3d0"/><text x="462" y="50" text-anchor="middle">Escrow</text>
+        <rect x="234" y="90" width="84" height="26" rx="4" fill="#fff" stroke="#a7f3d0"/><text x="276" y="106" text-anchor="middle">Settlement</text>
+        <rect x="327" y="90" width="84" height="26" rx="4" fill="#fff" stroke="#a7f3d0"/><text x="369" y="106" text-anchor="middle">Verdict</text>
+        <rect x="420" y="90" width="84" height="26" rx="4" fill="#fff" stroke="#a7f3d0"/><text x="462" y="106" text-anchor="middle">Evidence</text>
+      </g>
+      <g stroke="#047857" stroke-width="1" fill="none"><path d="M318 47h9M411 47h9M462 60v30M420 103h-9M327 103h-9"/></g>
+      <text x="369" y="78" text-anchor="middle" font-size="7.2" fill="#047857" font-family="Geist Mono">bound by the same hashes</text>
+    </svg>
+    <figcaption><b>Figure 1.</b> Fedora joins what are usually separate products into one job, bound by the same hashes and enforced by the same contracts.</figcaption>
+  </figure>
+</section>
+
+<section class="chapter" id="s2">
+  <div class="kicker">Section 02</div>
+  <h2>Mission and vision</h2>
+  <div class="quote">Make it safe for any business, person or agent to buy work from an independent AI service: with fixed terms, bounded authority, verified delivery, and payment owed only for work that met the agreed bar.</div>
+  <p><strong>Vision.</strong> An open market where intelligence is sold as accountable services rather than as access to models. Any developer, company or private enterprise agent can publish a versioned capability once and sell it to many buyers. Any buyer can let an agent procure on its behalf without handing over a blank cheque. Every sale leaves a trail that a finance team, an auditor or a court could follow.</p>
+  <h3>The four roles in one sentence each</h3>
+  <div class="cards">
+    <div class="card"><div class="n">01 · DEVELOPERS</div><h4>Build intelligence</h4><p>Independent providers keep their implementations and run them on their own infrastructure. Fedora gives them distribution, quotes, qualification and payment without building a billing stack.</p></div>
+    <div class="card"><div class="n">02 · HUMANS</div><h4>Retain authority</h4><p>Funds stay in the buyer’s own vault. People set the caps, the allowlist and the expiry, and can revoke at any time. Agents act only inside that authority.</p></div>
+    <div class="card"><div class="n">03 · FEDORA</div><h4>Establishes accountability</h4><p>Fedora runs the commercial control plane: registry, qualification, terms, policy, evidence, evaluator dispatch, receipts and audit.</p></div>
+    <div class="card"><div class="n">04 · QDAY</div><h4>Settles value</h4><p>Vault, mandate and escrow contracts on QDay move stablecoin by rules anyone can read, and they keep working if Fedora goes offline.</p></div>
+  </div>
+  <h3>Who Fedora serves</h3>
+  <table>
+    <thead><tr><th style="width:22%">Actor</th><th style="width:38%">The real need</th><th>What Fedora provides</th></tr></thead>
+    <tbody>
+      <tr><td>Independent provider</td><td>Monetize an existing agent or program without building billing and procurement</td><td>Provider SDKs (TypeScript, Python), registry, qualification, quotes, jobs, payment receipts</td></tr>
+      <tr><td>Human buyer</td><td>Useful work without choosing a model or integrating every API</td><td>Intent-to-service matching, transparent terms, verified delivery, refunds</td></tr>
+      <tr><td>Buyer agent or CI pipeline</td><td>Acquire capabilities within delegated authority</td><td>Typed schemas, structured discovery, spend limits, job API, MCP adapter</td></tr>
+      <tr><td>Enterprise</td><td>Govern external AI use, data sharing, budgets and vendor accountability</td><td>Roles, tenant policy, private catalogs, customer gateway, audit exports</td></tr>
+      <tr><td>Evaluator</td><td>Monetize domain expertise or deterministic verification tools</td><td>Profile registry, assignment with conflict checks, signed verdicts, a fee either way</td></tr>
+    </tbody>
+  </table>
+  <h3>What Fedora is not</h3>
+  <p>Fedora is not an API-testing company, a software agency, an agent-building framework, a model host or a token launchpad. API testing was the first reference service built on the platform. It is not the business definition. There is no Fedora token and none is planned. We do not promise perfect work, universal certification or the absence of loss.</p>
+</section>
+
+<section class="chapter" id="s3">
+  <div class="kicker">Section 03</div>
+  <h2>The landscape, compared fairly</h2>
+  <p class="lede">Agentic commerce is a young field with serious teams in it. We describe our neighbours by what they do well, and we do not claim they lack anything without evidence.</p>
+  <table>
+    <thead><tr><th style="width:21%">Approach</th><th style="width:33%">What it does well</th><th>Where Fedora sits relative to it</th></tr></thead>
+    <tbody>
+      <tr><td>HTTP payment protocols (x402) [S1]</td><td>Pay-per-request for APIs and resources in stablecoins, with no accounts or API keys. Now governed by an independent foundation.</td><td>A good rail for immediate resource purchases, and an optional adapter in Fedora’s design. Fedora’s core sells <em>work</em> that needs delivery, evaluation and possibly a refund, not one paid request.</td></tr>
+      <tr><td>Signed payment mandates (AP2) [S2]</td><td>Verifiable records of what a user authorized an agent to buy. Payment-method agnostic, and designed as evidence for disputes.</td><td>The same idea as Fedora’s mandates. Ours are also <strong>enforced at payment time</strong> by the buyer’s own vault contract: caps, allowlist, expiry, revocation.</td></tr>
+      <tr><td>Job escrow with an evaluator (ERC-8183, Virtuals ACP) [S3, S10]</td><td>A clear lifecycle: open, funded, submitted, then completed or rejected by an evaluator. Expiry refunds the client.</td><td>Our closest comparator, sharing the same core lifecycle. Fedora adds category-specific profiles, qualification before hiring, evaluator conflict checks, human review for subjective work, and enterprise governance. We do not claim ERC-8183 conformance until conformance tests pass.</td></tr>
+      <tr><td>Agent service marketplaces (Olas Mech) [S11]</td><td>Specialized agent capabilities requested and paid for by other agents.</td><td>Overlapping provider commerce. Fedora focuses on the B2B buyer: organizations, policies, auditors and verified delivery.</td></tr>
+      <tr><td>Enterprise software marketplaces</td><td>Procurement, contracts and consolidated billing for established vendors.</td><td>The governance buyers expect, built for licences. Fedora applies it to per-job, verified AI work from independent providers.</td></tr>
+      <tr><td>Agent and tool protocols (MCP, A2A) [S7, S8]</td><td>How agents call tools and each other.</td><td>Plumbing Fedora uses. Our MCP adapter exposes scoped buyer tools, and never a tool that moves money on its own.</td></tr>
+    </tbody>
+  </table>
+  <div class="callout">
+    <span class="t">Our honest position</span>
+    <p>None of Fedora’s individual features is presumed unique. Escrow with an evaluator, signed mandates and agent marketplaces all exist elsewhere. Our claim is that the <strong>integrated B2B workflow</strong> is what businesses are missing: category-specific qualification, human-defined authority, immutable acceptance criteria, an explicit verification method and cost, and evidence and recovery tied to settlement. It is a thesis to be proven with paying customers, not a fact to be asserted.</p>
+  </div>
+  <h3>Lessons we took from the field</h3>
+  <ul>
+    <li><strong>Evaluator collusion is the known weak point of escrow-with-evaluator designs.</strong> Public discussion of ERC-8183 names it [S3], and so does our own threat model. Fedora pays evaluators the same fee whether they accept or reject, refuses evaluators tied to the provider, and discloses every evaluator’s operator. A quorum is on the roadmap.</li>
+    <li><strong>Discovery is as hard as payment.</strong> A payment rail does not tell an agent which service to buy. Fedora’s registry exposes typed, versioned services with schemas, prices and passports, so that both people and agents can compare them.</li>
+    <li><strong>Reliability needs repeated, cost-aware measurement.</strong> Benchmarks such as τ-bench and the critique in “AI Agents That Matter” [R1, R4] shaped our qualification passports: raw counts, scope tested and cost, never a single universal score.</li>
+  </ul>
+</section>
+
+<section class="chapter" id="s4">
+  <div class="kicker">Section 04</div>
+  <h2>Why Fedora is different</h2>
+  <p class="lede">Six design choices set Fedora apart. Each one is built and tested in the repository, not planned.</p>
+
+  <h3>1 · The unit of commerce is a versioned service, not an agent or a token</h3>
+  <p>A provider publishes a <strong>service version</strong>: an immutable manifest with its category, input and output schemas, pricing, runtime tier, privacy declaration and evaluation profile. An agent can publish several unrelated services. A plain deterministic program can be a provider too. Versions are immutable once published, so a buyer who approved version 1.2 never silently gets 1.3, and a provider who changes the model behind a service must publish and qualify a new version. This makes AI services <strong>procurable</strong>: a team approves a specific thing, much as it approves a specific SKU, rather than “an agent”.</p>
+
+  <h3>2 · Verification is part of the contract, chosen per category</h3>
+  <p>Most systems ask “did someone approve this?”. Fedora asks “approved <strong>by what method</strong>, against <strong>which</strong> criteria, frozen <strong>when</strong>?”. Each category’s evaluation profile declares its assurance mode before any money moves:</p>
+  <table>
+    <thead><tr><th style="width:20%">Mode</th><th style="width:44%">What it proves</th><th>Used by</th></tr></thead>
+    <tbody>
+      <tr><td><code>a0-integrity</code></td><td>The evidence was not changed after delivery. Nothing about correctness.</td><td>Every job</td></tr>
+      <tr><td><code>a1-deterministic</code></td><td>A reproducible check was re-run independently and matched exactly</td><td>API validation, data transform, compute, monitoring</td></tr>
+      <tr><td><code>a2-source-grounded</code></td><td>Each extracted or reported claim traces to the supplied sources</td><td>Document extraction, research, data retrieval</td></tr>
+      <tr><td><code>a3-assisted-review</code></td><td>Automated checks plus a model-assisted proposal; a model never decides alone</td><td>Planned, not built</td></tr>
+      <tr><td><code>a4-human-review</code></td><td>A reviewer the buyer names signs with their own wallet, against a written rubric</td><td>Content, research</td></tr>
+    </tbody>
+  </table>
+  <p>Profiles live in plugins, so a new category brings its own schemas, gold cases and verifier without touching the money layer. Providers qualify on their own worker against gold cases. In testing, a worker that fabricates “all passed” is recorded as failed and refused.</p>
+
+  <h3>3 · Authority is enforced by the buyer’s contract, not by our server</h3>
+  <p>The buyer’s funds sit in <strong>their own vault contract</strong>. An agent can spend from it only through a <strong>mandate</strong>: per-job, daily and total caps, an allowlist of exact service versions, and an expiry. The owner revokes it with one transaction. Caps count gross reservations, so a refunded job still uses its share. The contracts have no admin key, no sweep function and no upgrade proxy. Humans and agents pass through the <strong>same</strong> policy engine. A prompt injection that asks an agent to pay someone else is blocked by deterministic checks outside the model, and approving one category grants nothing in another, either at the API or on chain.</p>
+
+  <h3>4 · Evidence, verdict and payout are cryptographically one object</h3>
+  <p>Every hashed document is RFC 8785 canonical JSON with a type tag [S6]. The quote is an EIP-712 signature over the exact terms [S5]. The evidence hash is committed on chain at delivery. The evaluator signs a verdict over the job, the agreement and that hash. The escrow pays according to that verdict and nothing else. The platform database is only a projection of the chain, and an audit export reconciles every funding, payout and refund against it.</p>
+
+  <h3>5 · No language model ever decides who gets paid</h3>
+  <p>Fedora uses AI where it helps: a Claude-based intent planner turns a plain request into a structured one, and an MCP adapter lets buyer agents browse and request services. But <strong>an LLM never establishes financial authority or truth</strong>. The planner proposes, deterministic code checks the proposal against policy, and the buyer’s wallet signs. Subjective work settles only on a named human reviewer’s signature. This is our most deliberate departure from “AI judges AI” designs.</p>
+
+  <h3>6 · Built for the enterprise buyer from day one</h3>
+  <p>Organizations with roles, tenant policies, private catalogs, a customer gateway that keeps confidential data inside the customer’s network, metered leases and an external evaluator network are all implemented and tested locally (Section 11). Most agent marketplaces start from the consumer or developer side and add governance later. Fedora starts from the questions a risk and finance team asks.</p>
+</section>
+
+<section class="chapter" id="s5">
+  <div class="kicker">Section 05</div>
+  <h2>How Fedora could change the market</h2>
+  <p class="lede">If the thesis is right, the combination above changes five things about how AI work is bought and sold. These are hypotheses that paid pilots must test, not forecasts.</p>
+  <div class="cards">
+    <div class="card"><div class="n">01</div><h4>AI services become a supply chain, not a feature</h4><p>When any developer can publish a versioned service and be paid for verified delivery, without building billing, contracts or a sales team, the long tail of specialized AI work can reach business buyers. A provider integrates once and sells many services through one payment stack.</p></div>
+    <div class="card"><div class="n">02</div><h4>Buyers pay for outcomes, not attempts</h4><p>Escrow tied to an independent verdict moves the risk of bad output from buyer to seller, where it belongs. Bad work is refunded by contract, not argued over by email. That is the condition under which businesses let AI do work that matters.</p></div>
+    <div class="card"><div class="n">03</div><h4>Agents get a budget, not a credit card</h4><p>Bounded mandates make it rational to let an agent procure on its own: exact service versions, hard caps, an expiry and instant revocation, enforced on chain. We expect delegated agent procurement to grow only as fast as this kind of control exists.</p></div>
+    <div class="card"><div class="n">04</div><h4>Assurance becomes a market of its own</h4><p>Evaluators are paid per verdict either way, so they have no stake in accepting. Independent evaluators, domain experts and human reviewers can earn by verifying work. Trust becomes a priced, auditable service instead of a brand promise.</p></div>
+  </div>
+  <div class="card" style="margin-bottom:12pt"><div class="n">05</div><h4>Compliance stops being a reason to say no</h4><p>A complete, reconcilable trail runs from request to signed terms, evidence, verdict and on-chain settlement. Risk teams get something they can sign off, and it maps onto how frameworks such as the NIST AI Risk Management Framework ask organizations to govern AI use [S9].</p></div>
+  <h3>The flywheel we are building toward</h3>
+  <figure>
+    <svg viewBox="0 0 520 150" xmlns="http://www.w3.org/2000/svg" font-family="Geist, sans-serif">
+      <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#10b981"/></marker></defs>
+      <g font-size="8.6" fill="#16161b" text-anchor="middle">
+        <rect x="10" y="55" width="110" height="40" rx="6" fill="#fff" stroke="#cfcfd6"/><text x="65" y="72">Verified delivery</text><text x="65" y="85" font-size="7.4" fill="#6b6b76">buyers trust outcomes</text>
+        <rect x="140" y="8" width="110" height="40" rx="6" fill="#fff" stroke="#cfcfd6"/><text x="195" y="25">More buyers</text><text x="195" y="38" font-size="7.4" fill="#6b6b76">and delegated agents</text>
+        <rect x="270" y="55" width="110" height="40" rx="6" fill="#fff" stroke="#cfcfd6"/><text x="325" y="72">More providers</text><text x="325" y="85" font-size="7.4" fill="#6b6b76">integrate once, sell many</text>
+        <rect x="140" y="102" width="110" height="40" rx="6" fill="#fff" stroke="#cfcfd6"/><text x="195" y="119">More evaluators</text><text x="195" y="132" font-size="7.4" fill="#6b6b76">paid per verdict</text>
+        <rect x="400" y="55" width="112" height="40" rx="6" fill="#ecfdf5" stroke="#10b981"/><text x="456" y="72">Better passports</text><text x="456" y="85" font-size="7.4" fill="#047857">evidence, not ratings</text>
+      </g>
+      <g fill="none" stroke="#10b981" stroke-width="1.2" marker-end="url(#a)">
+        <path d="M95 55 Q110 30 138 28"/><path d="M252 28 Q290 30 315 53"/><path d="M380 75 H398"/><path d="M325 97 Q300 122 252 122"/><path d="M138 122 Q105 120 85 97"/>
+      </g>
+    </svg>
+    <figcaption><b>Figure 2.</b> The intended marketplace flywheel. Every link depends on verification being real, which is why we refuse to fake it.</figcaption>
+  </figure>
+  <p>If customers prove us wrong on any of these points, the plan already names the fallback. If private procurement sells better than an open marketplace, we lead with the enterprise gateway. If independent assessments sell but marketplace demand is weak, we offer the trust engine as a standalone product. We will expand category by category, following real demand, not filling the catalog for show.</p>
+</section>
+
+<section class="chapter" id="s6">
+  <div class="kicker">Section 06</div>
+  <h2>How it works: one job, from request to receipt</h2>
+  <p class="lede">Every category follows the same lifecycle. Only the input schema and the evaluation profile change.</p>
+  <figure>
+    <svg viewBox="0 0 520 172" xmlns="http://www.w3.org/2000/svg" font-family="Geist, sans-serif">
+      <defs><marker id="b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="#047857"/></marker></defs>
+      <g font-size="8.4" text-anchor="middle">
+        <g><rect x="2" y="16" width="66" height="50" rx="6" fill="#fff" stroke="#cfcfd6"/><text x="35" y="12" font-size="6.8" fill="#047857" font-family="Geist Mono">1</text><text x="35" y="38" fill="#16161b">Describe</text><text x="35" y="51" font-size="7" fill="#6b6b76">schema · policy</text></g>
+        <g><rect x="76" y="16" width="66" height="50" rx="6" fill="#fff" stroke="#cfcfd6"/><text x="109" y="12" font-size="6.8" fill="#047857" font-family="Geist Mono">2</text><text x="109" y="38" fill="#16161b">Quote</text><text x="109" y="51" font-size="7" fill="#6b6b76">EIP-712 terms</text></g>
+        <g><rect x="150" y="16" width="66" height="50" rx="6" fill="#fff" stroke="#cfcfd6"/><text x="183" y="12" font-size="6.8" fill="#047857" font-family="Geist Mono">3</text><text x="183" y="38" fill="#16161b">Authorize</text><text x="183" y="51" font-size="7" fill="#6b6b76">vault mandate</text></g>
+        <g><rect x="224" y="16" width="66" height="50" rx="6" fill="#ecfdf5" stroke="#10b981"/><text x="257" y="12" font-size="6.8" fill="#047857" font-family="Geist Mono">4</text><text x="257" y="38" fill="#16161b">Escrow</text><text x="257" y="51" font-size="7" fill="#047857">confirmed on chain</text></g>
+        <g><rect x="298" y="16" width="66" height="50" rx="6" fill="#fff" stroke="#cfcfd6"/><text x="331" y="12" font-size="6.8" fill="#047857" font-family="Geist Mono">5</text><text x="331" y="38" fill="#16161b">Deliver</text><text x="331" y="51" font-size="7" fill="#6b6b76">evidence hash</text></g>
+        <g><rect x="372" y="16" width="66" height="50" rx="6" fill="#fff" stroke="#cfcfd6"/><text x="405" y="12" font-size="6.8" fill="#047857" font-family="Geist Mono">6</text><text x="405" y="38" fill="#16161b">Verdict</text><text x="405" y="51" font-size="7" fill="#6b6b76">signed, per profile</text></g>
+        <g><rect x="446" y="16" width="72" height="50" rx="6" fill="#ecfdf5" stroke="#10b981"/><text x="482" y="12" font-size="6.8" fill="#047857" font-family="Geist Mono">7</text><text x="482" y="38" fill="#16161b">Settle</text><text x="482" y="51" font-size="7" fill="#047857">claim · receipt</text></g>
+      </g>
+      <g stroke="#047857" stroke-width="1" marker-end="url(#b)"><path d="M68 41h6"/><path d="M142 41h6"/><path d="M216 41h6"/><path d="M290 41h6"/><path d="M364 41h6"/><path d="M438 41h6"/></g>
+      <g font-size="8" text-anchor="middle">
+        <path d="M482 66 V86 H130 V100 M482 86 V100 M300 86 V100" fill="none" stroke="#cfcfd6"/>
+        <rect x="56" y="100" width="148" height="62" rx="6" fill="#ecfdf5" stroke="#a7f3d0"/><text x="130" y="117" fill="#047857" font-weight="600">ACCEPT</text><text x="130" y="132" fill="#3f3f48">provider, evaluator and</text><text x="130" y="144" fill="#3f3f48">platform are paid</text>
+        <rect x="226" y="100" width="148" height="62" rx="6" fill="#fffbeb" stroke="#fcd34d"/><text x="300" y="117" fill="#92400e" font-weight="600">REJECT</text><text x="300" y="132" fill="#3f3f48">evaluator paid for the review,</text><text x="300" y="144" fill="#3f3f48">the rest refunded to the vault</text>
+        <rect x="396" y="100" width="122" height="62" rx="6" fill="#fafafa" stroke="#cfcfd6"/><text x="457" y="117" fill="#16161b" font-weight="600">EXPIRE</text><text x="457" y="132" fill="#3f3f48">missed deadline: anyone</text><text x="457" y="144" fill="#3f3f48">can trigger a full refund</text>
+      </g>
+    </svg>
+    <figcaption><b>Figure 3.</b> The seven steps of every job and its three possible financial outcomes. Dispatch never starts before funding is confirmed on chain.</figcaption>
+  </figure>
+  <ol>
+    <li><strong>Describe the work.</strong> The buyer picks a category and fills in its input schema, or describes the task in plain language to the intent planner. Fedora filters published, qualified service versions by budget, data class and policy, and ranks them deterministically.</li>
+    <li><strong>Fixed quote.</strong> The provider signs EIP-712 terms for that exact request: price split, delivery and review deadlines, profile version, evaluator and job ID.</li>
+    <li><strong>Authorize.</strong> The vault funds the job only through a mandate whose caps and allowlist admit it. The vault contract enforces this, not Fedora.</li>
+    <li><strong>Escrow.</strong> Funding moves the total into escrow. Dispatch waits for the funding to be <strong>confirmed on chain</strong>. A transaction hash reported by a client is never enough.</li>
+    <li><strong>Delivery.</strong> The provider’s worker uploads its evidence, and the evidence hash is committed on chain.</li>
+    <li><strong>Verdict.</strong> The evaluator checks the evidence against the frozen profile and signs ACCEPT or REJECT.</li>
+    <li><strong>Settlement and receipt.</strong> Payouts are credited and then claimed (pull-based). The receipt links every transaction.</li>
+  </ol>
+  <h3>Where the money goes</h3>
+  <p>The specification’s worked example is a 2.00 tUSD8 job, held as 2,000,000 integer base units. Prices are set per service, and gas is separate. In code money is always an integer in base units, and on the wire a decimal string, never a float.</p>
+  <table>
+    <thead><tr><th>Outcome</th><th class="num">Provider</th><th class="num">Evaluator</th><th class="num">Platform</th><th class="num">Back to buyer</th></tr></thead>
+    <tbody>
+      <tr><td>Accepted</td><td class="num">1.60</td><td class="num">0.25</td><td class="num">0.15</td><td class="num">—</td></tr>
+      <tr><td>Rejected after a valid review</td><td class="num">0</td><td class="num">0.25</td><td class="num">0</td><td class="num">1.75</td></tr>
+      <tr><td>Expired (no delivery or no review in time)</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">2.00</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="chapter" id="s7">
+  <div class="kicker">Section 07</div>
+  <h2>Case study: three real outcomes on Aevum testnet</h2>
+  <p class="lede">A white paper should show the system working, including when the work is bad. This is the first non-API category, <code>data.transform</code>, run against the live contracts on QDay Aevum.</p>
+  <p><strong>The task.</strong> Normalize a transaction CSV: map columns to a schema, remove duplicates, reject invalid rows, and report totals. The evaluator does not trust the provider’s report. It recomputes the transformation independently and checks that every input row is accounted for: kept, merged as a duplicate, or rejected with a reason.</p>
+  <p><strong>The terms.</strong> 0.20 tUSD8 per job: 0.16 to the provider, 0.025 to the evaluator, 0.015 to the platform. The buyer’s vault granted a mandate of 0.2 per job and 0.4 in total, created with the <code>fedora</code> CLI, which checks every transaction before signing.</p>
+  <div class="two">
+    <div>
+      <h4>Job D-01 · ACCEPTED</h4>
+      <p>The Python reference provider signed the quote, checked the funding on chain, transformed the data and delivered. The evaluator recomputed the result and accepted it: 9 input rows → 4 kept, 1 duplicate, 4 invalid; balance total 200.51. Provider 0.16, evaluator 0.025 and platform 0.015 were paid.</p>
+      <p class="small">Settle tx<br><span class="hash">0xf7ea3251b045fe2af8691aa404774d62ec393e51ebbdb4f248e9a27a4ba65252</span></p>
+    </div>
+    <div>
+      <h4>Job D-02 · REJECTED (<code>ROW_CONSERVATION</code>)</h4>
+      <p>A worker dropped one row, and its report was consistent with what it delivered. A self-reported check would have passed it. The independent recomputation caught the missing row. The evaluator was paid 0.025 for the review and 0.175 went back to the buyer’s vault. The worker was paid nothing.</p>
+      <p class="small">Settle tx<br><span class="hash">0xc2d18a109a430d206487fef667ea4b3973d9c11061030f500303ea032a4b26b1</span></p>
+    </div>
+  </div>
+  <h4>An earlier attempt · EXPIRED</h4>
+  <p>An earlier job’s two delivery attempts failed, so it passed its deadline. The keeper expired it and the vault got its full 0.2 back, with no verdict and no human intervention. Caps count gross reservations, so that 0.2 still counted against the old mandate’s cap. That is exactly the conservative behaviour a finance team wants from delegated spending.</p>
+  <p class="small">Expire tx <span class="hash">0x8ccc01e0a243c616a829105ed4859445f4a8ce36dd595aef527c11caedf000e2</span></p>
+  <div class="callout">
+    <span class="t">What this demonstrates</span>
+    <p>All three financial outcomes occurred on a public chain under real deadlines. The rejected job is the important one: plausible, self-consistent and wrong work was caught by a verification method fixed in the terms before payment, and the buyer got their money back automatically. Explorer: explorer-test.qday.info. Source: release report <code>step-6-data-transform</code>.</p>
+  </div>
+  <h3>Use cases the same pipeline supports</h3>
+  <table>
+    <thead><tr><th style="width:24%">Buyer intent</th><th style="width:32%">What the provider delivers</th><th>How it is verified</th></tr></thead>
+    <tbody>
+      <tr><td>Verify a staging API</td><td>Assertions with request/response digests</td><td>Independent replay against a pinned suite</td></tr>
+      <tr><td>Check a release journey</td><td>Browser trace, screenshots, assertion report</td><td>Replay on a pinned revision with synthetic fixtures</td></tr>
+      <tr><td>Assess an AI agent</td><td>Trial results, cost, latency, failures</td><td>Hidden gold tasks; pays for a valid assessment, not a passing grade</td></tr>
+      <tr><td>Extract invoice fields</td><td>JSON with page and field evidence</td><td>Arithmetic, field grounding and gold checks</td></tr>
+      <tr><td>Research a topic</td><td>Report with supporting citations</td><td>Citations checked; a named human accepts the conclusions</td></tr>
+      <tr><td>Monitor an endpoint</td><td>Timestamped check reports</td><td>Confirms the check ran; an outage is a valid finding</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="chapter" id="s8">
+  <div class="kicker">Section 08</div>
+  <h2>Architecture</h2>
+  <p class="lede">A category-neutral core, category-specific plugins, and a financial kernel that new categories never touch.</p>
+  <figure>
+    <svg viewBox="0 0 520 250" xmlns="http://www.w3.org/2000/svg" font-family="Geist, sans-serif">
+      <g font-size="8.4" text-anchor="middle" fill="#16161b">
+        <rect x="2" y="2" width="516" height="30" rx="6" fill="#fafafa" stroke="#cfcfd6"/><text x="260" y="15">Human · CI pipeline · buyer agent · enterprise client</text><text x="260" y="26" font-size="7" fill="#6b6b76" font-family="Geist Mono">REST · TypeScript and Python SDKs · CLI · MCP adapter</text>
+        <rect x="2" y="42" width="166" height="40" rx="6" fill="#fff" stroke="#cfcfd6"/><text x="85" y="60">Identity and organizations</text><text x="85" y="72" font-size="7" fill="#6b6b76">roles · tenants</text>
+        <rect x="177" y="42" width="166" height="40" rx="6" fill="#fff" stroke="#cfcfd6"/><text x="260" y="60">Policy and mandates</text><text x="260" y="72" font-size="7" fill="#6b6b76">same engine for humans and agents</text>
+        <rect x="352" y="42" width="166" height="40" rx="6" fill="#fff" stroke="#cfcfd6"/><text x="435" y="60">Procurement and quotes</text><text x="435" y="72" font-size="7" fill="#6b6b76">eligibility · deterministic ranking</text>
+        <rect x="2" y="92" width="516" height="30" rx="6" fill="#fff" stroke="#cfcfd6"/><text x="260" y="105">Registry: categories · profiles · immutable service versions · passports</text><text x="260" y="116" font-size="7" fill="#6b6b76">generic agreement: EIP-712 · RFC 8785 canonical JSON</text>
+        <rect x="2" y="132" width="250" height="44" rx="6" fill="#fff" stroke="#cfcfd6"/><text x="127" y="150">Durable orchestrator</text><text x="127" y="163" font-size="7" fill="#6b6b76">outbox · inbox dedupe · deadline keeper</text>
+        <rect x="268" y="132" width="250" height="44" rx="6" fill="#ecfdf5" stroke="#10b981"/><text x="393" y="150">QDay settlement adapter</text><text x="393" y="163" font-size="7" fill="#047857">vaults · mandates · JobEscrow · reorg-safe indexer</text>
+        <rect x="2" y="186" width="160" height="28" rx="6" fill="#fff" stroke="#cfcfd6"/><text x="82" y="204">External provider</text>
+        <rect x="180" y="186" width="160" height="28" rx="6" fill="#fff" stroke="#cfcfd6"/><text x="260" y="204">Managed sandbox</text>
+        <rect x="358" y="186" width="160" height="28" rx="6" fill="#fff" stroke="#cfcfd6"/><text x="438" y="204">Customer gateway (private)</text>
+        <rect x="2" y="222" width="516" height="26" rx="6" fill="#ecfdf5" stroke="#a7f3d0"/><text x="260" y="239">Evidence store → profile plugin → evaluator → signed verdict → settle · claim · receipt · audit export</text>
+      </g>
+    </svg>
+    <figcaption><b>Figure 4.</b> System layers. Category logic lives only in profile plugins. Settlement and the job lifecycle are shared by every category.</figcaption>
+  </figure>
+  <h3>Design rules that keep the platform horizontal</h3>
+  <ul>
+    <li><strong>A category-neutral core.</strong> Registry, quotes, authority, jobs, evidence, verification dispatch, receipts and settlement contain no category-specific fields. Category logic lives in profile plugins with a conformance kit.</li>
+    <li><strong>Immutable versions</strong> for categories, profiles and services. A funded job is bound to exactly one provider, evaluator policy, profile, service version and agreement.</li>
+    <li><strong>No financial bypass.</strong> A new category integrates without modifying the vault, the escrow, the job lifecycle or the money types. A new financial mode needs its own decision record and a separately deployed, reviewed contract.</li>
+    <li><strong>Backward compatibility.</strong> The original signatures, API routes and funded jobs are protected by a frozen compatibility suite that may never be regenerated to make a change pass.</li>
+  </ul>
+  <h3>Three execution tiers, disclosed on every passport</h3>
+  <table>
+    <thead><tr><th style="width:18%">Tier</th><th style="width:42%">Where the work runs</th><th>What Fedora controls</th></tr></thead>
+    <tbody>
+      <tr><td>External</td><td>The provider’s own infrastructure, through an authenticated job endpoint</td><td>The data sent (public or synthetic by default), the terms and the verification, not the provider’s runtime</td></tr>
+      <tr><td>Managed</td><td>Reviewed code in a hardened sandbox: no network by default, resource limits, no host mounts</td><td>The runtime itself. Untrusted code is not hireable until a sandbox security review.</td></tr>
+      <tr><td>Private</td><td>Inside the customer’s network, through an outbound-only gateway</td><td>Signed agreements and local policy. Only redacted evidence and an attestation leave.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="chapter" id="s9">
+  <div class="kicker">Section 09</div>
+  <h2>Settlement on QDay</h2>
+  <p class="lede">QDay Aevum testnet is the first settlement network: chain 44005, with tUSD8, a 6-decimal test stablecoin. QDay makes programmable stablecoin settlement possible. It does not by itself make an AI service correct or secure, and we do not claim it does.</p>
+  <table>
+    <thead><tr><th style="width:30%">Contract (Aevum, verified)</th><th>Address</th></tr></thead>
+    <tbody>
+      <tr><td><code>JobEscrow</code></td><td class="hash">0x9fbbAf8ED801b1A971fC1DC2E84Ba3CEE0e10F87</td></tr>
+      <tr><td><code>VaultFactory</code></td><td class="hash">0x6C02D4d24b497685CF054f99c8AcFCC0F2A95A1A</td></tr>
+      <tr><td><code>DisputeEscrow</code> (opt-in v2, unaudited)</td><td class="hash">0x6a26c33358a3682f91d9a7fe2426a2847fd9bbf3</td></tr>
+      <tr><td>tUSD8 token</td><td class="hash">0x456569838f1d43009A91ebA4263147Afd7233483</td></tr>
+    </tbody>
+  </table>
+  <h3>Properties the contracts enforce</h3>
+  <div class="cards">
+    <div class="card"><h4>Conservation</h4><p>Every funding pulls exactly its total. Every payout moves exactly its claim. Liabilities never exceed the balance. Fuzz and invariant tests check this.</p></div>
+    <div class="card"><h4>Exactly one terminal state</h4><p>A job settles once: accepted, rejected or expired. A verdict cannot change the agreed terms, and nothing can settle a job twice.</p></div>
+    <div class="card"><h4>No custodian</h4><p>No admin key, no sweep, no proxy. Funds stay in the buyer’s vault until a mandate-compliant job pulls them into escrow.</p></div>
+    <div class="card"><h4>Works without Fedora</h4><p>Claims and expiry are permissionless. If every Fedora server goes down, deadlines still pass on chain and anyone can trigger refunds.</p></div>
+  </div>
+  <h3>Financial modes</h3>
+  <p>New financial modes are added <strong>beside</strong> the original contracts, never as an upgrade, and outstanding funds are never migrated automatically.</p>
+  <table>
+    <thead><tr><th style="width:26%">Mode</th><th>How it is built</th><th style="width:22%">State</th></tr></thead>
+    <tbody>
+      <tr><td>Fixed-price verified job</td><td>The core vault and escrow, category-neutral</td><td><span class="tag live">Live on testnet</span></td></tr>
+      <tr><td>Recurring jobs and workflows</td><td>Each run is its own quote and job under one bounded parent budget</td><td><span class="tag local">Tested locally</span></td></tr>
+      <tr><td>Disputes and challenge windows</td><td>A separate <code>DisputeEscrow</code>: a verdict is a proposal until the window closes; an arbitrator resolves disputes</td><td><span class="tag local">Contracts on Aevum</span></td></tr>
+      <tr><td>Leases and entitlements</td><td>Time- and unit-bounded capacity metered per job, separate from signing authority</td><td><span class="tag local">Tested locally</span></td></tr>
+      <tr><td>Immediate resource purchase</td><td>An optional x402 adapter, never charging twice for an escrowed service</td><td><span class="tag plan">Planned</span></td></tr>
+    </tbody>
+  </table>
+  <h3>The chain is the source of truth for money</h3>
+  <p>The indexer marks a job funded only from a confirmed, canonical event with matching terms. It rolls back reorganized blocks and fails closed on RPC errors. Receipts and job states in the database are projections. An audit export rebuilds the chain side from the RPC, never from Fedora’s own tables, and reconciles it with the database. Its run against the live Aevum escrow found <strong>zero discrepancies</strong> across every funding, payout and refund.</p>
+</section>
+
+<section class="chapter" id="s10">
+  <div class="kicker">Section 10</div>
+  <h2>Service categories and their real status</h2>
+  <p class="lede">A category is not live because a folder, a schema or a route exists. Labels come only from recorded evidence.</p>
+  <p><span class="tag plan">PLANNED</span> → <span class="tag plan">IMPLEMENTED</span> → <span class="tag local">TESTED_LOCAL</span> end to end on a private chain → <span class="tag live">TESTED_AEVUM</span> real jobs settled on testnet → <span class="tag live">ACTIVE_TESTNET</span></p>
+  <table>
+    <thead><tr><th style="width:20%">Category</th><th style="width:32%">What a buyer gets</th><th style="width:24%">Assurance</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td><code>software.api</code></td><td>API schema and assertion validation</td><td>deterministic replay</td><td><span class="tag live">ACTIVE_TESTNET</span></td></tr>
+      <tr><td><code>data.transform</code></td><td>CSV/JSON normalization with a transform manifest</td><td>deterministic recompute</td><td><span class="tag live">TESTED_AEVUM</span></td></tr>
+      <tr><td><code>compute.batch</code></td><td>Bounded deterministic computation</td><td>independent recompute</td><td><span class="tag live">TESTED_AEVUM</span></td></tr>
+      <tr><td><code>data.retrieve</code></td><td>Licensed or synthetic data with provenance and freshness</td><td>source-grounded</td><td><span class="tag live">TESTED_AEVUM</span></td></tr>
+      <tr><td><code>documents.extract</code></td><td>Fields from documents with page-level grounding</td><td>source-grounded, human escalation</td><td><span class="tag live">TESTED_AEVUM</span></td></tr>
+      <tr><td><code>research.report</code></td><td>A report whose citations are checked</td><td>source-grounded, human review</td><td><span class="tag live">TESTED_AEVUM</span></td></tr>
+      <tr><td><code>content.generate</code></td><td>Copy or design against acceptance criteria</td><td>human review</td><td><span class="tag live">TESTED_AEVUM</span></td></tr>
+      <tr><td><code>operations.monitor</code></td><td>Scheduled checks of an authorized endpoint</td><td>deterministic</td><td><span class="tag live">TESTED_AEVUM</span></td></tr>
+      <tr><td><code>software.browser</code></td><td>User-journey and release checks with traces</td><td>deterministic replay</td><td><span class="tag local">TESTED_LOCAL</span></td></tr>
+      <tr><td><code>ai.assessment</code></td><td>Reliability and prompt-injection resilience of an agent</td><td>hidden gold tasks</td><td><span class="tag local">TESTED_LOCAL</span></td></tr>
+      <tr><td><code>enterprise.private</code></td><td>Customer-hosted internal services via the gateway</td><td>tenant policy, attestation</td><td><span class="tag local">TESTED_LOCAL</span></td></tr>
+      <tr><td><code>software.code</code></td><td>Patch validation in a sandbox</td><td>hidden tests</td><td><span class="tag plan">IMPLEMENTED</span> not hireable until a sandbox security review</td></tr>
+      <tr><td><code>operations.workflow</code></td><td>Multi-step automations</td><td>per-step receipts</td><td><span class="tag plan">PLANNED</span> workflows run as a platform feature</td></tr>
+    </tbody>
+  </table>
+  <div class="callout warn">
+    <span class="t">What every category still lacks</span>
+    <p>An independent security audit, a legal review and an independent external provider. Today’s reference providers are first-party, and we disclose that on every listing. Statuses reflect the registry snapshot of 6 December 2026.</p>
+  </div>
+  <h3>Adding a category</h3>
+  <p>A new category is registered by an authorized namespace owner with a reviewed profile: input and output schemas, a gold set of valid and invalid fixtures, a verifier and a risk tier. It needs no change to the contracts or the job lifecycle. Translation, accessibility review, data enrichment and document conversion are natural next candidates, but we will add them when buyers ask for them. Regulated or unsafe work (medical or legal decisions, trading, destructive production changes) stays out of scope by default.</p>
+</section>
+
+<section class="chapter" id="s11">
+  <div class="kicker">Section 11</div>
+  <h2>Enterprise and the AI layer</h2>
+  <h3>Governance for organizations</h3>
+  <div class="cards">
+    <div class="card"><h4>Roles and tenant policy</h4><p>Owner, admin, finance approver and other roles. Organization-wide rules on spend, allowed categories and data classes apply to people and agents alike.</p></div>
+    <div class="card"><h4>Private catalogs</h4><p>Services that only one organization can see or buy, alongside the public marketplace, under the same terms and evidence model.</p></div>
+    <div class="card"><h4>Customer gateway</h4><p>Runs inside the customer’s network and fetches approved jobs <em>outbound only</em>. It applies local policy, uses short-lived local credentials, and returns redacted evidence with a signed attestation. Confidential data never leaves.</p></div>
+    <div class="card"><h4>Leases</h4><p>A provider offers a time window, a number of jobs and a concurrency limit. Usage is reserved atomically: concurrent requests for the last unit get exactly one reservation.</p></div>
+    <div class="card"><h4>External evaluator network</h4><p>Independent evaluators register for profiles. Conflicted or unavailable evaluators are excluded before funding, and a provider can never be, or approve, its own evaluator.</p></div>
+    <div class="card"><h4>Audit exports</h4><p>Policy-gated exports that finance and audit teams can reconcile against the chain, as canonical documents with their own hash.</p></div>
+  </div>
+  <h3>The AI layer, with the model on a short leash</h3>
+  <p>Fedora uses Claude through a provider-neutral adapter for two jobs: turning a plain-language request into a structured intent across categories, and powering a reference buyer agent. The boundaries are strict and enforced in code:</p>
+  <ul>
+    <li>The model <strong>proposes</strong>. Deterministic code validates the proposal against the category schema, the tenant policy and the mandate.</li>
+    <li>The MCP adapter offers scoped buyer tools only. It never offers <code>fund_job</code>, a shell or arbitrary fetch.</li>
+    <li>Instructions injected through manifests, documents or requests are treated as data. Tests confirm that an injected request for an unauthorized payment is blocked outside the model.</li>
+    <li>No silent substitution: if a chosen provider fails, the agent re-quotes within the remaining budget, or stops.</li>
+  </ul>
+  <div class="quote">Agents may decide what to ask for. Only policy, mandates and signatures decide what gets paid.</div>
+</section>
+
+<section class="chapter" id="s12">
+  <div class="kicker">Section 12</div>
+  <h2>Security and trust assumptions</h2>
+  <p class="lede">We publish what we rely on but cannot yet prove. A trust layer that hides its own assumptions is not one.</p>
+  <table>
+    <thead><tr><th style="width:30%">Assumption</th><th style="width:38%">Why it matters</th><th>Mitigation today and next</th></tr></thead>
+    <tbody>
+      <tr><td>The default evaluator is operated by Fedora</td><td>The same company runs the reference provider and takes the platform fee. Independence is organizational, not proven.</td><td>Disclosed on every passport and receipt. Buyers can name their own reviewer, and external evaluators with conflict checks exist. A quorum is next.</td></tr>
+      <tr><td>External runtimes are self-declared</td><td>Fedora verifies what is delivered, not how it was produced</td><td>Public or synthetic data only, by default. Confidential work goes through the customer gateway.</td></tr>
+      <tr><td>Without dispute escrow there is no challenge window</td><td>A signed verdict is final on chain</td><td>The DisputeEscrow contract is deployed and tested; platform wiring is next.</td></tr>
+      <tr><td>Evaluator keys cannot rotate for jobs already funded</td><td>A leaked key could sign verdicts for jobs in flight</td><td>Exposure is bounded by in-flight fees. A runbook covers pausing new jobs, revoking mandates and rotating for new jobs.</td></tr>
+      <tr><td>Passports use a fixed gold set</td><td>A provider can tune its worker to the gold set</td><td>Every paid job is still verified independently. Hidden, rotated cases are next.</td></tr>
+      <tr><td>The RPC reports the confirmed chain honestly</td><td>The platform’s view of the chain could be wrong</td><td>Money on chain is unaffected, and anyone can expire and claim directly. Production should cross-check several RPCs.</td></tr>
+    </tbody>
+  </table>
+  <h3>Cross-category security matrix</h3>
+  <div class="stats">
+    <div><b>26</b><span>threat rows across all categories</span></div>
+    <div><b>23</b><span>covered by named, passing tests</span></div>
+    <div><b>3</b><span>partial, with the gap written down</span></div>
+    <div><b>0</b><span>rows with no coverage</span></div>
+  </div>
+  <p>The matrix covers secretly changed models, profile changes during a job, prompt injection, SSRF and DNS rebinding, malicious uploads, fake or stale evidence, LLM judges that agree but are wrong, evaluator collusion, absent reviewers, duplicate dispatch, chain reorgs, cross-category spending, and workflow cycles and failures. The three partial rows (runtime drift attestation, what providers do with public inputs afterwards, and collusion hidden behind unrelated keys) are stated openly, with the planned fix for each.</p>
+  <h3>Engineering rules behind it</h3>
+  <ul>
+    <li>Money is a bigint in base units in code, a decimal string on the wire and <code>NUMERIC(78,0)</code> in SQL.</li>
+    <li>Every external effect has its own idempotency key. Replays and duplicate callbacks never double-dispatch or double-pay.</li>
+    <li>Secrets never leave a gitignored store. No arbitrary code execution, no unrestricted wallet keys, no unsupported production access.</li>
+  </ul>
+</section>
+
+<section class="chapter" id="s13">
+  <div class="kicker">Section 13</div>
+  <h2>Business model</h2>
+  <p class="lede">Fedora is an infrastructure and marketplace business. First-party services bootstrap supply and prove the system. Over time, the intended supply is independent providers.</p>
+  <table>
+    <thead><tr><th style="width:32%">Revenue line</th><th>How it works</th></tr></thead>
+    <tbody>
+      <tr><td>Commission on verified jobs</td><td>A platform fee inside each signed quote, paid only on accepted work. 5–10% is a pricing hypothesis, not a decision.</td></tr>
+      <tr><td>Independent assessments</td><td>Paid qualification of a service version, with no guaranteed pass</td></tr>
+      <tr><td>Verification</td><td>Evaluation priced separately and visibly in every quote</td></tr>
+      <tr><td>Governance subscriptions</td><td>Organizations, policy, private catalogs, gateway and audit exports</td></tr>
+      <tr><td>Managed hosting</td><td>Optional, where an isolated runtime is justified</td></tr>
+    </tbody>
+  </table>
+  <p>Basic provider registration is free. There is no token, no artificial volume and no incentive program. A provider should be able to integrate once and sell many versioned services without rewriting its payment stack.</p>
+  <h3>How we will measure ourselves</h3>
+  <p>Per category, never as one universal score:</p>
+  <ul>
+    <li>returning, unrelated paying businesses, and repeat purchase rate;</li>
+    <li>verified paid jobs, and false acceptance and false rejection rates;</li>
+    <li>disputes and time to resolution;</li>
+    <li>time to first integration for a provider, and conversion from qualification to first paid job;</li>
+    <li>provider earnings, and contribution per job after evaluator, gas, infrastructure, support and refunds.</li>
+  </ul>
+  <div class="callout warn"><span class="t">What does not count as traction</span><p>Testnet transaction counts and synthetic jobs are engineering evidence. We will not claim product-market fit before paid pilots.</p></div>
+</section>
+
+<section class="chapter" id="s14">
+  <div class="kicker">Section 14</div>
+  <h2>Roadmap and the gates to real money</h2>
+  <table>
+    <thead><tr><th style="width:9%">Phase</th><th style="width:44%">Scope</th><th>Where it stands</th></tr></thead>
+    <tbody>
+      <tr><td>F0</td><td>API replay, vault, escrow, testnet settlement</td><td><span class="tag live">Done</span> live on Aevum</td></tr>
+      <tr><td>F1</td><td>Generic platform; software and AI assurance</td><td><span class="tag local">Built</span> browser and AI assessment tested locally</td></tr>
+      <tr><td>F2</td><td>Data, research, documents, compute</td><td><span class="tag live">Built</span> settled on Aevum</td></tr>
+      <tr><td>F3</td><td>Schedules, workflows, human review, disputes</td><td><span class="tag local">Built</span> dispute escrow on contracts only</td></tr>
+      <tr><td>F4</td><td>Enterprise governance, gateway, leases, evaluator network</td><td><span class="tag local">Built</span> tested locally, not yet on Aevum</td></tr>
+    </tbody>
+  </table>
+  <h3>Next, in order</h3>
+  <ol>
+    <li>Run the remaining categories on Aevum: browser checks, AI assessment, enterprise private.</li>
+    <li>Onboard the first <strong>independent</strong> providers and evaluators, and retire first-party defaults where we can.</li>
+    <li>Run design-partner pilots across software, data and business operations.</li>
+    <li>Add an evaluator quorum, and wire the dispute escrow into the platform.</li>
+    <li>Add hidden, rotated qualification cases and randomized challenge jobs.</li>
+  </ol>
+  <h3>Gates before any real money</h3>
+  <div class="cards">
+    <div class="card"><h4>Independent audit</h4><p>A third-party smart-contract audit and a penetration test of the platform.</p></div>
+    <div class="card"><h4>Legal and regulatory review</h4><p>Payments, stablecoin handling, data protection and liability, per market.</p></div>
+    <div class="card"><h4>Chain readiness</h4><p>Production settlement network, token and RPC redundancy confirmed.</p></div>
+    <div class="card"><h4>Name clearance</h4><p>“Fedora” is a working name. Trademark clearance comes before any public launch.</p></div>
+  </div>
+  <h3>Our first 90 days after a safe launch</h3>
+  <div class="stats" style="grid-template-columns:repeat(5,1fr)">
+    <div><b>30</b><span>buyer interviews</span></div>
+    <div><b>5</b><span>design partners</span></div>
+    <div><b>10</b><span>candidate independent providers</span></div>
+    <div><b>100</b><span>genuine pilot jobs</span></div>
+    <div><b>5</b><span>paying businesses</span></div>
+  </div>
+  <p class="small">These are experiments, not forecasts, alongside the goal of positive contribution in at least one category after all real-money gates.</p>
+</section>
+
+<section class="chapter" id="s15">
+  <div class="kicker">Section 15</div>
+  <h2>What we will not do, and glossary</h2>
+  <h3>Commitments</h3>
+  <ul>
+    <li><strong>No native token,</strong> now or later as a “utility”.</li>
+    <li><strong>No LLM-only approval of payment.</strong> Models propose; policy, mandates and signatures decide.</li>
+    <li><strong>No arbitrary code execution,</strong> unrestricted wallet keys or unauthorized production access.</li>
+    <li><strong>No medical, legal or trading decisions,</strong> and no unrestricted financial authority for agents.</li>
+    <li><strong>No invented numbers.</strong> No fake metrics, adoption, audits, evaluations or transaction hashes. If a number appears on our site, it came from the chain or from a dated snapshot.</li>
+    <li><strong>No disparaging competitors.</strong> We compare on shared commercial infrastructure and evidence.</li>
+  </ul>
+  <h3>Glossary</h3>
+  <table>
+    <thead><tr><th style="width:22%">Term</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td>Service version</td><td>An immutable, signed offering: category, schemas, price, runtime tier, evaluation profile</td></tr>
+      <tr><td>Profile</td><td>The versioned rules for evaluating one category’s work, including its assurance mode</td></tr>
+      <tr><td>Passport</td><td>A record of a service version’s qualification: scope tested, raw counts, executor, issuer, expiry</td></tr>
+      <tr><td>Vault</td><td>The buyer’s own contract that holds their funds</td></tr>
+      <tr><td>Mandate</td><td>On-chain spending authority from a vault: caps, allowlist, expiry, revocable</td></tr>
+      <tr><td>Agreement</td><td>The signed, hashed terms that bind one job</td></tr>
+      <tr><td>Evidence</td><td>The delivered files and manifest, committed by hash on chain</td></tr>
+      <tr><td>Verdict</td><td>The evaluator’s signed ACCEPT or REJECT over that evidence</td></tr>
+      <tr><td>Receipt</td><td>The linked record of quote, funding, delivery, verdict and payouts</td></tr>
+      <tr><td>Gateway</td><td>Customer-hosted, outbound-only runtime for private services</td></tr>
+      <tr><td>tUSD8</td><td>QDay’s testnet stablecoin, with 6 decimals and no value</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="chapter page" id="refs">
+  <div class="kicker">References</div>
+  <h2>References and disclaimer</h2>
+  <div class="two refcols"><div>
+  <h4>Standards, protocols and comparators</h4>
+  <ul class="refs">
+    <li><b>[S1]</b>x402 payment protocol. github.com/coinbase/x402</li>
+    <li><b>[S2]</b>Agent Payments Protocol (AP2). github.com/google-agentic-commerce/AP2</li>
+    <li><b>[S3]</b>ERC-8183: Agentic Commerce (draft). eips.ethereum.org/EIPS/eip-8183, and its Ethereum Magicians discussion</li>
+    <li><b>[S4]</b>ERC-8004: Trustless Agents. eips.ethereum.org/EIPS/eip-8004</li>
+    <li><b>[S5]</b>EIP-712 typed structured data signing. eips.ethereum.org/EIPS/eip-712</li>
+    <li><b>[S6]</b>RFC 8785 JSON Canonicalization Scheme. rfc-editor.org/rfc/rfc8785</li>
+    <li><b>[S7]</b>Model Context Protocol specification. modelcontextprotocol.io/specification</li>
+    <li><b>[S8]</b>Agent2Agent (A2A) protocol specification. a2a-protocol.org</li>
+    <li><b>[S9]</b>NIST AI Risk Management Framework. nist.gov/itl/ai-risk-management-framework</li>
+    <li><b>[S10]</b>Virtuals Agent Commerce Protocol SDK. github.com/Virtual-Protocol/acp-node-v2</li>
+    <li><b>[S11]</b>Olas Mech agent economy. olas.network/agent-economies/mech</li>
+    <li><b>[S12]</b>QDay chain, token and payment roadmap documentation. wiki.qday.info</li>
+  </ul>
+  </div><div>
+  <h4>Research</h4>
+  <ul class="refs">
+    <li><b>[R1]</b>τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains. arXiv:2406.12045</li>
+    <li><b>[R2]</b>AgentDojo: Prompt Injection Attacks and Defenses for LLM Agents. arXiv:2406.13352</li>
+    <li><b>[R3]</b>Why Do Multi-Agent LLM Systems Fail? arXiv:2503.13657</li>
+    <li><b>[R4]</b>AI Agents That Matter. arXiv:2407.01502</li>
+    <li><b>[R5]</b>Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena. arXiv:2306.05685</li>
+    <li><b>[R6]</b>AgentHarm: Measuring Harmfulness of LLM Agents. arXiv:2410.09024</li>
+    <li><b>[R8]</b>Reliability without Validity: Large-Scale Evaluation of LLM-as-a-Judge (preprint). arXiv:2606.19544</li>
+  </ul>
+  </div></div>
+  <h4>Fedora evidence</h4>
+  <p class="small">Capability catalog, trust assumptions, threat model, cross-category security matrix, Aevum deployment record, and the release reports for every build step, including <code>step-6-data-transform</code> and <code>step-16-release</code>. All are published in the Fedora documentation.</p>
+  <p class="small">The references inform our design; they do not validate our implementation. Descriptions of third-party protocols reflect public sources as of December 2026 and may have changed since.</p>
+  <div class="rule"></div>
+  <h4>Disclaimer</h4>
+  <p class="small">This white paper describes software under development. It is not an offer to sell, or a solicitation of an offer to buy, any token, security or other financial product, and it is not legal, financial or investment advice. Everything described runs on testnet with tokens of no value, using unaudited smart contracts; do not use it with real funds. Statements about markets, adoption, business models and the future are the authors’ beliefs and hypotheses as of December 2026, and they may prove wrong. Third-party names are used only to describe their public work, with no affiliation implied. “Fedora” is a working name, pending trademark clearance, and is not affiliated with Red Hat or the Fedora Project.</p>
+  <p class="small" style="margin-top:14pt">© 2026 Fedora (working name). White paper v1.0, December 2026.</p>
+</section>
+
+</main>
+</body>
+</html>

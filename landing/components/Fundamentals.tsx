@@ -60,7 +60,7 @@ export default function Fundamentals() {
           <div className="ficon"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 256 256" className="w-5 h-5 text-fg-default"><path d="M237.2,151.87v0a47.1,47.1,0,0,0-2.35-5.45L193.26,51.8a7.82,7.82,0,0,0-1.66-2.44,32,32,0,0,0-45.26,0A8,8,0,0,0,144,55V80H112V55a8,8,0,0,0-2.34-5.66,32,32,0,0,0-45.26,0,7.82,7.82,0,0,0-1.66,2.44L21.15,146.4a47.1,47.1,0,0,0-2.35,5.45v0A48,48,0,1,0,112,168V96h32v72a48,48,0,1,0,93.2-16.13ZM76.71,59.75a16,16,0,0,1,19.29-1v73.51a47.9,47.9,0,0,0-46.79-9.92ZM64,200a32,32,0,1,1,32-32A32,32,0,0,1,64,200ZM160,58.74a16,16,0,0,1,19.29,1l27.5,62.58A47.9,47.9,0,0,0,160,132.25ZM192,200a32,32,0,1,1,32-32A32,32,0,0,1,192,200Z" /></svg></div>
           <span className="fkicker">Testnet</span>
           <h4>Settled on QDay Aevum</h4>
-          <p className="fdesc">Every category marked tested on Aevum has settled at least one accepted and one rejected job with real testnet tUSD8, and every claim was paid. The escrow and the platform database reconcile with zero discrepancies.</p>
+          <p className="fdesc">Each tested category settled accepted and rejected jobs with real testnet tUSD8. Every claim was paid.</p>
         </div>
         <div className="fcard-vis"><div className="fmask"><div className="fpanel" style={{ width: "100%" }}>
       <div style={{ paddingBottom: "8px" }}><h3 className="fpanel-title">Jobs settled per category on Aevum testnet</h3></div>
@@ -78,7 +78,7 @@ export default function Fundamentals() {
           <div className="ficon"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 256 256" className="w-5 h-5 text-fg-default"><path d="M237.2,151.87v0a47.1,47.1,0,0,0-2.35-5.45L193.26,51.8a7.82,7.82,0,0,0-1.66-2.44,32,32,0,0,0-45.26,0A8,8,0,0,0,144,55V80H112V55a8,8,0,0,0-2.34-5.66,32,32,0,0,0-45.26,0,7.82,7.82,0,0,0-1.66,2.44L21.15,146.4a47.1,47.1,0,0,0-2.35,5.45v0A48,48,0,1,0,112,168V96h32v72a48,48,0,1,0,93.2-16.13ZM76.71,59.75a16,16,0,0,1,19.29-1v73.51a47.9,47.9,0,0,0-46.79-9.92ZM64,200a32,32,0,1,1,32-32A32,32,0,0,1,64,200ZM160,58.74a16,16,0,0,1,19.29,1l27.5,62.58A47.9,47.9,0,0,0,160,132.25ZM192,200a32,32,0,1,1,32-32A32,32,0,0,1,192,200Z" /></svg></div>
           <span className="fkicker">Catalog</span>
           <h4>Status from evidence</h4>
-          <p className="fdesc">The capability catalog is generated from reviewed code and a snapshot of the live registry. A label moves only when a catalog operator cites a release report; a folder or a manifest is not a live service.</p>
+          <p className="fdesc">Labels come from release reports, not from folders or manifests.</p>
         </div>
         <div className="fcard-vis"><div className="fmask"><div className="fpanel" style={{ width: "100%", height: "100%", borderTopLeftRadius: "12px" }}>
       <div className="atable">
@@ -97,7 +97,7 @@ export default function Fundamentals() {
           <div className="ficon"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 256 256" className="w-5 h-5 text-fg-default"><path d="M237.2,151.87v0a47.1,47.1,0,0,0-2.35-5.45L193.26,51.8a7.82,7.82,0,0,0-1.66-2.44,32,32,0,0,0-45.26,0A8,8,0,0,0,144,55V80H112V55a8,8,0,0,0-2.34-5.66,32,32,0,0,0-45.26,0,7.82,7.82,0,0,0-1.66,2.44L21.15,146.4a47.1,47.1,0,0,0-2.35,5.45v0A48,48,0,1,0,112,168V96h32v72a48,48,0,1,0,93.2-16.13ZM76.71,59.75a16,16,0,0,1,19.29-1v73.51a47.9,47.9,0,0,0-46.79-9.92ZM64,200a32,32,0,1,1,32-32A32,32,0,0,1,64,200ZM160,58.74a16,16,0,0,1,19.29,1l27.5,62.58A47.9,47.9,0,0,0,160,132.25ZM192,200a32,32,0,1,1,32-32A32,32,0,0,1,192,200Z" /></svg></div>
           <span className="fkicker">Assurance</span>
           <h4>Verification fit to the work</h4>
-          <p className="fdesc">Each category is verified the way its work can be checked: recomputed, replayed, traced to signed sources, or signed off by a named human reviewer. An LLM never signs a verdict.</p>
+          <p className="fdesc">Recomputed, replayed, traced to sources or signed by a named reviewer. An LLM never signs a verdict.</p>
         </div>
         <div className="fcard-vis"><div className="fmask"><div className="fpanel" style={{ width: "100%", height: "100%", borderTopLeftRadius: "12px", display: "flex", flexDirection: "column" }}>
       <div style={{ paddingBottom: "12px" }}><h3 className="fpanel-title">Categories by assurance mode</h3></div>
@@ -136,7 +136,7 @@ export default function Fundamentals() {
           <div className="ficon"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 256 256" className="w-5 h-5 text-fg-default"><path d="M237.2,151.87v0a47.1,47.1,0,0,0-2.35-5.45L193.26,51.8a7.82,7.82,0,0,0-1.66-2.44,32,32,0,0,0-45.26,0A8,8,0,0,0,144,55V80H112V55a8,8,0,0,0-2.34-5.66,32,32,0,0,0-45.26,0,7.82,7.82,0,0,0-1.66,2.44L21.15,146.4a47.1,47.1,0,0,0-2.35,5.45v0A48,48,0,1,0,112,168V96h32v72a48,48,0,1,0,93.2-16.13ZM76.71,59.75a16,16,0,0,1,19.29-1v73.51a47.9,47.9,0,0,0-46.79-9.92ZM64,200a32,32,0,1,1,32-32A32,32,0,0,1,64,200ZM160,58.74a16,16,0,0,1,19.29,1l27.5,62.58A47.9,47.9,0,0,0,160,132.25ZM192,200a32,32,0,1,1,32-32A32,32,0,0,1,192,200Z" /></svg></div>
           <span className="fkicker">Receipts</span>
           <h4>Who was paid, and why</h4>
-          <p className="fdesc">Every job ends in a receipt: the verdict, the reason, each claim and its transaction. The subject outcome is kept apart from payment: extracting an invoice never pays the invoice.</p>
+          <p className="fdesc">Every job ends in a receipt: the verdict, the reason and each payout transaction.</p>
         </div>
         <div className="fcard-vis"><div className="fmask"><div className="fpanel" style={{ width: "100%", height: "100%", borderTopLeftRadius: "12px" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingBottom: "14px" }}>
@@ -163,7 +163,7 @@ export default function Fundamentals() {
           <div className="ficon"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 256 256" className="w-5 h-5 text-fg-default"><path d="M248,92.68a15.86,15.86,0,0,0-4.69-11.31L174.63,12.68a16,16,0,0,0-22.63,0L123.57,41.11l-58,21.77A16.06,16.06,0,0,0,55.35,75.23L32.11,214.68A8,8,0,0,0,40,224a8.4,8.4,0,0,0,1.32-.11l139.44-23.24a16,16,0,0,0,12.35-10.17l21.77-58L243.31,104A15.87,15.87,0,0,0,248,92.68Zm-69.87,92.19L63.32,204l47.37-47.37a28,28,0,1,0-11.32-11.32L52,192.7,71.13,77.86,126,57.29,198.7,130ZM112,132a12,12,0,1,1,12,12A12,12,0,0,1,112,132Zm96-15.32L139.31,48l24-24L232,92.68Z" /></svg></div>
           <span className="fkicker">Operations</span>
           <h4>Audit export, reconciled</h4>
-          <p className="fdesc">The audit export reads escrow events, token transfers and contract state straight from the chain and checks them against the platform database, job by job and claim by claim.</p>
+          <p className="fdesc">Chain events and platform records, checked against each other job by job.</p>
         </div>
         <div className="fcard-vis"><div className="fmask"><div className="fpanel" style={{ padding: "0", width: "100%", height: "100%", borderTopLeftRadius: "12px" }}>
      <div className="q-wrap">
@@ -201,7 +201,7 @@ export default function Fundamentals() {
           <div className="ficon"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 256 256" className="w-5 h-5 text-fg-default"><path d="M224,48H32a8,8,0,0,0-8,8V192a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A8,8,0,0,0,224,48ZM40,112H80v32H40Zm56,0H216v32H96ZM216,64V96H40V64ZM40,160H80v32H40Zm176,32H96V160H216v32Z" /></svg></div>
           <span className="fkicker">CLI</span>
           <h4>Hire from the command line</h4>
-          <p className="fdesc">The fedora CLI quotes, funds and follows any category. The mandate command decodes and checks every prepared transaction against your flags and the chain before your wallet signs anything.</p>
+          <p className="fdesc">Quote, fund and follow any category. Every transaction is checked before your wallet signs.</p>
         </div>
         <div className="fcard-vis"><div className="fmask"><div className="sh">
       <div className="sh-bar">
@@ -221,7 +221,7 @@ export default function Fundamentals() {
           <div className="ficon"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 256 256" className="w-5 h-5 text-fg-default"><path d="M69.12,94.15,28.5,128l40.62,33.85a8,8,0,1,1-10.24,12.29l-48-40a8,8,0,0,1,0-12.29l48-40a8,8,0,0,1,10.24,12.3Zm176,27.7-48-40a8,8,0,1,0-10.24,12.3L227.5,128l-40.62,33.85a8,8,0,1,0,10.24,12.29l48-40a8,8,0,0,0,0-12.29ZM162.73,32.48a8,8,0,0,0-10.25,4.79l-64,176a8,8,0,0,0,4.79,10.26A8.14,8.14,0,0,0,96,224a8,8,0,0,0,7.52-5.27l64-176A8,8,0,0,0,162.73,32.48Z" /></svg></div>
           <span className="fkicker">API</span>
           <h4>Versioned HTTP API</h4>
-          <p className="fdesc">A /v2 API for every category beside the frozen /v1, with an OpenAPI contract, typed buyer and provider SDKs in TypeScript and Python, and an MCP adapter that exposes only scoped buyer tools.</p>
+          <p className="fdesc">One API for every category, typed SDKs in TypeScript and Python, and scoped MCP tools.</p>
         </div>
         <div className="fcard-vis"><div className="fmask"><div className="api">
       <div className="api-row">
@@ -242,7 +242,7 @@ export default function Fundamentals() {
           <div className="ficon"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 256 256" className="w-5 h-5 text-fg-default"><path d="M128,24C74.17,24,32,48.6,32,80v96c0,31.4,42.17,56,96,56s96-24.6,96-56V80C224,48.6,181.83,24,128,24Zm80,104c0,9.62-7.88,19.43-21.61,26.92C170.93,163.35,150.19,168,128,168s-42.93-4.65-58.39-13.08C55.88,147.43,48,137.62,48,128V111.36c17.06,15,46.23,24.64,80,24.64s62.94-9.68,80-24.64ZM69.61,53.08C85.07,44.65,105.81,40,128,40s42.93,4.65,58.39,13.08C200.12,60.57,208,70.38,208,80s-7.88,19.43-21.61,26.92C170.93,115.35,150.19,120,128,120s-42.93-4.65-58.39-13.08C55.88,99.43,48,89.62,48,80S55.88,60.57,69.61,53.08ZM186.39,202.92C170.93,211.35,150.19,216,128,216s-42.93-4.65-58.39-13.08C55.88,195.43,48,185.62,48,176V159.36c17.06,15,46.23,24.64,80,24.64s62.94-9.68,80-24.64V176C208,185.62,200.12,195.43,186.39,202.92Z" /></svg></div>
           <span className="fkicker">Contracts</span>
           <h4>A small, frozen money layer</h4>
-          <p className="fdesc">FedoraVault holds the buyer&rsquo;s funds under capped mandates; JobEscrow funds, settles, expires and pays claims. Verified on the explorer, with no proxy and no admin. New categories never change them.</p>
+          <p className="fdesc">FedoraVault holds funds under capped mandates; JobEscrow settles. No proxy, no admin.</p>
         </div>
         <div className="fcard-vis"><div className="fmask"><div className="fpanel" style={{ padding: "0", width: "100%", height: "100%", borderTopLeftRadius: "12px" }}>
      <div className="dr">

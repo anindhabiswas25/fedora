@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { ActionResult, ApiView, TxRunner } from "@/components/app/kit";
 import { useWorkspace } from "@/components/app/shell";
-import { Amount, Crumbs, Notice, PageHeader, TestnetNotice } from "@/components/ui";
+import { Amount, Crumbs, Notice, PageHeader } from "@/components/ui";
 import { api, newIdempotencyKey, useApi } from "@/lib/api";
 import { decimalToBaseUnits, shortHash } from "@/lib/format";
 import type { TxRequest } from "@/lib/wallet";
@@ -175,7 +175,6 @@ export default function NewMandatePage() {
               </>
             )}
           </div>
-          <TestnetNotice />
         </aside>
       </div>
     </div>

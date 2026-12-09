@@ -1,47 +1,69 @@
 import type { Metadata } from "next";
-import { Notice, PageHeader } from "@/components/ui";
+import { ArrowIcon, Notice } from "@/components/ui";
+import { HireTerminal } from "@/components/HireTerminal";
+import { type IconName, PxCard, PxHead, PxHero } from "@/components/px";
 
 export const metadata: Metadata = { title: "Developers", description: "Plugin SDK, provider SDKs, buyer SDK, CLI, MCP adapter and the REST API for Fedora." };
 
-const TOOLS = [
-  { id: "plugin-sdk", name: "Plugin SDK", pkg: "@fedora/plugin-sdk", who: "Category authors", body: "Define a category profile: input and acceptance schemas, fixtures, the deterministic evaluator and gold cases. Generic jobs, escrow and receipts never change for a new category." },
-  { id: "provider-sdk", name: "Provider SDKs", pkg: "@fedora/provider-sdk · fedora_provider (Python)", who: "Providers", body: "Run a worker: lease funded jobs, acknowledge, upload artifacts and deliver evidence. Sign quotes with your payout key. Lease and deliver qualification trials the same way." },
-  { id: "buyer-sdk", name: "Buyer SDK", pkg: "@fedora/buyer-sdk", who: "Buyers and agent builders", body: "Normalize an intent, request a quote, verify the prepared funding transaction against the quote, follow the job and read the receipt." },
-  { id: "cli", name: "CLI", pkg: "@fedora/cli (fedora)", who: "Everyone", body: "register, qualify, principal, org, mandate, discover, quote, fund, status, receipt, expire, categories, hire. Humans, CI and agents use the same policy-controlled API." },
-  { id: "mcp", name: "MCP adapter", pkg: "@fedora/mcp", who: "Agent runtimes", body: "A bounded tool surface for buyer agents: discover_services, get_service, request_quote, check_authority, prepare_job, get_job, get_evidence, get_receipt, request_approval. Each tool is listed only if the principal's scopes allow it; none holds a wallet key." },
+const TOOLS: { id: string; icon: IconName; name: string; pkg: string; who: string; body: string }[] = [
+  { id: "plugin-sdk", icon: "puzzle", name: "Plugin SDK", pkg: "@fedora/plugin-sdk", who: "Category authors", body: "Define a category: schemas, fixtures, evaluator and gold cases. Jobs, escrow and receipts never change." },
+  { id: "provider-sdk", icon: "server", name: "Provider SDKs", pkg: "@fedora/provider-sdk · fedora_provider", who: "Providers", body: "Run a worker in TypeScript or Python: sign quotes, lease funded jobs, deliver evidence." },
+  { id: "buyer-sdk", icon: "cart", name: "Buyer SDK", pkg: "@fedora/buyer-sdk", who: "Buyers and agent builders", body: "Request quotes, verify the funding transaction against the quote, follow jobs and read receipts." },
+  { id: "cli", icon: "terminal", name: "CLI", pkg: "fedora", who: "Everyone", body: "Register, qualify, set mandates, quote, fund and hire from a terminal or CI." },
+  { id: "mcp", icon: "bot", name: "MCP adapter", pkg: "@fedora/mcp", who: "Agent runtimes", body: "Scoped buyer tools for agents. Each tool appears only if the principal’s scopes allow it, and none holds a wallet key." },
+];
+
+const AUTH: { icon: IconName; title: string; text: React.ReactNode }[] = [
+  { icon: "user", title: "People", text: "Sign in with a wallet challenge, then a session." },
+  { icon: "key", title: "Software", text: <>A service principal with only the scopes it needs. Its secret is shown once.</> },
+  { icon: "repeat", title: "Every change", text: <>Carries an <code>Idempotency-Key</code>; <code>Fedora-Org</code> picks the organization.</> },
 ];
 
 /** P09 */
 export default function DevelopersPage() {
   return (
-    <div className="page">
-      <PageHeader eyebrow="Developers" title="Build on Fedora" sub="Everything the web app does goes through the same public API, so anything here can be automated. API testing is the first reference category, not the boundary." actions={<><a className="btn btn-primary" href="/docs/api">API reference</a><a className="btn" href="/docs/provider-guide">Provider guide</a></>} />
-      <Notice tone="info">The packages live in the Fedora monorepo and are not published to npm or PyPI yet. Use them from a checkout of the repository.</Notice>
-      <div className="grid-2" style={{ marginTop: 24 }}>
-        {TOOLS.map((t) => (
-          <section key={t.id} id={t.id} className="card stack-sm" aria-labelledby={`h-${t.id}`}>
-            <h2 className="h3" id={`h-${t.id}`}>{t.name}</h2>
-            <span className="mono-sm muted">{t.pkg}</span>
-            <span className="small muted">For {t.who.toLowerCase()}</span>
-            <p className="prose-p" style={{ margin: 0 }}>{t.body}</p>
-          </section>
-        ))}
-      </div>
-      <section className="section" aria-labelledby="h-auth">
-        <h2 className="section-title" id="h-auth">Authentication</h2>
-        <p className="prose-p">People sign in with their wallet (EIP-4361-style challenge, then a session). Software uses a service principal with only the scopes it needs, created in the workspace or with <span className="mono-sm">fedora principal</span>; its secret is shown once. Every request that changes something carries an <span className="mono-sm">Idempotency-Key</span>, and <span className="mono-sm">Fedora-Org</span> selects the organization when a principal belongs to several.</p>
-        <pre className="codeblock">{`# list hireable categories
-fedora categories --hireable
+    <div className="px">
+      <PxHero
+        eyebrow="Developers"
+        title="Build on"
+        accent="one public API."
+        lede="Everything the web app does goes through the same API, so anything here can be automated."
+        actions={
+          <>
+            <a className="btn btn-primary btn-lg" href="/docs/api">API reference</a>
+            <a className="btn btn-lg" href="/docs/provider-guide">Provider guide</a>
+          </>
+        }
+      />
+      <Notice tone="info">The packages live in the Fedora monorepo and aren’t on npm or PyPI yet. Use them from a checkout.</Notice>
 
-# hire any category from a JSON input, within a budget and a mandate
-fedora hire --category data.transform --capability csv.normalize --input input.json --max 0.25 --mandate 0x…`}</pre>
+      <section className="px-section" aria-labelledby="h-tools">
+        <PxHead id="h-tools" kicker="Toolkit" title="Pick your entry point" />
+        <div className="px-grid five">
+          {TOOLS.map((t) => (
+            <PxCard key={t.id} id={t.id} icon={t.icon} label={`For ${t.who.toLowerCase()}`} title={t.name} chip={t.pkg}>{t.body}</PxCard>
+          ))}
+        </div>
       </section>
-      <section className="section" aria-labelledby="h-more">
-        <h2 className="section-title" id="h-more">Reference</h2>
-        <div className="grid-3">
-          <a className="card card-link stack-sm" href="/docs/api"><span className="card-title">REST API</span><span className="muted small">Every /v1 and /v2 route, from the OpenAPI document.</span></a>
-          <a className="card card-link stack-sm" href="/docs/capability-catalog"><span className="card-title">Capability catalog</span><span className="muted small">Categories, profiles and their status.</span></a>
-          <a className="card card-link stack-sm" href="/docs/aevum-deployment"><span className="card-title">Aevum deployment</span><span className="muted small">Contract addresses and chain settings.</span></a>
+
+      <section className="px-section" aria-labelledby="h-start">
+        <PxHead id="h-start" kicker="Quickstart" title="Hire any category from the CLI" />
+        <div className="px-split">
+          <HireTerminal />
+          <div className="px-grid" style={{ gridTemplateColumns: "minmax(0,1fr)", gap: 12 }}>
+            {AUTH.map((a) => (
+              <PxCard key={a.title} icon={a.icon} title={a.title}>{a.text}</PxCard>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="px-section" aria-labelledby="h-more">
+        <PxHead id="h-more" kicker="Reference" title="Go deeper" />
+        <div className="px-grid">
+          <PxCard href="/docs/api" icon="network" title="REST API" foot={<>Open <ArrowIcon /></>}>Every /v1 and /v2 route, from the OpenAPI document.</PxCard>
+          <PxCard href="/docs/capability-catalog" icon="layers" title="Capability catalog" foot={<>Open <ArrowIcon /></>}>Categories, profiles and their real status.</PxCard>
+          <PxCard href="/docs/aevum-deployment" icon="link" title="Aevum deployment" foot={<>Open <ArrowIcon /></>}>Contract addresses and chain settings.</PxCard>
         </div>
       </section>
     </div>

@@ -6,7 +6,7 @@ import { ActionResult, ApiView } from "@/components/app/kit";
 import { useMandates } from "@/components/app/hooks";
 import { initialValue, SchemaForm, toJson, validate } from "@/components/app/schema-form";
 import { useWorkspace } from "@/components/app/shell";
-import { Amount, Crumbs, Notice, PageHeader, StatusBadge, TestnetNotice } from "@/components/ui";
+import { Amount, Crumbs, Notice, PageHeader, StatusBadge } from "@/components/ui";
 import { api, newIdempotencyKey, useApi } from "@/lib/api";
 import { CATEGORIES, profile as profileOf } from "@/lib/catalog";
 import { decimalToBaseUnits, displayAmount } from "@/lib/format";
@@ -399,7 +399,6 @@ function NewRequest() {
             </dl>
             <p className="muted small" style={{ margin: 0 }}>Drafts aren't saved on the server yet; keep this tab open until you request the quote.</p>
           </div>
-          <TestnetNotice />
         </aside>
       </div>
     </div>

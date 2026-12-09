@@ -156,9 +156,6 @@ export function WorkspaceShell({ workspaceId, children }: { workspaceId: string;
   return (
     <WsCtx.Provider value={{ me, ws, base, org: ws.orgId }}>
       <div className="app-root">
-        <div className="testnet-strip" role="note">
-          {CHAIN_NAME} (chain {CHAIN_ID}). tUSD8 has no real-world value. The contracts are unaudited.
-        </div>
         <header className="app-top">
           <button type="button" className="btn btn-sm app-menu-btn" aria-expanded={menu} aria-controls="app-side" onClick={() => setMenu((m) => !m)}>
             Menu

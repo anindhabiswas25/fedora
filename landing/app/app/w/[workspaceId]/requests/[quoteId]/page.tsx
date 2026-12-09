@@ -4,7 +4,7 @@ import { use, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ActionResult, ApiView, RawRecord, TxRunner } from "@/components/app/kit";
 import { useWorkspace } from "@/components/app/shell";
-import { Amount, Crumbs, Hash, KV, Notice, PageHeader, StatusBadge, TestnetNotice } from "@/components/ui";
+import { Amount, Crumbs, Hash, KV, Notice, PageHeader, StatusBadge } from "@/components/ui";
 import { api, newIdempotencyKey, useApi } from "@/lib/api";
 import { relative, shortHash, utc } from "@/lib/format";
 import type { TxRequest } from "@/lib/wallet";
@@ -190,7 +190,6 @@ export default function QuotePage({ params }: { params: Promise<{ quoteId: strin
                       </>
                     )}
                   </div>
-                  <TestnetNotice />
                 </aside>
               </div>
             </>

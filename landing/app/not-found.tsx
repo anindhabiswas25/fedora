@@ -1,4 +1,3 @@
-import SiteFooter from "@/components/SiteFooter";
 import SiteNav from "@/components/SiteNav";
 import NavSpacer from "@/components/NavSpacer";
 import { StateBlock } from "@/components/ui";
@@ -14,7 +13,6 @@ export default function NotFound() {
           The link may be old, or the resource may belong to an organization you're not signed in to.
         </StateBlock>
       </main>
-      <SiteFooter />
     </>
   );
 }

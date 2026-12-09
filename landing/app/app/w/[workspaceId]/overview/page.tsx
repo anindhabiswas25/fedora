@@ -4,7 +4,7 @@ import { nextStep, type JobStatus } from "@/components/app/jobs";
 import { ApiView } from "@/components/app/kit";
 import { useMandates } from "@/components/app/hooks";
 import { useWorkspace } from "@/components/app/shell";
-import { ArrowIcon, PageHeader, StateBlock, StatusBadge, TestnetNotice } from "@/components/ui";
+import { ArrowIcon, PageHeader, StateBlock, StatusBadge } from "@/components/ui";
 import { useApi } from "@/lib/api";
 import { displayAmount, relative, shortHash } from "@/lib/format";
 
@@ -27,7 +27,6 @@ export default function OverviewPage() {
         sub="What needs you now. Everything here is read live from the Fedora API."
         actions={customer ? <a className="btn btn-primary" href={`${base}/request/new`}>New request <ArrowIcon /></a> : undefined}
       />
-      <TestnetNotice />
       <div className="grid-3">
         <a className="card card-link metric" href={`${base}/jobs`}>
           <span className="m-label">Jobs in progress</span>
