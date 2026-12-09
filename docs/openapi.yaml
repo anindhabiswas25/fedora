@@ -800,6 +800,35 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/urn_fedora_schema_error_1"
+  /v1/auth/logout:
+    post:
+      summary: Revoke the bearer token used for this request (sign out)
+      tags:
+        - identity
+      description: The token stops working immediately. With ?allSessions=true, every
+        unexpired wallet session of the signed-in human is revoked too (for
+        example after a lost device). Service principals are revoked with POST
+        /principals/{id}/revoke instead.
+      parameters:
+        - schema:
+            type: boolean
+            default: false
+          in: query
+          name: allSessions
+          required: false
+      responses:
+        "400":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "401":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
   /v1/auth/token:
     post:
       summary: Exchange a service-principal secret for a short-lived scoped token (≤15
@@ -948,6 +977,51 @@ paths:
                   uniqueItems: true
                   items:
                     type: string
+      responses:
+        "400":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "401":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "403":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+    get:
+      summary: Service principals of the caller's organization, newest first (secrets
+        are never returned)
+      tags:
+        - identity
+      parameters:
+        - schema:
+            type: string
+            maxLength: 200
+          in: query
+          name: cursor
+          required: false
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+          in: query
+          name: limit
+          required: false
+        - schema:
+            type: boolean
+            default: false
+          in: query
+          name: includeRevoked
+          required: false
       responses:
         "400":
           description: Error object
@@ -1754,6 +1828,56 @@ paths:
               schema:
                 $ref: "#/components/schemas/urn_fedora_schema_error_1"
         "404":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+  /v1/mandates:
+    get:
+      summary: Mandates of the caller's organization, newest first
+      tags:
+        - authority
+      description: Each row is the API's record, as of its last sync with the chain
+        (syncedAt). Use POST /mandates/{id}/sync to re-read one from the vault
+        before relying on it.
+      parameters:
+        - schema:
+            type: string
+            maxLength: 200
+          in: query
+          name: cursor
+          required: false
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+          in: query
+          name: limit
+          required: false
+        - schema:
+            enum:
+              - PREPARED
+              - ACTIVE
+              - REVOKED
+          in: query
+          name: status
+          required: false
+      responses:
+        "400":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "401":
+          description: Error object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_1"
+        "403":
           description: Error object
           content:
             application/json:
@@ -3427,6 +3551,54 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/provider/services:
+    get:
+      summary: The provider organization's own services and every version, whatever
+        its status, newest first
+      tags:
+        - registry-v2
+      description: Unlike GET /services this includes drafts, versions being
+        qualified, suspended, expired and retired ones, each with hireable and
+        notHireableReason, so a provider sees why a version is not on sale.
+      parameters:
+        - schema:
+            type: string
+            maxLength: 200
+          in: query
+          name: cursor
+          required: false
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+          in: query
+          name: limit
+          required: false
+        - schema:
+            $ref: "#/components/schemas/urn_fedora_schema_common_2-categoryId"
+          in: query
+          name: categoryId
+          required: false
+      responses:
+        "400":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
   /v2/services:
     post:
       summary: Create a service in a registered category; versions are published under
@@ -4755,6 +4927,62 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/urn_fedora_schema_error_2"
+    get:
+      summary: The buyer organization's v2 quotes, newest first
+      tags:
+        - procurement-v2
+      description: "EXPIRED is derived exactly as on GET /quotes/{id}: an undeclined
+        quote past its expiry. Filtering by PENDING_SIGNATURE or SIGNED
+        therefore returns unexpired quotes only."
+      parameters:
+        - schema:
+            type: string
+            maxLength: 200
+          in: query
+          name: cursor
+          required: false
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+          in: query
+          name: limit
+          required: false
+        - schema:
+            enum:
+              - PENDING_SIGNATURE
+              - SIGNED
+              - DECLINED
+              - EXPIRED
+          in: query
+          name: status
+          required: false
+        - schema:
+            type: string
+            pattern: ^[a-z][a-z0-9_.-]{0,63}$
+          in: query
+          name: categoryId
+          required: false
+      responses:
+        "400":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
   /v2/quotes/{id}:
     get:
       summary: Read a v2 quote (buyer or provider)
@@ -5129,6 +5357,54 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/urn_fedora_schema_error_2"
+    get:
+      summary: The buyer organization's schedules, newest first (runs are on GET
+        /schedules/{id})
+      tags:
+        - operations-v2
+      parameters:
+        - schema:
+            type: string
+            maxLength: 200
+          in: query
+          name: cursor
+          required: false
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+          in: query
+          name: limit
+          required: false
+        - schema:
+            enum:
+              - ACTIVE
+              - PAUSED
+              - CANCELLED
+              - COMPLETED
+          in: query
+          name: status
+          required: false
+      responses:
+        "400":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
   /v2/schedules/{id}:
     get:
       summary: A schedule and its runs
@@ -5337,6 +5613,44 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/urn_fedora_schema_error_2"
+    get:
+      summary: The buyer organization's workflow definitions, newest first
+      tags:
+        - operations-v2
+      parameters:
+        - schema:
+            type: string
+            maxLength: 200
+          in: query
+          name: cursor
+          required: false
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+          in: query
+          name: limit
+          required: false
+      responses:
+        "400":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
   /v2/workflows/{id}/runs:
     post:
       summary: Start a run of a workflow under a mandate and one parent budget
@@ -5388,6 +5702,61 @@ paths:
               schema:
                 $ref: "#/components/schemas/urn_fedora_schema_error_2"
         "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+  /v2/workflow-runs:
+    get:
+      summary: The buyer organization's workflow runs, newest first (steps are on GET
+        /workflow-runs/{id})
+      tags:
+        - operations-v2
+      parameters:
+        - schema:
+            type: string
+            maxLength: 200
+          in: query
+          name: cursor
+          required: false
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+          in: query
+          name: limit
+          required: false
+        - schema:
+            enum:
+              - RUNNING
+              - SUCCEEDED
+              - FAILED
+              - CANCELLED
+          in: query
+          name: status
+          required: false
+        - schema:
+            type: string
+            pattern: ^wf_[0-9A-HJKMNP-TV-Z]{26}$
+          in: query
+          name: workflowId
+          required: false
+      responses:
+        "400":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
           description: Error object (v2)
           content:
             application/json:
@@ -6154,6 +6523,62 @@ paths:
               schema:
                 $ref: "#/components/schemas/urn_fedora_schema_error_2"
         "404":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+    get:
+      summary: Leases where the caller's organization is the provider or the buyer,
+        newest first
+      tags:
+        - network-v2
+      description: Unit counts are on GET /leases/{id}, which reconciles them first.
+      parameters:
+        - schema:
+            type: string
+            maxLength: 200
+          in: query
+          name: cursor
+          required: false
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+          in: query
+          name: limit
+          required: false
+        - schema:
+            enum:
+              - OFFERED
+              - ACTIVE
+              - DECLINED
+              - REVOKED
+          in: query
+          name: status
+          required: false
+        - schema:
+            enum:
+              - provider
+              - buyer
+          in: query
+          name: side
+          required: false
+      responses:
+        "400":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "401":
+          description: Error object (v2)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/urn_fedora_schema_error_2"
+        "403":
           description: Error object (v2)
           content:
             application/json:

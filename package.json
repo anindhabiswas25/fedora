@@ -38,6 +38,8 @@
     "fedora": "node apps/cli/bin/fedora.ts",
     "audit:export": "pnpm --filter @fedora/indexer audit-export",
     "catalog:generate": "node packages/catalog/src/generate.ts",
+    "catalog:web": "node packages/catalog/src/export-web.ts",
+    "catalog:web:check": "node packages/catalog/src/export-web.ts --check",
     "security:matrix": "node packages/test-fixtures/src/security-matrix-render.ts"
   },
   "devDependencies": {

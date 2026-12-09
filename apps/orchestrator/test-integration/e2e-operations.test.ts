@@ -854,3 +854,182 @@ describe("a workflow step that fails after an earlier paid step", () => {
     expect(await r.fundPending()).toEqual([]);
   });
 });
+
+describe("list endpoints: complete, newest first, paged, filtered and tenant-scoped", () => {
+  /** Walks every page of a list with a small page size and returns the ids in order. */
+  async function all(token: string, path: string, idOf: (x: any) => string): Promise<string[]> {
+    const ids: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const sep = path.includes("?") ? "&" : "?";
+      const r = await P.call("GET", `${path}${sep}limit=2${cursor ? `&cursor=${cursor}` : ""}`, {
+        token,
+      });
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      ids.push(...r.body.data.map(idOf));
+      cursor = r.body.nextCursor;
+    } while (cursor);
+    return ids;
+  }
+  const orgOf = async () =>
+    (await s.sql<{ org_id: string }[]>`SELECT org_id FROM mandates LIMIT 1`)[0]!.org_id;
+
+  it("quotes, schedules, workflows and runs match the database exactly, across pages", async () => {
+    const org = await orgOf();
+    const expectIds = async (
+      table: "quotes" | "schedules" | "workflows" | "workflow_runs",
+      got: string[],
+    ) => {
+      const rows =
+        table === "quotes"
+          ? await s.sql<
+              { id: string }[]
+            >`SELECT id FROM quotes WHERE org_id = ${org} AND schema_version = '2.0' ORDER BY id DESC`
+          : await s.sql<
+              { id: string }[]
+            >`SELECT id FROM ${s.sql(table)} WHERE org_id = ${org} ORDER BY id DESC`;
+      expect(rows.length).toBeGreaterThan(1);
+      expect(got).toEqual(rows.map((r) => r.id));
+    };
+    await expectIds("quotes", await all(st.ownerToken, "/v2/quotes", (x) => x.quoteId));
+    await expectIds("schedules", await all(st.ownerToken, "/v2/schedules", (x) => x.scheduleId));
+    await expectIds("workflows", await all(st.ownerToken, "/v2/workflows", (x) => x.workflowId));
+    await expectIds("workflow_runs", await all(st.ownerToken, "/v2/workflow-runs", (x) => x.runId));
+    // Service principals see the same lists for their own organization.
+    expect(await all(st.agentToken, "/v2/quotes", (x) => x.quoteId)).toEqual(
+      await all(st.ownerToken, "/v2/quotes", (x) => x.quoteId),
+    );
+  });
+
+  it("filters agree with the detail views", async () => {
+    const cancelled = await P.call("GET", "/v2/schedules?status=CANCELLED", {
+      token: st.ownerToken,
+    });
+    expect(cancelled.body.data.length).toBeGreaterThan(0);
+    for (const sc of cancelled.body.data) {
+      const one = await P.call("GET", `/v2/schedules/${sc.scheduleId}`, { token: st.ownerToken });
+      expect(one.body.status).toBe("CANCELLED");
+      expect(one.body.reserved).toBe(sc.reserved);
+    }
+    const failed = await P.call("GET", "/v2/workflow-runs?status=FAILED", { token: st.ownerToken });
+    expect(failed.body.data.length).toBeGreaterThan(0);
+    for (const r of failed.body.data) {
+      const one = await P.call("GET", `/v2/workflow-runs/${r.runId}`, { token: st.ownerToken });
+      expect(one.body).toMatchObject({ status: "FAILED", budget: r.budget, reserved: r.reserved });
+    }
+    for (const status of ["SIGNED", "DECLINED", "EXPIRED", "PENDING_SIGNATURE"]) {
+      const q = await P.call("GET", `/v2/quotes?status=${status}&limit=100`, {
+        token: st.ownerToken,
+      });
+      expect(q.status).toBe(200);
+      for (const x of q.body.data) {
+        const one = await P.call("GET", `/v2/quotes/${x.quoteId}`, { token: st.ownerToken });
+        expect(one.body.status).toBe(status);
+      }
+    }
+    const byCategory = await P.call("GET", "/v2/quotes?categoryId=compute.batch&limit=100", {
+      token: st.ownerToken,
+    });
+    expect(byCategory.body.data.length).toBeGreaterThan(0);
+    expect(byCategory.body.data.every((x: any) => x.categoryId === "compute.batch")).toBe(true);
+  });
+
+  it("mandates and service principals are listed without secrets", async () => {
+    const m = await P.call("GET", "/v1/mandates", { token: st.ownerToken });
+    expect(m.status).toBe(200);
+    expect(m.body.data.map((x: any) => x.mandateId)).toContain(st.mandateId);
+    expect(
+      (await P.call("GET", "/v1/mandates?status=REVOKED", { token: st.ownerToken })).body.data,
+    ).toEqual([]);
+    const p = await P.call("GET", "/v1/principals", { token: st.ownerToken });
+    expect(p.status).toBe(200);
+    expect(p.body.data.length).toBeGreaterThan(0);
+    const text = JSON.stringify(p.body);
+    expect(text).not.toMatch(/secret|fk_|ft_/i);
+    // A service principal without principals:write cannot list its organization's principals.
+    expect((await P.call("GET", "/v1/principals", { token: st.agentToken })).status).toBe(403);
+  });
+
+  it("another organization sees none of it, and a provider cannot read buyer lists", async () => {
+    const stranger = privateKeyToAccount(generatePrivateKey());
+    const tok = await P.signIn(stranger);
+    const org = await P.call("POST", "/v1/organizations", {
+      token: tok,
+      body: { name: "stranger", kind: "customer" },
+    });
+    expect(org.status).toBe(201);
+    for (const path of [
+      "/v2/quotes",
+      "/v2/schedules",
+      "/v2/workflows",
+      "/v2/workflow-runs",
+      "/v1/mandates",
+      "/v1/principals",
+    ]) {
+      const r = await P.call("GET", path, { token: tok });
+      expect(r.status, path).toBe(200);
+      expect(r.body.data, path).toEqual([]);
+    }
+    for (const path of ["/v2/quotes", "/v2/schedules", "/v2/workflow-runs", "/v1/mandates"]) {
+      expect((await P.call("GET", path, { token: st.providerToken })).status, path).toBe(403);
+    }
+    expect((await P.call("GET", "/v2/quotes?cursor=%25%25%25", { token: tok })).status).toBe(200);
+  });
+});
+
+describe("sign-out revokes the session on the server", () => {
+  it("logout ends this token only; allSessions ends every wallet session", async () => {
+    const who = privateKeyToAccount(generatePrivateKey());
+    const a = await P.signIn(who);
+    const b = await P.signIn(who);
+    const out = await P.call("POST", "/v1/auth/logout", { token: a });
+    expect(out.status, JSON.stringify(out.body)).toBe(200);
+    expect(out.body.revoked).toBe(1);
+    expect((await P.call("GET", "/v1/me", { token: a })).status).toBe(401);
+    expect((await P.call("GET", "/v1/me", { token: b })).status).toBe(200);
+
+    const c = await P.signIn(who);
+    const all = await P.call("POST", "/v1/auth/logout?allSessions=true", { token: b });
+    expect(all.body.revoked).toBe(2);
+    expect((await P.call("GET", "/v1/me", { token: b })).status).toBe(401);
+    expect((await P.call("GET", "/v1/me", { token: c })).status).toBe(401);
+    // A revoked token can't sign out again, and signing in again still works.
+    expect((await P.call("POST", "/v1/auth/logout", { token: a })).status).toBe(401);
+    expect((await P.call("GET", "/v1/me", { token: await P.signIn(who) })).status).toBe(200);
+  });
+
+  it("a service principal can drop its own token but not use allSessions", async () => {
+    const sp = await P.servicePrincipal(st.ownerToken, ["jobs:read"]);
+    const bad = await P.call("POST", "/v1/auth/logout?allSessions=true", { token: sp.token });
+    expect(bad.status).toBe(400);
+    expect((await P.call("POST", "/v1/auth/logout", { token: sp.token })).body.revoked).toBe(1);
+    expect((await P.call("GET", "/v2/jobs", { token: sp.token })).status).toBe(401);
+  });
+});
+
+describe("GET /v2/provider/services: a provider's own services with every version", () => {
+  it("matches the database, says why a version is not hireable, and is provider-only", async () => {
+    const r = await P.call("GET", "/v2/provider/services?limit=100", { token: st.providerToken });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    const [prov] = await s.sql<
+      { org_id: string }[]
+    >`SELECT org_id FROM providers WHERE id = ${st.providerId}`;
+    const services = await s.sql<{ id: string }[]>`
+      SELECT id FROM services WHERE org_id = ${prov!.org_id} ORDER BY id DESC`;
+    expect(r.body.data.map((x: any) => x.serviceId)).toEqual(services.map((x) => x.id));
+    const versions = await s.sql<{ id: string; status: string }[]>`
+      SELECT id, status FROM service_versions WHERE org_id = ${prov!.org_id}`;
+    const listed = r.body.data.flatMap((x: any) => x.versions);
+    expect(listed.map((v: any) => v.serviceVersionId).sort()).toEqual(
+      versions.map((v) => v.id).sort(),
+    );
+    for (const v of listed) {
+      expect(v.status).toBe(versions.find((x) => x.id === v.serviceVersionId)!.status);
+      if (!v.hireable) expect(typeof v.notHireableReason).toBe("string");
+    }
+    expect(listed.some((v: any) => v.hireable)).toBe(true);
+    expect((await P.call("GET", "/v2/provider/services", { token: st.ownerToken })).status).toBe(
+      403,
+    );
+  });
+});

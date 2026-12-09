@@ -631,3 +631,47 @@ describe("SEC-03: a provider cannot approve or be its own evaluator", () => {
     expect(stolen.status).toBe(403);
   });
 });
+
+describe("GET /v2/leases: each side sees its own leases, newest first", () => {
+  it("provider and buyer lists match the database; a stranger sees none", async () => {
+    const asBuyer = { "fedora-org": st.customerOrgId };
+    const rows = await s.sql<{ id: string; provider_org_id: string }[]>`
+      SELECT id, provider_org_id FROM leases WHERE buyer_org_id = ${st.customerOrgId} ORDER BY id DESC`;
+    expect(rows.length).toBeGreaterThan(1);
+    const buyer = await P.call("GET", "/v2/leases?limit=100", {
+      token: st.ownerToken,
+      headers: asBuyer,
+    });
+    expect(buyer.status, JSON.stringify(buyer.body)).toBe(200);
+    expect(buyer.body.data.map((l: any) => l.leaseId)).toEqual(rows.map((r) => r.id));
+    expect(buyer.body.data.every((l: any) => l.side === "buyer")).toBe(true);
+
+    const provider = await P.call("GET", "/v2/leases?side=provider&limit=100", {
+      token: st.providerToken,
+      headers: { "fedora-org": st.providerOrgId },
+    });
+    expect(provider.status, JSON.stringify(provider.body)).toBe(200);
+    expect(provider.body.data.map((l: any) => l.leaseId)).toEqual(
+      rows.filter((r) => r.provider_org_id === st.providerOrgId).map((r) => r.id),
+    );
+    expect(provider.body.data.every((l: any) => l.side === "provider")).toBe(true);
+    // The buyer is never the provider side here.
+    expect(
+      (await P.call("GET", "/v2/leases?side=provider", { token: st.ownerToken, headers: asBuyer }))
+        .body.data,
+    ).toEqual([]);
+
+    const revoked = await P.call("GET", "/v2/leases?status=REVOKED&limit=100", {
+      token: st.ownerToken,
+    });
+    expect(revoked.body.data.length).toBeGreaterThan(0);
+    expect(revoked.body.data.every((l: any) => l.status === "REVOKED")).toBe(true);
+
+    const tok = await P.signIn(privateKeyToAccount(generatePrivateKey()));
+    await P.call("POST", "/v1/organizations", {
+      token: tok,
+      body: { name: "stranger", kind: "customer" },
+    });
+    expect((await P.call("GET", "/v2/leases", { token: tok })).body.data).toEqual([]);
+  });
+});

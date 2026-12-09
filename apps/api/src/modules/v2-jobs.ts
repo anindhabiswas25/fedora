@@ -29,7 +29,7 @@ import { SLOT_HELD } from "../catalog.ts";
 import { unknownCategory } from "../catalog-registry.ts";
 import type { Db } from "../db.ts";
 import { INPUT_AUTHORIZERS } from "../profile-hooks.ts";
-import { errorsV2, idParam } from "../schemas.ts";
+import { decodeCursor, encodeCursor, errorsV2, idParam, paginationQuery } from "../schemas.ts";
 import {
   dataClassAllowed,
   loadPolicy,
@@ -729,6 +729,62 @@ export async function jobsV2Routes(app: FastifyInstance, ctx: AppContext) {
       const { row, now, quoteId } = await createQuoteV2(ctx, t, intent, req.id);
       reply.header("location", `/v2/quotes/${quoteId}`);
       return reply.code(202).send(quoteViewV2(row, now));
+    },
+  );
+
+  app.get(
+    "/quotes",
+    {
+      schema: {
+        tags: ["procurement-v2"],
+        summary: "The buyer organization's v2 quotes, newest first",
+        description:
+          "EXPIRED is derived exactly as on GET /quotes/{id}: an undeclined quote past its expiry. Filtering " +
+          "by PENDING_SIGNATURE or SIGNED therefore returns unexpired quotes only.",
+        querystring: {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            ...paginationQuery,
+            status: { enum: ["PENDING_SIGNATURE", "SIGNED", "DECLINED", "EXPIRED"] },
+            categoryId: { type: "string", pattern: "^[a-z][a-z0-9_.-]{0,63}$" },
+          },
+        },
+        response: errorsV2(400, 401, 403),
+      },
+    },
+    async (req) => {
+      const t = await requireTenant(sql, req, "quotes:read", "customer");
+      const q = req.query as {
+        cursor?: string;
+        limit: number;
+        status?: "PENDING_SIGNATURE" | "SIGNED" | "DECLINED" | "EXPIRED";
+        categoryId?: string;
+      };
+      const before = decodeCursor(q.cursor);
+      // The same clock as the view, so a filter never disagrees with the status it returns.
+      const now = ctx.now();
+      const byStatus =
+        q.status === "EXPIRED"
+          ? sql`AND status <> 'DECLINED' AND quote_expiry <= to_timestamp(${now})`
+          : q.status === "DECLINED"
+            ? sql`AND status = 'DECLINED'`
+            : q.status
+              ? sql`AND status = ${q.status} AND quote_expiry > to_timestamp(${now})`
+              : sql``;
+      const rows = await sql<QuoteRowV2[]>`
+        SELECT id, service_version_id, job_id, agreement, terms_hash, quote_expiry, status,
+               provider_signature, created_at
+          FROM quotes
+         WHERE org_id = ${t.orgId} AND schema_version = '2.0' ${byStatus}
+               ${q.categoryId ? sql`AND agreement->>'categoryId' = ${q.categoryId}` : sql``}
+               ${before ? sql`AND id < ${before}` : sql``}
+         ORDER BY id DESC LIMIT ${q.limit + 1}`;
+      const page = rows.slice(0, q.limit);
+      return {
+        data: page.map((r) => quoteViewV2(r, now)),
+        nextCursor: rows.length > q.limit ? encodeCursor(page.at(-1)!.id) : null,
+      };
     },
   );
 

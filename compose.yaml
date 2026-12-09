@@ -94,6 +94,10 @@ services:
       HOST: 0.0.0.0
       PORT: "8080"
       PUBLIC_BASE_URL: http://api:8080
+      # Sign-in messages name the web app's origin (landing/, `next dev` on 3000), so wallets don't flag a
+      # domain mismatch. The CLI signs whatever message the API issues, so it is unaffected.
+      AUTH_DOMAIN: localhost:3000
+      AUTH_URI: http://localhost:3000
       ARTIFACT_DIR: /data/artifacts
       # Endpoint proof for the demo provider: its public origin is served by the demo container.
       DEV_PROVIDER_ROUTES: '{"https://reference.provider.example":"http://demo:7070"}'

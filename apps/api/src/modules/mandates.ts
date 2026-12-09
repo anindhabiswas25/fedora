@@ -7,7 +7,7 @@ import { audit } from "../audit.ts";
 import { requireTenant } from "../auth.ts";
 import { loadCatalog } from "../catalog.ts";
 import type { TxRequest } from "../chain.ts";
-import { errors, idParam, ref } from "../schemas.ts";
+import { decodeCursor, encodeCursor, errors, idParam, paginationQuery, ref } from "../schemas.ts";
 import { loadPolicy, policyExclusions, v1PolicyExclusions } from "../tenant-policy.ts";
 import { reviewerConflicts } from "./v2-jobs.ts";
 import { evaluatorConflicts, loadEvaluator } from "./v2-network.ts";
@@ -78,6 +78,43 @@ export async function mandateRoutes(app: FastifyInstance, ctx: AppContext) {
     if (!m) throw new FedoraError("NOT_FOUND", "mandate not found");
     return m;
   };
+
+  app.get(
+    "/mandates",
+    {
+      schema: {
+        tags: ["authority"],
+        summary: "Mandates of the caller's organization, newest first",
+        description:
+          "Each row is the API's record, as of its last sync with the chain (syncedAt). Use POST " +
+          "/mandates/{id}/sync to re-read one from the vault before relying on it.",
+        querystring: {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            ...paginationQuery,
+            status: { enum: ["PREPARED", "ACTIVE", "REVOKED"] },
+          },
+        },
+        response: errors(400, 401, 403),
+      },
+    },
+    async (req) => {
+      const t = await requireTenant(sql, req, "quotes:read", "customer");
+      const q = req.query as { cursor?: string; limit: number; status?: MandateRow["status"] };
+      const before = decodeCursor(q.cursor);
+      const rows = await sql<MandateRow[]>`
+        SELECT ${sql.unsafe(MANDATE_COLUMNS)} FROM mandates
+         WHERE org_id = ${t.orgId} ${q.status ? sql`AND status = ${q.status}` : sql``}
+               ${before ? sql`AND id < ${before}` : sql``}
+         ORDER BY id DESC LIMIT ${q.limit + 1}`;
+      const page = rows.slice(0, q.limit);
+      return {
+        data: page.map(mandateView),
+        nextCursor: rows.length > q.limit ? encodeCursor(page.at(-1)!.id) : null,
+      };
+    },
+  );
 
   app.post(
     "/mandates/prepare",

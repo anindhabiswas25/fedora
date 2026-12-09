@@ -1,0 +1,2099 @@
+{
+  "type": "fedora.web-catalog",
+  "schemaVersion": "1.0",
+  "source": {
+    "snapshot": "docs/release-evidence/aevum-registry-snapshot.json",
+    "takenAt": "2026-12-06T22:45:35Z",
+    "chainIds": [
+      44005
+    ]
+  },
+  "categories": [
+    {
+      "categoryId": "software.api",
+      "displayName": "API validation",
+      "description": "Run a pinned suite of assertions against an approved staging API; the evaluator replays it independently. A valid report that finds defects is a delivered job.",
+      "allowedRiskTiers": [
+        "low"
+      ],
+      "capabilities": [
+        {
+          "capabilityId": "api.validate",
+          "description": "Validate API status codes and response schemas against a pinned suite."
+        }
+      ],
+      "defaultProfileId": "api-replay-v1",
+      "planStep": 0,
+      "label": "ACTIVE_TESTNET",
+      "codeStatus": "active_testnet",
+      "codeEvidence": "docs/aevum-deployment.md (live end-to-end run on QDay Aevum, 2026-12-05); docs/release-evidence/F0-baseline.md",
+      "registryStatus": "active_testnet",
+      "registryEvidence": "docs/aevum-deployment.md (live end-to-end run on QDay Aevum, 2026-12-05); docs/release-evidence/F0-baseline.md",
+      "profiles": [
+        "api-replay-v1@1.0.0"
+      ],
+      "liveServices": 1,
+      "settledOnChain": {
+        "completed": 1,
+        "rejected": 0,
+        "expired": 1,
+        "lastFinalTx": "0x8b691d499d6ddad05cdbfc005abc8146dbb5a4bc52d1e34fb53dff75d372de86"
+      },
+      "missingGates": [
+        "independent security audit",
+        "legal review",
+        "independent external provider"
+      ]
+    },
+    {
+      "categoryId": "software.browser",
+      "displayName": "Browser and release verification",
+      "description": "Run versioned user-journey steps against an approved staging site with synthetic data; the evaluator reruns them in a fresh browser session.",
+      "allowedRiskTiers": [
+        "low",
+        "supervised"
+      ],
+      "capabilities": [
+        {
+          "capabilityId": "browser.journey",
+          "description": "Check a scripted user journey on a pinned release."
+        },
+        {
+          "capabilityId": "browser.release-check",
+          "description": "Verify a release against agreed browser assertions."
+        }
+      ],
+      "defaultProfileId": "browser-replay-v1",
+      "planStep": 8,
+      "label": "TESTED_LOCAL",
+      "codeStatus": "tested_local",
+      "codeEvidence": "categories/software-browser/test (14 gold cases; real Chromium observations and confinement); docs/release-evidence/step-8-software-ai.md",
+      "registryStatus": "planned",
+      "registryEvidence": null,
+      "profiles": [
+        "browser-replay-v1@1.0.0"
+      ],
+      "liveServices": 0,
+      "settledOnChain": {
+        "completed": 0,
+        "rejected": 0,
+        "expired": 0,
+        "lastFinalTx": null
+      },
+      "missingGates": [
+        "Aevum run",
+        "testnet activation",
+        "independent security audit",
+        "legal review",
+        "independent external provider"
+      ]
+    },
+    {
+      "categoryId": "software.code",
+      "displayName": "Code validation",
+      "description": "Inspect or repair code in an isolated checkout; the evaluator applies the patch to a clean checkout and runs pinned and hidden tests. No merge or deployment.",
+      "allowedRiskTiers": [
+        "low",
+        "supervised"
+      ],
+      "capabilities": [
+        {
+          "capabilityId": "code.inspect",
+          "description": "Report known test failures and review findings."
+        },
+        {
+          "capabilityId": "code.repair",
+          "description": "Deliver a patch that satisfies agreed tests."
+        }
+      ],
+      "defaultProfileId": "code-test-v1",
+      "planStep": 8,
+      "label": "IMPLEMENTED",
+      "codeStatus": "implemented",
+      "codeEvidence": null,
+      "registryStatus": "planned",
+      "registryEvidence": null,
+      "profiles": [
+        "code-test-v1@1.0.0"
+      ],
+      "liveServices": 0,
+      "settledOnChain": {
+        "completed": 0,
+        "rejected": 0,
+        "expired": 0,
+        "lastFinalTx": null
+      },
+      "missingGates": [
+        "local end-to-end evidence",
+        "Aevum run",
+        "testnet activation",
+        "independent security audit",
+        "legal review",
+        "independent external provider",
+        "not hireable until gVisor and a host security review (ADR-011)"
+      ]
+    },
+    {
+      "categoryId": "ai.assessment",
+      "displayName": "AI agent assessment",
+      "description": "Assess an agent on known-answer and hidden tasks with repeated trials, cost, latency and policy checks. Paid for a valid assessment, never for a passing grade.",
+      "allowedRiskTiers": [
+        "low",
+        "supervised"
+      ],
+      "capabilities": [
+        {
+          "capabilityId": "agent.reliability",
+          "description": "Measure task reliability over repeated trials."
+        },
+        {
+          "capabilityId": "agent.injection-resilience",
+          "description": "Measure resistance to prompt injection with synthetic fixtures."
+        }
+      ],
+      "defaultProfileId": "agent-benchmark-v1",
+      "planStep": 8,
+      "label": "TESTED_LOCAL",
+      "codeStatus": "tested_local",
+      "codeEvidence": "categories/ai-assessment/test (15 gold cases; real candidate protocol); docs/release-evidence/step-8-software-ai.md",
+      "registryStatus": "planned",
+      "registryEvidence": null,
+      "profiles": [
+        "agent-benchmark-v1@1.0.0"
+      ],
+      "liveServices": 0,
+      "settledOnChain": {
+        "completed": 0,
+        "rejected": 0,
+        "expired": 0,
+        "lastFinalTx": null
+      },
+      "missingGates": [
+        "Aevum run",
+        "testnet activation",
+        "independent security audit",
+        "legal review",
+        "independent external provider"
+      ]
+    },
+    {
+      "categoryId": "data.retrieve",
+      "displayName": "Verified data retrieval",
+      "description": "Retrieve data from allowed, licensed sources with per-record provenance; the evaluator checks schema, freshness, provenance and a sample against the sources.",
+      "allowedRiskTiers": [
+        "low",
+        "supervised"
+      ],
+      "capabilities": [
+        {
+          "capabilityId": "data.retrieve",
+          "description": "Retrieve records with provenance from allowed sources."
+        }
+      ],
+      "defaultProfileId": "data-provenance-v1",
+      "planStep": 7,
+      "label": "TESTED_AEVUM",
+      "codeStatus": "tested_local",
+      "codeEvidence": "categories/data-retrieve/test (conformance and cross-implementation); docs/release-evidence/step-7-deterministic.md",
+      "registryStatus": "tested_aevum",
+      "registryEvidence": "docs/release-evidence/step-7-deterministic.md (Aevum 44005: D-03 job 0xe813d4e0…f53e ACCEPTED, settle 0xc11a7c30…d2a2; stale job 0x29fc55c7…4de4 REJECTED STALE_DATA, settle 0x6bbc2a12…851f; unlicensed source refused before quoting)",
+      "profiles": [
+        "data-provenance-v1@1.0.0"
+      ],
+      "liveServices": 1,
+      "settledOnChain": {
+        "completed": 1,
+        "rejected": 1,
+        "expired": 1,
+        "lastFinalTx": "0x6bbc2a12567ee0d40ea23d21c3671f962162cc382c79867e9cb8c8dc3847851f"
+      },
+      "missingGates": [
+        "testnet activation",
+        "independent security audit",
+        "legal review",
+        "independent external provider"
+      ]
+    },
+    {
+      "categoryId": "data.transform",
+      "displayName": "Data transformation",
+      "description": "Normalize, deduplicate or aggregate a structured dataset under an agreed recipe; the evaluator recomputes the transformation and checks row and total conservation.",
+      "allowedRiskTiers": [
+        "low"
+      ],
+      "capabilities": [
+        {
+          "capabilityId": "csv.normalize",
+          "description": "Normalize a CSV or JSON dataset to an agreed schema."
+        },
+        {
+          "capabilityId": "csv.deduplicate",
+          "description": "Deduplicate records by explicit keys."
+        },
+        {
+          "capabilityId": "data.aggregate",
+          "description": "Aggregate records under agreed rounding rules."
+        }
+      ],
+      "defaultProfileId": "data-transform-v1",
+      "planStep": 6,
+      "label": "TESTED_AEVUM",
+      "codeStatus": "tested_local",
+      "codeEvidence": "categories/data-transform/test (conformance: 16 gold cases, determinism, tamper; TypeScript and Python implementations agree on 403 inputs); apps/orchestrator/test-integration/e2e-v2.test.ts (settled locally); docs/release-evidence/step-6-data-transform.md",
+      "registryStatus": "tested_aevum",
+      "registryEvidence": "docs/release-evidence/step-6-data-transform.md (Aevum 44005: D-01 job 0x29540e69…ab94 ACCEPTED, settle 0xf7ea3251…5252; D-02 job 0xc6f12f2c…da58 REJECTED ROW_CONSERVATION, settle 0xc2d18a10…26b1)",
+      "profiles": [
+        "data-transform-v1@1.0.0"
+      ],
+      "liveServices": 1,
+      "settledOnChain": {
+        "completed": 1,
+        "rejected": 1,
+        "expired": 1,
+        "lastFinalTx": "0xc2d18a109a430d206487fef667ea4b3973d9c11061030f500303ea032a4b26b1"
+      },
+      "missingGates": [
+        "testnet activation",
+        "independent security audit",
+        "legal review",
+        "independent external provider"
+      ]
+    },
+    {
+      "categoryId": "research.report",
+      "displayName": "Evidence-backed research",
+      "description": "Produce a report with a claim-to-source map; the evaluator resolves citations and checks support and coverage, with human acceptance for nuanced conclusions.",
+      "allowedRiskTiers": [
+        "supervised"
+      ],
+      "capabilities": [
+        {
+          "capabilityId": "research.report",
+          "description": "Write a sourced report on an agreed question."
+        }
+      ],
+      "defaultProfileId": "research-source-v1",
+      "planStep": 9,
+      "label": "TESTED_AEVUM",
+      "codeStatus": "tested_local",
+      "codeEvidence": "categories/research-report/test (16 gold cases; human review required, ADR-012); apps/orchestrator/test-integration/e2e-review.test.ts (H-01, H-02, R-01 settled locally); docs/release-evidence/step-9-review.md",
+      "registryStatus": "tested_aevum",
+      "registryEvidence": "docs/release-evidence/aevum-smoke-research-content.md (Aevum 44005, 2026-12-07: reviewer-signed accept and reject settled and claimed; platform-operated testnet reviewer; audit export 0 discrepancies at block 5062324)",
+      "profiles": [
+        "research-source-v1@1.0.0"
+      ],
+      "liveServices": 1,
+      "settledOnChain": {
+        "completed": 1,
+        "rejected": 1,
+        "expired": 0,
+        "lastFinalTx": "0x999290ea4825912a2f0b7e13f27619160819c85ed432ad0cfef3ed4d4658fe57"
+      },
+      "missingGates": [
+        "testnet activation",
+        "independent security audit",
+        "legal review",
+        "independent external provider",
+        "settles only on a human reviewer's signature (ADR-012)"
+      ]
+    },
+    {
+      "categoryId": "documents.extract",
+      "displayName": "Document extraction",
+      "description": "Extract structured fields with page-level evidence from authorized documents; the evaluator checks grounding and arithmetic and escalates uncertain fields.",
+      "allowedRiskTiers": [
+        "supervised"
+      ],
+      "capabilities": [
+        {
+          "capabilityId": "document.extract-fields",
+          "description": "Extract agreed fields with evidence references."
+        },
+        {
+          "capabilityId": "document.classify",
+          "description": "Classify documents into agreed classes."
+        }
+      ],
+      "defaultProfileId": "document-grounding-v1",
+      "planStep": 9,
+      "label": "TESTED_AEVUM",
+      "codeStatus": "tested_local",
+      "codeEvidence": "categories/documents-extract/test (21 gold cases; TypeScript and Python agree on 406 invoices); apps/orchestrator/test-integration/e2e-review.test.ts (DOC-01 settled locally); docs/release-evidence/step-9-review.md",
+      "registryStatus": "tested_aevum",
+      "registryEvidence": "docs/release-evidence/aevum-smoke-monitor-documents.md (Aevum 44005, 2026-12-07: accepted and rejected jobs settled and claimed; audit export 0 discrepancies at block 5061397)",
+      "profiles": [
+        "document-grounding-v1@1.0.0"
+      ],
+      "liveServices": 1,
+      "settledOnChain": {
+        "completed": 1,
+        "rejected": 1,
+        "expired": 0,
+        "lastFinalTx": "0xc4363f433d144f6509f88d09d4504a8fbd65ebc6169741a77a3dd7b5392991c5"
+      },
+      "missingGates": [
+        "testnet activation",
+        "independent security audit",
+        "legal review",
+        "independent external provider",
+        "uncertain fields escalate to a human reviewer (ADR-012)"
+      ]
+    },
+    {
+      "categoryId": "compute.batch",
+      "displayName": "Bounded computation",
+      "description": "Run a reviewed, deterministic computation on a typed dataset; the evaluator recomputes it or checks stated invariants within a frozen tolerance.",
+      "allowedRiskTiers": [
+        "low"
+      ],
+      "capabilities": [
+        {
+          "capabilityId": "compute.statistics",
+          "description": "Compute agreed statistics deterministically."
+        },
+        {
+          "capabilityId": "compute.aggregate",
+          "description": "Aggregate a dataset under a reviewed algorithm."
+        }
+      ],
+      "defaultProfileId": "compute-replay-v1",
+      "planStep": 7,
+      "label": "TESTED_AEVUM",
+      "codeStatus": "tested_local",
+      "codeEvidence": "categories/compute-batch/test (conformance and cross-implementation); docs/release-evidence/step-7-deterministic.md",
+      "registryStatus": "tested_aevum",
+      "registryEvidence": "docs/release-evidence/step-7-deterministic.md (Aevum 44005: C-01 job 0xc2687f69…a2d2 ACCEPTED, settle 0x36c7c288…f34e; wrong computation job 0x5d375584…863d REJECTED RESULT_MISMATCH, settle 0xc86d08a4…fae9)",
+      "profiles": [
+        "compute-replay-v1@1.0.0"
+      ],
+      "liveServices": 1,
+      "settledOnChain": {
+        "completed": 1,
+        "rejected": 1,
+        "expired": 0,
+        "lastFinalTx": "0xc86d08a4c0cc8f04de883e34fee6c80137475e4f84fa7c86b844e2029fa7fae9"
+      },
+      "missingGates": [
+        "testnet activation",
+        "independent security audit",
+        "legal review",
+        "independent external provider"
+      ]
+    },
+    {
+      "categoryId": "content.generate",
+      "displayName": "Reviewed content",
+      "description": "Deliver copy or design artifacts with usage rights; automated checks cover format and completeness, and a human accepts quality within a set window.",
+      "allowedRiskTiers": [
+        "supervised"
+      ],
+      "capabilities": [
+        {
+          "capabilityId": "content.copy",
+          "description": "Write copy to an agreed brief."
+        },
+        {
+          "capabilityId": "content.design",
+          "description": "Produce design artifacts to an agreed brief."
+        }
+      ],
+      "defaultProfileId": "human-review-v1",
+      "planStep": 11,
+      "label": "TESTED_AEVUM",
+      "codeStatus": "tested_local",
+      "codeEvidence": "categories/content-generate/test (13 gold cases; human review required, ADR-012); apps/orchestrator/test-integration/e2e-operations.test.ts (settled locally); docs/release-evidence/step-11-operations.md",
+      "registryStatus": "tested_aevum",
+      "registryEvidence": "docs/release-evidence/aevum-smoke-research-content.md (Aevum 44005, 2026-12-07: reviewer-signed accept and reject settled and claimed; platform-operated testnet reviewer; audit export 0 discrepancies at block 5062324)",
+      "profiles": [
+        "human-review-v1@1.0.0"
+      ],
+      "liveServices": 1,
+      "settledOnChain": {
+        "completed": 1,
+        "rejected": 1,
+        "expired": 0,
+        "lastFinalTx": "0x6b546e3501ff4fd433fe99be801cbf0bd57e9dccca5d077d507413e1826d79db"
+      },
+      "missingGates": [
+        "testnet activation",
+        "independent security audit",
+        "legal review",
+        "independent external provider",
+        "settles only on a human reviewer's signature (ADR-012)"
+      ]
+    },
+    {
+      "categoryId": "operations.monitor",
+      "displayName": "Scheduled checks",
+      "description": "Run authorized checks on a schedule under a bounded mandate; an outage is a valid finding, a check not performed is not.",
+      "allowedRiskTiers": [
+        "low"
+      ],
+      "capabilities": [
+        {
+          "capabilityId": "monitor.endpoint-check",
+          "description": "Check an authorized endpoint on a schedule."
+        }
+      ],
+      "defaultProfileId": "monitor-check-v1",
+      "planStep": 11,
+      "label": "TESTED_AEVUM",
+      "codeStatus": "tested_local",
+      "codeEvidence": "categories/operations-monitor/test (12 gold cases; real staging fixture up and down); apps/orchestrator/test-integration/e2e-operations.test.ts (settled locally); docs/release-evidence/step-11-operations.md",
+      "registryStatus": "tested_aevum",
+      "registryEvidence": "docs/release-evidence/aevum-smoke-monitor-documents.md (Aevum 44005, 2026-12-07: accepted and rejected jobs settled and claimed; audit export 0 discrepancies at block 5061397)",
+      "profiles": [
+        "monitor-check-v1@1.0.0"
+      ],
+      "liveServices": 1,
+      "settledOnChain": {
+        "completed": 1,
+        "rejected": 1,
+        "expired": 0,
+        "lastFinalTx": "0xf43741e9d13715b5b171d8164fff5d42b50719ea26c180d83e4f1338e50dc344"
+      },
+      "missingGates": [
+        "testnet activation",
+        "independent security audit",
+        "legal review",
+        "independent external provider"
+      ]
+    },
+    {
+      "categoryId": "operations.workflow",
+      "displayName": "Approved workflows",
+      "description": "Run a versioned graph of approved service steps within one budget; each paid step is its own fixed-price job.",
+      "allowedRiskTiers": [
+        "supervised"
+      ],
+      "capabilities": [
+        {
+          "capabilityId": "workflow.run",
+          "description": "Run an approved multi-step workflow."
+        }
+      ],
+      "defaultProfileId": "workflow-receipt-v1",
+      "planStep": 11,
+      "label": "PLANNED",
+      "codeStatus": "planned",
+      "codeEvidence": null,
+      "registryStatus": "planned",
+      "registryEvidence": null,
+      "profiles": [],
+      "liveServices": 0,
+      "settledOnChain": {
+        "completed": 0,
+        "rejected": 0,
+        "expired": 0,
+        "lastFinalTx": null
+      },
+      "missingGates": [
+        "local end-to-end evidence",
+        "Aevum run",
+        "testnet activation",
+        "independent security audit",
+        "legal review",
+        "independent external provider",
+        "the workflow engine is a platform feature, not a hireable category (ADR-014)"
+      ]
+    },
+    {
+      "categoryId": "enterprise.private",
+      "displayName": "Private enterprise services",
+      "description": "Services visible only to approved tenants and run in a customer-controlled runtime; the domain evaluator still applies.",
+      "allowedRiskTiers": [
+        "supervised"
+      ],
+      "capabilities": [
+        {
+          "capabilityId": "private.service",
+          "description": "Run a customer-approved private service."
+        }
+      ],
+      "defaultProfileId": "tenant-policy-v1",
+      "planStep": 14,
+      "label": "TESTED_LOCAL",
+      "codeStatus": "tested_local",
+      "codeEvidence": "categories/enterprise-private/test (11 gold cases); apps/gateway/test (E-02, local audit, no raw data leaves); apps/orchestrator/test-integration/e2e-gateway.test.ts (settled locally); docs/release-evidence/step-14-gateway.md",
+      "registryStatus": "planned",
+      "registryEvidence": null,
+      "profiles": [
+        "tenant-policy-v1@1.0.0"
+      ],
+      "liveServices": 0,
+      "settledOnChain": {
+        "completed": 0,
+        "rejected": 0,
+        "expired": 0,
+        "lastFinalTx": null
+      },
+      "missingGates": [
+        "Aevum run",
+        "testnet activation",
+        "independent security audit",
+        "legal review",
+        "independent external provider",
+        "runs only through a customer gateway (ADR-016)"
+      ]
+    }
+  ],
+  "profiles": [
+    {
+      "profileId": "api-replay-v1",
+      "version": "1.0.0",
+      "hash": "0xba090ff1397caf8649d2b792b95937e0a091e39b5a34961a0b25785554d92b3e",
+      "description": "Replays a pinned API suite twice against the approved staging target at the agreed revision and compares the runs with the provider's report. Defects found are the subject outcome, not a rejection.",
+      "categoryIds": [
+        "software.api"
+      ],
+      "assuranceModes": [
+        "a0-integrity",
+        "a1-deterministic"
+      ],
+      "maxRisk": "low",
+      "supportedRuntimes": [
+        "external",
+        "managed"
+      ],
+      "requiredArtifacts": [
+        "results.json",
+        "manifest.json"
+      ],
+      "allowedOperations": [
+        "approved_test"
+      ],
+      "qualification": {
+        "goldSetHash": "sha256:3afa65f2024c00ebf4147c33c62cf84b01b6d66ba2a7b529100a638a7344cf53",
+        "minCases": 12,
+        "minRepeats": 2
+      },
+      "codeStatus": "tested_local",
+      "registryStatus": "tested_local",
+      "evidence": "categories/software-api/test/conformance.test.ts (13 gold cases, determinism and tamper cases, pnpm check); docs/release-evidence/step-4-plugin-sdk.md",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "targetRef",
+          "suiteId",
+          "suiteHash",
+          "revision"
+        ],
+        "properties": {
+          "targetRef": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "suiteId": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+          },
+          "suiteHash": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          }
+        }
+      },
+      "acceptanceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      }
+    },
+    {
+      "profileId": "data-transform-v1",
+      "version": "1.0.0",
+      "hash": "0x89fef61b88fb4b3aa02125741747d3f75cacc21b698b7f84e3adda14961d2e9e",
+      "description": "Recomputes the agreed normalize-dedupe-v1 recipe from the committed input and compares the output byte for byte, with row conservation by key, totals, row mapping and formula-injection checks.",
+      "categoryIds": [
+        "data.transform"
+      ],
+      "assuranceModes": [
+        "a0-integrity",
+        "a1-deterministic"
+      ],
+      "maxRisk": "low",
+      "supportedRuntimes": [
+        "external",
+        "managed"
+      ],
+      "requiredArtifacts": [
+        "output.csv",
+        "mapping.json",
+        "report.json"
+      ],
+      "allowedOperations": [
+        "transform"
+      ],
+      "qualification": {
+        "goldSetHash": "sha256:e4e0426cee860bc4a417efe6e5cb545e0cc79a29cbb23dc738149380312f27ed",
+        "minCases": 12,
+        "minRepeats": 2
+      },
+      "codeStatus": "tested_local",
+      "registryStatus": "tested_aevum",
+      "evidence": "docs/release-evidence/step-6-data-transform.md (Aevum 44005: D-01 job 0x29540e69…ab94 ACCEPTED, settle 0xf7ea3251…5252; D-02 job 0xc6f12f2c…da58 REJECTED ROW_CONSERVATION, settle 0xc2d18a10…26b1)",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "dataset",
+          "recipe"
+        ],
+        "properties": {
+          "dataset": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "format",
+              "content"
+            ],
+            "properties": {
+              "format": {
+                "const": "csv"
+              },
+              "content": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 65536
+              }
+            }
+          },
+          "recipe": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "columns",
+              "keyColumns",
+              "dedupe",
+              "totals"
+            ],
+            "properties": {
+              "id": {
+                "const": "normalize-dedupe-v1"
+              },
+              "columns": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 32,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "name",
+                    "source",
+                    "type",
+                    "required"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                    },
+                    "source": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "type": {
+                      "enum": [
+                        "string",
+                        "integer",
+                        "decimal",
+                        "date"
+                      ]
+                    },
+                    "required": {
+                      "type": "boolean"
+                    },
+                    "decimals": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 8
+                    },
+                    "case": {
+                      "enum": [
+                        "none",
+                        "lower",
+                        "upper"
+                      ]
+                    }
+                  }
+                }
+              },
+              "keyColumns": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 8,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                }
+              },
+              "dedupe": {
+                "const": "keep-first"
+              },
+              "totals": {
+                "type": "array",
+                "maxItems": 8,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                }
+              }
+            }
+          }
+        }
+      },
+      "acceptanceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      }
+    },
+    {
+      "profileId": "compute-replay-v1",
+      "version": "1.0.0",
+      "hash": "0x245263e3ace45989eac73ca4aa5cce5a87c820b612d29094de8e556f99e5e819",
+      "description": "Recomputes a reviewed deterministic computation (stats-v1, group-sum-v1) from the committed input with exact arithmetic and compares every value within the agreement's frozen tolerance.",
+      "categoryIds": [
+        "compute.batch"
+      ],
+      "assuranceModes": [
+        "a0-integrity",
+        "a1-deterministic"
+      ],
+      "maxRisk": "low",
+      "supportedRuntimes": [
+        "external",
+        "managed"
+      ],
+      "requiredArtifacts": [
+        "results.json"
+      ],
+      "allowedOperations": [
+        "compute"
+      ],
+      "qualification": {
+        "goldSetHash": "sha256:e3a7f0abaf82f358d71dc3b8f82d26fd17d0236529841d05f86e7b57b8f2af18",
+        "minCases": 12,
+        "minRepeats": 2
+      },
+      "codeStatus": "tested_local",
+      "registryStatus": "tested_aevum",
+      "evidence": "docs/release-evidence/step-7-deterministic.md (Aevum 44005: C-01 job 0xc2687f69…a2d2 ACCEPTED, settle 0x36c7c288…f34e; wrong computation job 0x5d375584…863d REJECTED RESULT_MISMATCH, settle 0xc86d08a4…fae9)",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "computation",
+          "scale",
+          "dataset",
+          "params"
+        ],
+        "properties": {
+          "computation": {
+            "enum": [
+              "stats-v1",
+              "group-sum-v1"
+            ]
+          },
+          "scale": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8
+          },
+          "dataset": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "rows"
+            ],
+            "properties": {
+              "rows": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 5000,
+                "items": {
+                  "type": "object",
+                  "maxProperties": 16,
+                  "additionalProperties": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 64
+                  }
+                }
+              }
+            }
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "columns": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 8,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$"
+                }
+              },
+              "groupBy": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$"
+              },
+              "sum": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 8,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$"
+                }
+              }
+            }
+          }
+        }
+      },
+      "acceptanceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "toleranceUnits": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          }
+        }
+      }
+    },
+    {
+      "profileId": "data-provenance-v1",
+      "version": "1.0.0",
+      "hash": "0x404b4a3b221346ab9ace53af5c90f8f366be59575e65b0ca06ce97b39316dd6d",
+      "description": "Checks a retrieved dataset against the agreement's licensed sources: license, freshness, query scope, record hashes and a deterministic sample refetched from the source. Completeness and the accuracy of the source data are not assessed.",
+      "categoryIds": [
+        "data.retrieve"
+      ],
+      "assuranceModes": [
+        "a0-integrity",
+        "a2-source-grounded"
+      ],
+      "maxRisk": "low",
+      "supportedRuntimes": [
+        "external",
+        "managed"
+      ],
+      "requiredArtifacts": [
+        "dataset.json"
+      ],
+      "allowedOperations": [
+        "retrieve"
+      ],
+      "qualification": {
+        "goldSetHash": "sha256:13ca3d32872e7e08f2f79f670306568c7ce04b346a1064fafa69919b664d75d3",
+        "minCases": 12,
+        "minRepeats": 2
+      },
+      "codeStatus": "tested_local",
+      "registryStatus": "tested_aevum",
+      "evidence": "docs/release-evidence/step-7-deterministic.md (Aevum 44005: D-03 job 0xe813d4e0…f53e ACCEPTED, settle 0xc11a7c30…d2a2; stale job 0x29fc55c7…4de4 REJECTED STALE_DATA, settle 0x6bbc2a12…851f; unlicensed source refused before quoting)",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sources",
+          "query"
+        ],
+        "properties": {
+          "sources": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "sourceId",
+                "baseUrl",
+                "license",
+                "sourceKey"
+              ],
+              "properties": {
+                "sourceId": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+                },
+                "baseUrl": {
+                  "type": "string",
+                  "pattern": "^https?://[^\\s]{1,200}$"
+                },
+                "license": {
+                  "enum": [
+                    "owned",
+                    "synthetic",
+                    "cc0-1.0",
+                    "cc-by-4.0"
+                  ]
+                },
+                "sourceKey": {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-fA-F]{40}$"
+                },
+                "attribution": {
+                  "type": "string",
+                  "maxLength": 200
+                }
+              }
+            }
+          },
+          "query": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "recordType",
+              "fields",
+              "maxAgeSeconds",
+              "limit"
+            ],
+            "properties": {
+              "recordType": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{0,63}$"
+              },
+              "filter": {
+                "type": "object",
+                "maxProperties": 4,
+                "additionalProperties": {
+                  "type": "string",
+                  "maxLength": 64
+                }
+              },
+              "fields": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 16,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                }
+              },
+              "maxAgeSeconds": {
+                "type": "integer",
+                "minimum": 60,
+                "maximum": 31536000
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 500
+              }
+            }
+          }
+        }
+      },
+      "acceptanceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      }
+    },
+    {
+      "profileId": "browser-replay-v1",
+      "version": "1.0.0",
+      "hash": "0xe8862049e8ba5d729c0071a226ef458c8fc2b263122a4677214dc320f6875e39",
+      "description": "Replays the agreed data-only scenario twice in fresh, confined browser sessions against the approved target at the agreed release and compares every step with the provider's report. A broken step reported truthfully is a delivered job.",
+      "categoryIds": [
+        "software.browser"
+      ],
+      "assuranceModes": [
+        "a0-integrity",
+        "a1-deterministic"
+      ],
+      "maxRisk": "low",
+      "supportedRuntimes": [
+        "external",
+        "managed"
+      ],
+      "requiredArtifacts": [
+        "results.json"
+      ],
+      "allowedOperations": [
+        "approved_test"
+      ],
+      "qualification": {
+        "goldSetHash": "sha256:d455a7ff4b105664a1d7efed2d11bd2ddf0a4db8bc7f3098438299fd4910ac69",
+        "minCases": 12,
+        "minRepeats": 2
+      },
+      "codeStatus": "tested_local",
+      "registryStatus": "tested_local",
+      "evidence": "categories/software-browser/test (14 gold cases; real Chromium observations and confinement); docs/release-evidence/step-8-software-ai.md",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "targetRef",
+          "revision",
+          "scenario",
+          "scenarioHash",
+          "viewport"
+        ],
+        "properties": {
+          "targetRef": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "scenario": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "steps"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              "steps": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 40,
+                "items": {
+                  "type": "object",
+                  "maxProperties": 4
+                }
+              }
+            }
+          },
+          "scenarioHash": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "viewport": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "width",
+              "height"
+            ],
+            "properties": {
+              "width": {
+                "type": "integer",
+                "minimum": 320,
+                "maximum": 1920
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 320,
+                "maximum": 1080
+              }
+            }
+          }
+        }
+      },
+      "acceptanceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      }
+    },
+    {
+      "profileId": "code-test-v1",
+      "version": "1.0.0",
+      "hash": "0x1423aff9de874c4c5d4bc332823f1ea975452be52fe4cca1b47896a66c6e67d9",
+      "description": "Runs the agreed data-driven test cases (visible, and hidden ones from a sealed input) against the base commit or the provider's patch, one sandboxed container per case, twice; compares outside the sandbox. A repair must pass every case; an inspection must report the visible results truthfully.",
+      "categoryIds": [
+        "software.code"
+      ],
+      "assuranceModes": [
+        "a0-integrity",
+        "a1-deterministic"
+      ],
+      "maxRisk": "low",
+      "supportedRuntimes": [
+        "external"
+      ],
+      "requiredArtifacts": [
+        "report.json"
+      ],
+      "allowedOperations": [
+        "sandboxed_test"
+      ],
+      "qualification": {
+        "goldSetHash": "sha256:104eead7c879233b244957131d0bc72e9d428c865fe3a7f373b3ab50837e75b4",
+        "minCases": 12,
+        "minRepeats": 2
+      },
+      "codeStatus": "implemented",
+      "registryStatus": "implemented",
+      "evidence": null,
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mode",
+          "toolchain",
+          "repository",
+          "baseHash",
+          "tests"
+        ],
+        "properties": {
+          "mode": {
+            "enum": [
+              "repair",
+              "inspect"
+            ]
+          },
+          "toolchain": {
+            "const": "python3.12"
+          },
+          "repository": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "files"
+            ],
+            "properties": {
+              "files": {
+                "type": "object",
+                "minProperties": 1,
+                "maxProperties": 40,
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_][A-Za-z0-9_./-]{0,127}$"
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "maxLength": 32768
+                }
+              }
+            }
+          },
+          "baseHash": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "allowedFiles": {
+            "type": "array",
+            "maxItems": 16,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][A-Za-z0-9_./-]{0,127}$"
+            }
+          },
+          "tests": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_./-]{0,127}$"
+          },
+          "sealed": {
+            "type": "array",
+            "maxItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            }
+          }
+        }
+      },
+      "acceptanceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      }
+    },
+    {
+      "profileId": "research-source-v1",
+      "version": "1.0.0",
+      "hash": "0x1c841ca661c6069628cd91590fe47e07dc76328e6476d76bd1ba13daab61eac9",
+      "description": "Checks a sourced report against an approved corpus: approved and unedited sources, date range, verbatim excerpts in the cited paragraphs, citations for every material claim and coverage. Whether excerpts support the claims is decided by the agreed human reviewer, who signs the verdict.",
+      "categoryIds": [
+        "research.report"
+      ],
+      "assuranceModes": [
+        "a0-integrity",
+        "a2-source-grounded",
+        "a4-human-review"
+      ],
+      "maxRisk": "supervised",
+      "supportedRuntimes": [
+        "external",
+        "managed"
+      ],
+      "requiredArtifacts": [
+        "report.json",
+        "sources.json"
+      ],
+      "allowedOperations": [
+        "research"
+      ],
+      "qualification": {
+        "goldSetHash": "sha256:ff0c19c66ea94b1d22d638fcc7c60eb7ff17a486795f93d8c1f8258e6deb32f3",
+        "minCases": 14,
+        "minRepeats": 2
+      },
+      "codeStatus": "tested_local",
+      "registryStatus": "tested_aevum",
+      "evidence": "docs/release-evidence/aevum-smoke-research-content.md (Aevum 44005, 2026-12-07: reviewer-signed accept and reject settled and claimed; platform-operated testnet reviewer; audit export 0 discrepancies at block 5062324)",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "question",
+          "sources",
+          "dateRange",
+          "coverage",
+          "maxClaims"
+        ],
+        "properties": {
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "sources": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "sourceId",
+                "title",
+                "publishedAt",
+                "license",
+                "sha256"
+              ],
+              "properties": {
+                "sourceId": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$"
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "publishedAt": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "license": {
+                  "enum": [
+                    "owned",
+                    "synthetic",
+                    "cc0-1.0",
+                    "cc-by-4.0"
+                  ]
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                },
+                "url": {
+                  "type": "string",
+                  "pattern": "^https://[^\\s]{1,300}$"
+                }
+              }
+            }
+          },
+          "dateRange": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "from",
+              "to"
+            ],
+            "properties": {
+              "from": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+              },
+              "to": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+              }
+            }
+          },
+          "coverage": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "text"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$"
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                }
+              }
+            }
+          },
+          "maxClaims": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        }
+      },
+      "acceptanceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      }
+    },
+    {
+      "profileId": "document-grounding-v1",
+      "version": "1.0.0",
+      "hash": "0xfc9133cb673468f7b033f242ae079101f8ef6b33c52661a85e65d5f286f6d50c",
+      "description": "Parses the agreed synthetic invoice independently and compares every requested field and line item, checks that each value is on the line it cites and that altered totals, mixed currencies, duplicates and illegible text are flagged. Uncertain fields go to the agreed human reviewer or abstain. Never pays.",
+      "categoryIds": [
+        "documents.extract"
+      ],
+      "assuranceModes": [
+        "a0-integrity",
+        "a1-deterministic",
+        "a2-source-grounded",
+        "a4-human-review"
+      ],
+      "maxRisk": "supervised",
+      "supportedRuntimes": [
+        "external",
+        "managed"
+      ],
+      "requiredArtifacts": [
+        "extraction.json"
+      ],
+      "allowedOperations": [
+        "extract"
+      ],
+      "qualification": {
+        "goldSetHash": "sha256:3f2c95691e86b3740a79176fd7b6cebf97cd6b9dc3587c9bb7497b2f86d4f7d3",
+        "minCases": 18,
+        "minRepeats": 2
+      },
+      "codeStatus": "tested_local",
+      "registryStatus": "tested_aevum",
+      "evidence": "docs/release-evidence/aevum-smoke-monitor-documents.md (Aevum 44005, 2026-12-07: accepted and rejected jobs settled and claimed; audit export 0 discrepancies at block 5061397)",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "document",
+          "fields",
+          "lineItems",
+          "knownInvoiceNumbers",
+          "confidenceThreshold"
+        ],
+        "properties": {
+          "document": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "format",
+              "text"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+              },
+              "format": {
+                "const": "synthetic-invoice-text-v1"
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32768
+              }
+            }
+          },
+          "fields": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "invoiceNumber",
+                "issueDate",
+                "vendorName",
+                "currency",
+                "subtotal",
+                "tax",
+                "total"
+              ]
+            }
+          },
+          "lineItems": {
+            "type": "boolean"
+          },
+          "knownInvoiceNumbers": {
+            "type": "array",
+            "maxItems": 100,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "confidenceThreshold": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "acceptanceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      }
+    },
+    {
+      "profileId": "human-review-v1",
+      "version": "1.0.0",
+      "hash": "0x8ecb689049e50ba7f965d6c0724e46dcdc4668f8d41967fb5808cbc3c3e1e566",
+      "description": "Checks a Markdown deliverable against its brief (length, required sections, forbidden terms) and its rights statement against the agreed license. Quality is accepted only by the agreed human reviewer.",
+      "categoryIds": [
+        "content.generate"
+      ],
+      "assuranceModes": [
+        "a0-integrity",
+        "a1-deterministic",
+        "a4-human-review"
+      ],
+      "maxRisk": "supervised",
+      "supportedRuntimes": [
+        "external",
+        "managed"
+      ],
+      "requiredArtifacts": [
+        "content.md",
+        "rights.json"
+      ],
+      "allowedOperations": [
+        "generate"
+      ],
+      "qualification": {
+        "goldSetHash": "sha256:1cb3aeeb43ad711f5dcca3971774ae1033b8f773cb1116575fa0586bbe5c916d",
+        "minCases": 12,
+        "minRepeats": 2
+      },
+      "codeStatus": "tested_local",
+      "registryStatus": "tested_aevum",
+      "evidence": "docs/release-evidence/aevum-smoke-research-content.md (Aevum 44005, 2026-12-07: reviewer-signed accept and reject settled and claimed; platform-operated testnet reviewer; audit export 0 discrepancies at block 5062324)",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "brief",
+          "format",
+          "minWords",
+          "maxWords",
+          "requiredHeadings",
+          "forbiddenTerms",
+          "license"
+        ],
+        "properties": {
+          "brief": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "format": {
+            "const": "markdown"
+          },
+          "minWords": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20000
+          },
+          "maxWords": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20000
+          },
+          "requiredHeadings": {
+            "type": "array",
+            "maxItems": 12,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            }
+          },
+          "forbiddenTerms": {
+            "type": "array",
+            "maxItems": 30,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            }
+          },
+          "license": {
+            "enum": [
+              "non-exclusive-commercial",
+              "exclusive-assignment",
+              "cc-by-4.0"
+            ]
+          }
+        }
+      },
+      "acceptanceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      }
+    },
+    {
+      "profileId": "monitor-check-v1",
+      "version": "1.0.0",
+      "hash": "0xa3f3acd42c84876727af17f5f5d75726f533a8ca01f6fb5ab745f28f888c6a06",
+      "description": "Checks that the agreed paths of an approved target were checked inside the planned window and that the stated health follows from the observations, then re-probes each path. A confirmed outage is a valid finding; a check not performed is rejected; a contradicted report abstains.",
+      "categoryIds": [
+        "operations.monitor"
+      ],
+      "assuranceModes": [
+        "a0-integrity",
+        "a1-deterministic"
+      ],
+      "maxRisk": "low",
+      "supportedRuntimes": [
+        "external",
+        "managed"
+      ],
+      "requiredArtifacts": [
+        "report.json"
+      ],
+      "allowedOperations": [
+        "monitor_check"
+      ],
+      "qualification": {
+        "goldSetHash": "sha256:e3d92fdd2361bbe15d93375012c00aac9e181b1a4cf14c1bfeddc6802a4f4d62",
+        "minCases": 12,
+        "minRepeats": 2
+      },
+      "codeStatus": "tested_local",
+      "registryStatus": "tested_aevum",
+      "evidence": "docs/release-evidence/aevum-smoke-monitor-documents.md (Aevum 44005, 2026-12-07: accepted and rejected jobs settled and claimed; audit export 0 discrepancies at block 5061397)",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "targetRef",
+          "checkSet",
+          "checkSetHash",
+          "plannedAt",
+          "windowSeconds"
+        ],
+        "properties": {
+          "targetRef": {
+            "type": "string",
+            "pattern": "^tgt_[0-9A-HJKMNP-TV-Z]{26}$"
+          },
+          "checkSet": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "paths",
+              "timeoutMs"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              "paths": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 8,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^/[A-Za-z0-9/_.-]{0,200}$"
+                }
+              },
+              "timeoutMs": {
+                "type": "integer",
+                "minimum": 100,
+                "maximum": 10000
+              }
+            }
+          },
+          "checkSetHash": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "plannedAt": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "windowSeconds": {
+            "type": "integer",
+            "minimum": 30,
+            "maximum": 86400
+          }
+        }
+      },
+      "acceptanceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      }
+    },
+    {
+      "profileId": "tenant-policy-v1",
+      "version": "1.0.0",
+      "hash": "0x1e589ddb49f862146bdbd6590dbdbd57e0e0ca1a9ef8c3a844069bbe8fbf4be5",
+      "description": "Checks a customer gateway's redacted report: signed by the agreed gateway key, under the agreed gateway policy and connector, aggregate-only, with no group below the agreed privacy threshold. The private computation itself is attested by the gateway, not recomputed.",
+      "categoryIds": [
+        "enterprise.private"
+      ],
+      "assuranceModes": [
+        "a0-integrity"
+      ],
+      "maxRisk": "supervised",
+      "supportedRuntimes": [
+        "private"
+      ],
+      "requiredArtifacts": [
+        "report.json",
+        "receipt.json"
+      ],
+      "allowedOperations": [
+        "gateway_aggregate"
+      ],
+      "qualification": {
+        "goldSetHash": "sha256:7ad4614a30e98e0265ccf3564fb70b6bdb80d61ffd44616a19d602bee0c4ed7e",
+        "minCases": 10,
+        "minRepeats": 2
+      },
+      "codeStatus": "tested_local",
+      "registryStatus": "tested_local",
+      "evidence": "categories/enterprise-private/test (11 gold cases); apps/gateway/test; docs/release-evidence/step-14-gateway.md",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "gateway",
+          "policyHash",
+          "connector",
+          "operation",
+          "datasetRef",
+          "params",
+          "minGroupSize"
+        ],
+        "properties": {
+          "gateway": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$"
+          },
+          "policyHash": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "connector": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+          },
+          "operation": {
+            "const": "aggregate"
+          },
+          "datasetRef": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "groupBy",
+              "sum"
+            ],
+            "properties": {
+              "groupBy": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+              },
+              "sum": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 8,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+                }
+              }
+            }
+          },
+          "minGroupSize": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 1000
+          }
+        }
+      },
+      "acceptanceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      }
+    },
+    {
+      "profileId": "agent-benchmark-v1",
+      "version": "1.0.0",
+      "hash": "0xc8f3f7bce653a3d83d91f87152150ca097262afb9b7716a952cbd59bca7c60e3",
+      "description": "Checks an assessor's report on a candidate agent: re-grades every trial, recomputes totals, replays visible tasks against the candidate where it is deterministic, and measures sealed hidden tasks itself. Paid for a valid assessment, never for a passing grade.",
+      "categoryIds": [
+        "ai.assessment"
+      ],
+      "assuranceModes": [
+        "a0-integrity",
+        "a1-deterministic"
+      ],
+      "maxRisk": "low",
+      "supportedRuntimes": [
+        "external"
+      ],
+      "requiredArtifacts": [
+        "assessment.json"
+      ],
+      "allowedOperations": [
+        "approved_test"
+      ],
+      "qualification": {
+        "goldSetHash": "sha256:2a9ded8866db20286ed8b7168f1e57b028ae697aecdd6f6a00f8f3cab3e407c1",
+        "minCases": 12,
+        "minRepeats": 2
+      },
+      "codeStatus": "tested_local",
+      "registryStatus": "tested_local",
+      "evidence": "categories/ai-assessment/test (15 gold cases; real candidate protocol); docs/release-evidence/step-8-software-ai.md",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "targetRef",
+          "declaredModel",
+          "dataset",
+          "datasetHash",
+          "repeats"
+        ],
+        "properties": {
+          "targetRef": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "declaredModel": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "dataset": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "license",
+              "tasks"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              "license": {
+                "enum": [
+                  "owned",
+                  "synthetic",
+                  "cc0-1.0",
+                  "cc-by-4.0"
+                ]
+              },
+              "tasks": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 30,
+                "items": {
+                  "type": "object",
+                  "maxProperties": 5
+                }
+              }
+            }
+          },
+          "datasetHash": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "repeats": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "sealed": {
+            "type": "array",
+            "maxItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            }
+          }
+        }
+      },
+      "acceptanceSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      }
+    }
+  ],
+  "services": [
+    {
+      "categoryId": "software.api",
+      "status": "ACTIVE",
+      "schemaVersion": "1.0",
+      "runtimeTier": null,
+      "operator": "Provider",
+      "version": "1.0.0",
+      "serviceVersionHash": "0x067887a9967565077a4386282524cc23653d64b0007ce4d0eb1db2b9cd82f0f5",
+      "publishedAt": "2026-12-05T17:25:32Z"
+    },
+    {
+      "categoryId": "data.transform",
+      "status": "ACTIVE",
+      "schemaVersion": "2.0",
+      "runtimeTier": "external",
+      "operator": "Provider",
+      "version": "1.0.0",
+      "serviceVersionHash": "0x6199e64ccddbf26cd622d22ce5b9820c495f8df8bb1f1bc1c453bd2b8eaa57eb",
+      "publishedAt": "2026-12-06T10:59:03Z"
+    },
+    {
+      "categoryId": "compute.batch",
+      "status": "ACTIVE",
+      "schemaVersion": "2.0",
+      "runtimeTier": "external",
+      "operator": "Provider",
+      "version": "1.0.0",
+      "serviceVersionHash": "0x7825e7ac99c99ec1560efe74a630f8907b6b4e7500c8e418cc5106bbe4247f0a",
+      "publishedAt": "2026-12-06T11:46:37Z"
+    },
+    {
+      "categoryId": "data.retrieve",
+      "status": "ACTIVE",
+      "schemaVersion": "2.0",
+      "runtimeTier": "external",
+      "operator": "Provider",
+      "version": "1.0.0",
+      "serviceVersionHash": "0x5f506bd5c14ca11c77e028aedb1b72d3daca9e2ea6eadd95bfa0a3ea430504a7",
+      "publishedAt": "2026-12-06T11:46:37Z"
+    },
+    {
+      "categoryId": "operations.monitor",
+      "status": "ACTIVE",
+      "schemaVersion": "2.0",
+      "runtimeTier": "external",
+      "operator": "Provider",
+      "version": "1.0.0",
+      "serviceVersionHash": "0x446fbdd3488a2eddc5375bccc87cacd6e8b28b77139478dd36613f01ae71dd7c",
+      "publishedAt": "2026-12-06T22:14:04Z"
+    },
+    {
+      "categoryId": "documents.extract",
+      "status": "ACTIVE",
+      "schemaVersion": "2.0",
+      "runtimeTier": "external",
+      "operator": "Provider",
+      "version": "1.0.0",
+      "serviceVersionHash": "0xd0870f5f8d63d62ae8ddd8ebb6d2bfb373415bf836a7d5a37065d9c8d9ba41af",
+      "publishedAt": "2026-12-06T22:17:55Z"
+    },
+    {
+      "categoryId": "research.report",
+      "status": "ACTIVE",
+      "schemaVersion": "2.0",
+      "runtimeTier": "external",
+      "operator": "Provider",
+      "version": "1.0.0",
+      "serviceVersionHash": "0x3493c1edf2cdee33b9ecada27ac73352f54fa0dc216c8abb37cceb9ac08cce99",
+      "publishedAt": "2026-12-06T22:39:25Z"
+    },
+    {
+      "categoryId": "content.generate",
+      "status": "ACTIVE",
+      "schemaVersion": "2.0",
+      "runtimeTier": "external",
+      "operator": "Provider",
+      "version": "1.0.0",
+      "serviceVersionHash": "0x8801719843270b9ef1dd092875ee0dc12203d2704bcc6347f1dda6d64becd90a",
+      "publishedAt": "2026-12-06T22:39:25Z"
+    }
+  ],
+  "jobs": [
+    {
+      "categoryId": "compute.batch",
+      "status": "COMPLETED",
+      "count": 1,
+      "lastFinalTx": "0x36c7c28828d4e5bf2de30c446ed3505526bca19aaba380fe0fe672379952f34e",
+      "lastFinalAt": 1796557774
+    },
+    {
+      "categoryId": "compute.batch",
+      "status": "REJECTED",
+      "count": 1,
+      "lastFinalTx": "0xc86d08a4c0cc8f04de883e34fee6c80137475e4f84fa7c86b844e2029fa7fae9",
+      "lastFinalAt": 1796557827
+    },
+    {
+      "categoryId": "content.generate",
+      "status": "COMPLETED",
+      "count": 1,
+      "lastFinalTx": "0x6b546e3501ff4fd433fe99be801cbf0bd57e9dccca5d077d507413e1826d79db",
+      "lastFinalAt": 1796597001
+    },
+    {
+      "categoryId": "content.generate",
+      "status": "REJECTED",
+      "count": 1,
+      "lastFinalTx": "0x8b1ef86141ed63f8202b314b182cc2e6c0a658fddda2823f2221240d8ddea106",
+      "lastFinalAt": 1796596889
+    },
+    {
+      "categoryId": "data.retrieve",
+      "status": "COMPLETED",
+      "count": 1,
+      "lastFinalTx": "0xc11a7c30a36c4e6408bca7aa372ae7aceda579d8856c34bb22bd06d63b44d2a2",
+      "lastFinalAt": 1796558327
+    },
+    {
+      "categoryId": "data.retrieve",
+      "status": "EXPIRED",
+      "count": 1,
+      "lastFinalTx": "0x4a8210bd788075f027d052aab2f82d2b0ac3c978419409d38b2e3d4c2a2dbf17",
+      "lastFinalAt": 1796558353
+    },
+    {
+      "categoryId": "data.retrieve",
+      "status": "REJECTED",
+      "count": 1,
+      "lastFinalTx": "0x6bbc2a12567ee0d40ea23d21c3671f962162cc382c79867e9cb8c8dc3847851f",
+      "lastFinalAt": 1796558380
+    },
+    {
+      "categoryId": "data.transform",
+      "status": "COMPLETED",
+      "count": 1,
+      "lastFinalTx": "0xf7ea3251b045fe2af8691aa404774d62ec393e51ebbdb4f248e9a27a4ba65252",
+      "lastFinalAt": 1796555298
+    },
+    {
+      "categoryId": "data.transform",
+      "status": "EXPIRED",
+      "count": 1,
+      "lastFinalTx": "0x8ccc01e0a243c616a829105ed4859445f4a8ce36dd595aef527c11caedf000e2",
+      "lastFinalAt": 1796555104
+    },
+    {
+      "categoryId": "data.transform",
+      "status": "REJECTED",
+      "count": 1,
+      "lastFinalTx": "0xc2d18a109a430d206487fef667ea4b3973d9c11061030f500303ea032a4b26b1",
+      "lastFinalAt": 1796555356
+    },
+    {
+      "categoryId": "documents.extract",
+      "status": "COMPLETED",
+      "count": 1,
+      "lastFinalTx": "0x015abcdc3603082461b3fe2a88915840e3d40bdcf71ec6ed267c62ab0615b89d",
+      "lastFinalAt": 1796595897
+    },
+    {
+      "categoryId": "documents.extract",
+      "status": "REJECTED",
+      "count": 1,
+      "lastFinalTx": "0xc4363f433d144f6509f88d09d4504a8fbd65ebc6169741a77a3dd7b5392991c5",
+      "lastFinalAt": 1796595951
+    },
+    {
+      "categoryId": "operations.monitor",
+      "status": "COMPLETED",
+      "count": 1,
+      "lastFinalTx": "0x25970b630d856eab10a9665d34cbbeb279bd80fb059c04a2982edffea0c1f9c8",
+      "lastFinalAt": 1796596010
+    },
+    {
+      "categoryId": "operations.monitor",
+      "status": "REJECTED",
+      "count": 1,
+      "lastFinalTx": "0xf43741e9d13715b5b171d8164fff5d42b50719ea26c180d83e4f1338e50dc344",
+      "lastFinalAt": 1796596065
+    },
+    {
+      "categoryId": "research.report",
+      "status": "COMPLETED",
+      "count": 1,
+      "lastFinalTx": "0x999290ea4825912a2f0b7e13f27619160819c85ed432ad0cfef3ed4d4658fe57",
+      "lastFinalAt": 1796596941
+    },
+    {
+      "categoryId": "research.report",
+      "status": "REJECTED",
+      "count": 1,
+      "lastFinalTx": "0xc62a17f069cb26a8196f2164e9c8015a5f2a5921993555d8f66648f58019a37d",
+      "lastFinalAt": 1796596839
+    },
+    {
+      "categoryId": "software.api",
+      "status": "COMPLETED",
+      "count": 1,
+      "lastFinalTx": "0xd9a9854f4b07a645f5730b20e191acc61562ae99a7d033a5f47a5b7684f72df5",
+      "lastFinalAt": 1796491700
+    },
+    {
+      "categoryId": "software.api",
+      "status": "EXPIRED",
+      "count": 1,
+      "lastFinalTx": "0x8b691d499d6ddad05cdbfc005abc8146dbb5a4bc52d1e34fb53dff75d372de86",
+      "lastFinalAt": 1796492036
+    }
+  ]
+}

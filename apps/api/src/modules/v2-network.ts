@@ -6,7 +6,7 @@ import { audit } from "../audit.ts";
 import { requirePrincipal, requireTenant } from "../auth.ts";
 import { SLOT_HELD } from "../catalog.ts";
 import type { Db } from "../db.ts";
-import { errorsV2, idParam } from "../schemas.ts";
+import { decodeCursor, encodeCursor, errorsV2, idParam, paginationQuery } from "../schemas.ts";
 
 /**
  * Leases and the external evaluator network (plan Step 15; PRD v2 §19.3, §19.4; ADR-017).
@@ -410,6 +410,68 @@ export async function networkRoutes(app: FastifyInstance, ctx: AppContext) {
         metadata: { buyer: b.buyerOrgId, totalUnits: b.totalUnits },
       });
       return reply.code(201).send(await leaseView(id, t.orgId));
+    },
+  );
+
+  app.get(
+    "/leases",
+    {
+      schema: {
+        tags: ["network-v2"],
+        summary:
+          "Leases where the caller's organization is the provider or the buyer, newest first",
+        description: "Unit counts are on GET /leases/{id}, which reconciles them first.",
+        querystring: {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            ...paginationQuery,
+            status: { enum: ["OFFERED", "ACTIVE", "DECLINED", "REVOKED"] },
+            side: { enum: ["provider", "buyer"] },
+          },
+        },
+        response: errorsV2(400, 401, 403),
+      },
+    },
+    async (req) => {
+      const t = await requireTenant(sql, req, "jobs:read");
+      const q = req.query as {
+        cursor?: string;
+        limit: number;
+        status?: string;
+        side?: "provider" | "buyer";
+      };
+      const before = decodeCursor(q.cursor);
+      const side =
+        q.side === "provider"
+          ? sql`provider_org_id = ${t.orgId}`
+          : q.side === "buyer"
+            ? sql`buyer_org_id = ${t.orgId}`
+            : sql`(provider_org_id = ${t.orgId} OR buyer_org_id = ${t.orgId})`;
+      const rows = await sql<(LeaseRow & { created_at: Date })[]>`
+        SELECT id, provider_org_id, buyer_org_id, service_version_id, start_at::text, end_at::text, total_units,
+               max_concurrent, status, created_at
+          FROM leases
+         WHERE ${side} ${q.status ? sql`AND status = ${q.status}` : sql``}
+               ${before ? sql`AND id < ${before}` : sql``}
+         ORDER BY id DESC LIMIT ${q.limit + 1}`;
+      const page = rows.slice(0, q.limit);
+      return {
+        data: page.map((l) => ({
+          leaseId: l.id,
+          status: l.status,
+          side: l.provider_org_id === t.orgId ? "provider" : "buyer",
+          providerOrgId: l.provider_org_id,
+          buyerOrgId: l.buyer_org_id,
+          serviceVersionId: l.service_version_id,
+          startAt: Number(l.start_at),
+          endAt: Number(l.end_at),
+          totalUnits: l.total_units,
+          maxConcurrent: l.max_concurrent,
+          createdAt: l.created_at.toISOString(),
+        })),
+        nextCursor: rows.length > q.limit ? encodeCursor(page.at(-1)!.id) : null,
+      };
     },
   );
 

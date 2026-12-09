@@ -185,7 +185,13 @@ export async function viewerOf(db: Db, p: { id: string; orgId: string | null }):
 
 export async function loadVersions(
   db: Db,
-  filter: { id?: string; categoryId?: string; activeOnly?: boolean; viewer: Viewer },
+  filter: {
+    id?: string;
+    categoryId?: string;
+    activeOnly?: boolean;
+    orgId?: string;
+    viewer: Viewer;
+  },
 ): Promise<VersionRow[]> {
   const visible =
     filter.viewer === "all"
@@ -220,6 +226,7 @@ export async function loadVersions(
        ${filter.id ? db`AND sv.id = ${filter.id}` : db``}
        ${filter.categoryId ? db`AND sv.category_id = ${filter.categoryId}` : db``}
        ${filter.activeOnly ? db`AND sv.status = 'ACTIVE'` : db``}
+       ${filter.orgId ? db`AND sv.org_id = ${filter.orgId}` : db``}
        ${visible}
      ORDER BY sv.price_base_units ASC, sv.id ASC`;
 }
@@ -530,6 +537,63 @@ export async function registryV2Routes(app: FastifyInstance, ctx: AppContext) {
         );
       });
       return profileView(await profileOr404(sql, profileId, version));
+    },
+  );
+
+  app.get(
+    "/provider/services",
+    {
+      schema: {
+        tags: ["registry-v2"],
+        summary:
+          "The provider organization's own services and every version, whatever its status, newest first",
+        description:
+          "Unlike GET /services this includes drafts, versions being qualified, suspended, expired and retired " +
+          "ones, each with hireable and notHireableReason, so a provider sees why a version is not on sale.",
+        querystring: {
+          type: "object",
+          additionalProperties: false,
+          properties: { ...paginationQuery, categoryId: refV2.categoryId },
+        },
+        response: errorsV2(400, 401, 403),
+      },
+    },
+    async (req) => {
+      const t = await requireTenant(sql, req, "registry:read", "provider");
+      const q = req.query as { cursor?: string; limit: number; categoryId?: string };
+      const before = decodeCursor(q.cursor);
+      const rows = await sql<
+        {
+          id: string;
+          slug: string;
+          category_id: string | null;
+          visibility: string;
+          created_at: Date;
+        }[]
+      >`SELECT id, slug, category_id, visibility, created_at FROM services
+         WHERE org_id = ${t.orgId} ${q.categoryId ? sql`AND category_id = ${q.categoryId}` : sql``}
+               ${before ? sql`AND id < ${before}` : sql``}
+         ORDER BY id DESC LIMIT ${q.limit + 1}`;
+      const page = rows.slice(0, q.limit);
+      const ids = new Set(page.map((r) => r.id));
+      const versions = (await loadVersions(sql, { orgId: t.orgId, viewer: [t.orgId] })).filter(
+        (v) => ids.has(v.service_id),
+      );
+      const now = ctx.now();
+      return {
+        data: page.map((r) => ({
+          serviceId: r.id,
+          slug: r.slug,
+          categoryId: r.category_id,
+          visibility: r.visibility,
+          createdAt: r.created_at.toISOString(),
+          versions: versions
+            .filter((v) => v.service_id === r.id)
+            .sort((a, b) => (a.id < b.id ? 1 : -1))
+            .map((v) => versionView(v, now)),
+        })),
+        nextCursor: rows.length > q.limit ? encodeCursor(page.at(-1)!.id) : null,
+      };
     },
   );
 

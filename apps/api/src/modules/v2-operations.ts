@@ -18,7 +18,7 @@ import {
   workflowIssues,
   workflowWorstCase,
 } from "../operations.ts";
-import { errorsV2, idParam } from "../schemas.ts";
+import { decodeCursor, encodeCursor, errorsV2, idParam, paginationQuery } from "../schemas.ts";
 import { createQuoteV2 } from "./v2-jobs.ts";
 
 /**
@@ -190,6 +190,52 @@ export async function operationsRoutes(app: FastifyInstance, ctx: AppContext) {
         metadata: { cadence: b.cadence, maxRuns: b.maxRuns, maxTotal: b.maxTotalBaseUnits },
       });
       return reply.code(201).send(await scheduleView(id, t.orgId));
+    },
+  );
+
+  app.get(
+    "/schedules",
+    {
+      schema: {
+        tags: ["operations-v2"],
+        summary:
+          "The buyer organization's schedules, newest first (runs are on GET /schedules/{id})",
+        querystring: {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            ...paginationQuery,
+            status: { enum: ["ACTIVE", "PAUSED", "CANCELLED", "COMPLETED"] },
+          },
+        },
+        response: errorsV2(400, 401, 403),
+      },
+    },
+    async (req) => {
+      const t = await requireTenant(sql, req, "quotes:read", "customer");
+      const q = req.query as { cursor?: string; limit: number; status?: string };
+      const before = decodeCursor(q.cursor);
+      const rows = await sql<(ScheduleRow & { created_at: Date })[]>`
+        SELECT ${sql.unsafe(scheduleCols)}, created_at FROM schedules
+         WHERE org_id = ${t.orgId} ${q.status ? sql`AND status = ${q.status}` : sql``}
+               ${before ? sql`AND id < ${before}` : sql``}
+         ORDER BY id DESC LIMIT ${q.limit + 1}`;
+      const page = rows.slice(0, q.limit);
+      return {
+        data: page.map((s) => ({
+          scheduleId: s.id,
+          name: s.name,
+          status: s.status,
+          statusReason: s.status_reason,
+          cadence: s.cadence,
+          runsCreated: s.runs_created,
+          maxRuns: s.max_runs,
+          reserved: formatBaseUnits(BigInt(s.reserved)),
+          maxTotal: formatBaseUnits(BigInt(s.max_total)),
+          createdAt: s.created_at.toISOString(),
+        })),
+        nextCursor: rows.length > q.limit ? encodeCursor(page.at(-1)!.id) : null,
+      };
     },
   );
 
@@ -453,6 +499,44 @@ export async function operationsRoutes(app: FastifyInstance, ctx: AppContext) {
     },
   );
 
+  app.get(
+    "/workflows",
+    {
+      schema: {
+        tags: ["operations-v2"],
+        summary: "The buyer organization's workflow definitions, newest first",
+        querystring: {
+          type: "object",
+          additionalProperties: false,
+          properties: { ...paginationQuery },
+        },
+        response: errorsV2(400, 401, 403),
+      },
+    },
+    async (req) => {
+      const t = await requireTenant(sql, req, "quotes:read", "customer");
+      const q = req.query as { cursor?: string; limit: number };
+      const before = decodeCursor(q.cursor);
+      const rows = await sql<
+        { id: string; name: string; definition_hash: string; steps: number; created_at: Date }[]
+      >`SELECT id, name, definition_hash, jsonb_array_length(definition->'steps') AS steps, created_at
+          FROM workflows
+         WHERE org_id = ${t.orgId} ${before ? sql`AND id < ${before}` : sql``}
+         ORDER BY id DESC LIMIT ${q.limit + 1}`;
+      const page = rows.slice(0, q.limit);
+      return {
+        data: page.map((w) => ({
+          workflowId: w.id,
+          name: w.name,
+          definitionHash: w.definition_hash,
+          steps: w.steps,
+          createdAt: w.created_at.toISOString(),
+        })),
+        nextCursor: rows.length > q.limit ? encodeCursor(page.at(-1)!.id) : null,
+      };
+    },
+  );
+
   interface RunRow {
     id: string;
     workflow_id: string;
@@ -588,6 +672,71 @@ export async function operationsRoutes(app: FastifyInstance, ctx: AppContext) {
         });
       });
       return reply.code(201).send(await runView(runId, t.orgId));
+    },
+  );
+
+  app.get(
+    "/workflow-runs",
+    {
+      schema: {
+        tags: ["operations-v2"],
+        summary:
+          "The buyer organization's workflow runs, newest first (steps are on GET /workflow-runs/{id})",
+        querystring: {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            ...paginationQuery,
+            status: { enum: ["RUNNING", "SUCCEEDED", "FAILED", "CANCELLED"] },
+            workflowId: { type: "string", pattern: "^wf_[0-9A-HJKMNP-TV-Z]{26}$" },
+          },
+        },
+        response: errorsV2(400, 401, 403),
+      },
+    },
+    async (req) => {
+      const t = await requireTenant(sql, req, "quotes:read", "customer");
+      const q = req.query as {
+        cursor?: string;
+        limit: number;
+        status?: string;
+        workflowId?: string;
+      };
+      const before = decodeCursor(q.cursor);
+      const rows = await sql<
+        {
+          id: string;
+          workflow_id: string;
+          name: string;
+          status: string;
+          status_reason: string | null;
+          budget: string;
+          reserved: string;
+          created_at: Date;
+          updated_at: Date;
+        }[]
+      >`SELECT r.id, r.workflow_id, w.name, r.status, r.status_reason, r.budget::text, r.reserved::text,
+               r.created_at, r.updated_at
+          FROM workflow_runs r JOIN workflows w ON w.id = r.workflow_id
+         WHERE r.org_id = ${t.orgId} ${q.status ? sql`AND r.status = ${q.status}` : sql``}
+               ${q.workflowId ? sql`AND r.workflow_id = ${q.workflowId}` : sql``}
+               ${before ? sql`AND r.id < ${before}` : sql``}
+         ORDER BY r.id DESC LIMIT ${q.limit + 1}`;
+      const page = rows.slice(0, q.limit);
+      return {
+        data: page.map((r) => ({
+          runId: r.id,
+          workflowId: r.workflow_id,
+          workflowName: r.name,
+          status: r.status,
+          statusReason: r.status_reason,
+          budget: formatBaseUnits(BigInt(r.budget)),
+          reserved: formatBaseUnits(BigInt(r.reserved)),
+          createdAt: r.created_at.toISOString(),
+          updatedAt: r.updated_at.toISOString(),
+        })),
+        nextCursor: rows.length > q.limit ? encodeCursor(page.at(-1)!.id) : null,
+      };
     },
   );
 

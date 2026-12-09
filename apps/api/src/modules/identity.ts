@@ -17,7 +17,15 @@ import {
   SCOPES,
   secretsEqual,
 } from "../auth.ts";
-import { errors, idParam, ref, signature65 } from "../schemas.ts";
+import {
+  decodeCursor,
+  encodeCursor,
+  errors,
+  idParam,
+  paginationQuery,
+  ref,
+  signature65,
+} from "../schemas.ts";
 
 const CHALLENGE_TTL_SECONDS = 300;
 
@@ -128,6 +136,54 @@ export async function identityRoutes(app: FastifyInstance, ctx: AppContext) {
         principalId: result.principalId,
         address: signer,
       });
+    },
+  );
+
+  app.post(
+    "/auth/logout",
+    {
+      schema: {
+        tags: ["identity"],
+        summary: "Revoke the bearer token used for this request (sign out)",
+        description:
+          "The token stops working immediately. With ?allSessions=true, every unexpired wallet session of the " +
+          "signed-in human is revoked too (for example after a lost device). Service principals are revoked " +
+          "with POST /principals/{id}/revoke instead.",
+        querystring: {
+          type: "object",
+          additionalProperties: false,
+          properties: { allSessions: { type: "boolean", default: false } },
+        },
+        response: errors(400, 401),
+      },
+    },
+    async (req) => {
+      const p = requirePrincipal(req);
+      const all = (req.query as { allSessions: boolean }).allSessions;
+      if (all && p.kind !== "human") {
+        throw new FedoraError("VALIDATION_FAILED", "allSessions applies to wallet sessions only");
+      }
+      // The onRequest hook resolved the principal from exactly this header, so it is a well-formed bearer.
+      const token = (req.headers.authorization ?? "").slice("Bearer ".length).trim();
+      const revoked = await sql.begin(async (tx) => {
+        const rows = all
+          ? await tx`UPDATE access_tokens SET revoked_at = now()
+                      WHERE principal_id = ${p.id} AND kind = 'session' AND revoked_at IS NULL
+                        AND expires_at > now() RETURNING 1`
+          : await tx`UPDATE access_tokens SET revoked_at = now()
+                      WHERE token_hash = ${hashToken(token)} AND revoked_at IS NULL RETURNING 1`;
+        await audit(tx, {
+          orgId: p.orgId,
+          actorId: p.id,
+          action: all ? "auth.sessions.revoked" : "auth.token.revoked",
+          decision: "ALLOW",
+          subject: p.id,
+          correlationId: req.id,
+          metadata: { tokens: rows.length },
+        });
+        return rows.length;
+      });
+      return { revoked };
     },
   );
 
@@ -329,6 +385,46 @@ export async function identityRoutes(app: FastifyInstance, ctx: AppContext) {
         });
       });
       return reply.code(201).send({ principalId: id, name, scopes, clientSecret: secret });
+    },
+  );
+
+  app.get(
+    "/principals",
+    {
+      schema: {
+        tags: ["identity"],
+        summary:
+          "Service principals of the caller's organization, newest first (secrets are never returned)",
+        querystring: {
+          type: "object",
+          additionalProperties: false,
+          properties: { ...paginationQuery, includeRevoked: { type: "boolean", default: false } },
+        },
+        response: errors(400, 401, 403),
+      },
+    },
+    async (req) => {
+      const t = await requireTenant(sql, req, "principals:write");
+      const q = req.query as { cursor?: string; limit: number; includeRevoked: boolean };
+      const before = decodeCursor(q.cursor);
+      const rows = await sql<
+        { id: string; name: string; scopes: string[]; created_at: Date; revoked_at: Date | null }[]
+      >`SELECT id, name, scopes, created_at, revoked_at FROM principals
+         WHERE org_id = ${t.orgId} AND kind = 'service'
+           ${q.includeRevoked ? sql`` : sql`AND revoked_at IS NULL`}
+           ${before ? sql`AND id < ${before}` : sql``}
+         ORDER BY id DESC LIMIT ${q.limit + 1}`;
+      const page = rows.slice(0, q.limit);
+      return {
+        data: page.map((r) => ({
+          principalId: r.id,
+          name: r.name,
+          scopes: r.scopes,
+          createdAt: r.created_at.toISOString(),
+          revokedAt: r.revoked_at?.toISOString() ?? null,
+        })),
+        nextCursor: rows.length > q.limit ? encodeCursor(page.at(-1)!.id) : null,
+      };
     },
   );
 

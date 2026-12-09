@@ -10,7 +10,8 @@
       "!**/dist",
       "!packages/test-fixtures/typed-data-vectors",
       "!**/*.md",
-      "!packages/qday/src/abi.ts"
+      "!packages/qday/src/abi.ts",
+      "!landing"
     ]
   },
   "formatter": {
