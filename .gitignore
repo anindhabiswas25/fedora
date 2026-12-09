@@ -22,3 +22,12 @@ contracts/deployments/localnet/
 # External provider example state (IDs from a local run)
 providers/external-example/provider-state.json
 __pycache__/
+
+# Coding-agent instruction files stay local (not committed)
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+BUILD.md
+build.md
+.cursor/
+.cursorrules

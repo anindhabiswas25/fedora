@@ -49,7 +49,7 @@ export interface Receipt {
   status: JobStatus["status"];
   final: boolean;
   chain: { chainId: number; token: string; tokenSymbol: string; decimals: number; escrow: string; vault: string; mandateId: string };
-  commitments: Record<string, string | null>;
+  commitments: Record<string, string | null | { id: string; version: string; hash: string }>;
   fees: { worker: Amount; evaluator: Amount; platform: Amount; total: Amount; disclosure: string };
   deadlines: { basis: string; deliveryDeadline: string; reviewDeadline: string };
   outcome: {

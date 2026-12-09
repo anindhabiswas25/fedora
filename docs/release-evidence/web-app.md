@@ -137,9 +137,10 @@ The compat-v1 suite runs inside `pnpm check` and passed.
   `api-logout-and-lists.md`: sign-out didn't end the API session, and seven resource types couldn't be listed.
   The web app now uses `POST /v1/auth/logout` and the new list routes. They are not yet on the Aevum stack,
   which needs a redeploy.
-- **No browser-wallet end-to-end run yet.** Funding, mandate creation and revoke, reviewer verdicts, provider
-  quote signing and evaluator registration are wired to the real endpoints and wallet calls, but none has been
-  run with a browser wallet on Aevum.
+- **Buyer journey run on Aevum (2026-12-10).** Sign-in, workspace, mandate creation, request, quote, funding,
+  verdict, receipt and sign-out ran in a browser on testnet with real transactions: see `aevum-web-e2e.md`.
+  Not yet run in a browser: mandate revoke, reviewer verdicts, provider quote signing and evaluator
+  registration.
 - **The wallet can't add the chain on its own.** It adds QDay only if `NEXT_PUBLIC_QDAY_RPC_URL` is set.
   Otherwise the user must add the network themselves.
 - **Publishing a version needs the SDK.** Service version publication needs a manifest signed with the payout

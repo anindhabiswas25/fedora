@@ -98,7 +98,6 @@ scripts/
   fund-roles.sh                  gas for signing roles, sent from owner
   localnet.sh                    local Anvil chain with everything deployed and smoke-tested
 database/migrations/             PostgreSQL schema (PRD §23)
-AGENTS.md, CLAUDE.md             rules for coding agents (product identity, v1 compatibility, honesty)
 compose.yaml                     the devnet: chain, contracts, every service, the demo (Dockerfile)
 compose.aevum.yaml               the platform on QDay Aevum testnet (infra/aevum/prepare.sh first)
 infra/compose.yaml               local Postgres and Redis for development

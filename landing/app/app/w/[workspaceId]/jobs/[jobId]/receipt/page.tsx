@@ -96,7 +96,16 @@ export default function ReceiptPage({ params }: { params: Promise<{ jobId: strin
             </section>
             <section className="card stack">
               <h2 className="h3">Commitments</h2>
-              <KV rows={Object.entries(d.commitments).map(([k, v]) => [k, <Hash key={k} value={v} />])} />
+              <KV rows={Object.entries(d.commitments).map(([k, v]) => [
+                k,
+                v !== null && typeof v === "object" ? (
+                  <span key={k}><span className="mono-sm">{v.id}@{v.version}</span> <Hash value={v.hash} /></span>
+                ) : typeof v === "string" && !v.startsWith("0x") ? (
+                  <span key={k} className="mono-sm">{v}</span>
+                ) : (
+                  <Hash key={k} value={v} />
+                ),
+              ])} />
               <Notice tone="info">Each hash is RFC 8785 canonical JSON hashed with keccak256 or sha256 as named. Anyone can recompute it from the documents and compare with the chain.</Notice>
             </section>
             <section className="card stack">

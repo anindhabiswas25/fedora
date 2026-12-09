@@ -1,4 +1,4 @@
-/** Formatting that never uses floating point for money (AGENTS.md: bigint base units in code). */
+/** Formatting that never uses floating point for money (bigint base units in code). */
 
 export const TUSD8_DECIMALS = 6;
 export const EXPLORER = process.env.NEXT_PUBLIC_QDAY_EXPLORER ?? "https://explorer-test.qday.info";
