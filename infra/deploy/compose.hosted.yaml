@@ -1,7 +1,8 @@
 # Fedora hosted on one small server, on QDay Aevum testnet (chain 44005), against the deployed contracts.
 # The same processes as compose.aevum.yaml, from the slim images in this folder, plus the web app and the
-# reference provider worker. Only the web app is published (to the host's reverse proxy, on localhost);
-# the API stays on the internal network, as in the local setup.
+# reference provider worker. The web app and the API are published to the host's reverse proxy, on
+# localhost only; the proxy adds HTTPS and a per-IP rate limit. Set PUBLIC_API_URL in .env to the API's
+# public address, so the artifact links it hands out work from outside.
 #   docker compose -f compose.hosted.yaml up -d --wait
 # Keys live in ./secrets/aevum (owner-only, never in git), mounted read-only where each process needs them;
 # infra/devnet/run.sh hands each process only its own key. Testnet tokens have no value.
@@ -87,12 +88,13 @@ services:
       <<: *env
       HOST: 0.0.0.0
       PORT: "8080"
-      PUBLIC_BASE_URL: http://api:8080
+      PUBLIC_BASE_URL: ${PUBLIC_API_URL:-http://api:8080}
       ARTIFACT_DIR: /data/artifacts
       # A tenth of the default fees, so the testnet balance covers several jobs.
       EVALUATOR_FEE_BASE_UNITS: "25000"
       PLATFORM_FEE_BASE_UNITS: "15000"
     volumes: [./secrets/aevum:/devnet:ro, artifacts:/data/artifacts]
+    ports: ["127.0.0.1:8190:8080"]
     depends_on: *after-init
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]

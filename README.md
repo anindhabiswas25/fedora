@@ -210,6 +210,7 @@ reference providers are first-party, and that is disclosed on every listing.
 |---|---|
 | Chain | QDay Aevum testnet, id `44005` · EVM target `shanghai` (TSTORE, MCOPY, BLOBHASH rejected) |
 | Hosted app | [fedora.189-72-154-215.sslip.io](https://fedora.189-72-154-215.sslip.io): the web app on the full platform stack, on this chain ([how it is hosted](infra/deploy)) |
+| Hosted API | [`fedora-api.189-72-154-215.sslip.io`](https://fedora-api.189-72-154-215.sslip.io/healthz) for the CLI, SDKs and MCP: `FEDORA_API_URL=https://fedora-api.189-72-154-215.sslip.io` (sign-in required; rate-limited per IP) |
 | RPC · Explorer | `https://rpc-test.qday.info` · [explorer-test.qday.info](https://explorer-test.qday.info) |
 | Token | tUSD8 [`0x456569838f1d43009A91ebA4263147Afd7233483`](https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483) (6 decimals, no value) |
 | `JobEscrow` | [`0x9fbbAf8ED801b1A971fC1DC2E84Ba3CEE0e10F87`](https://explorer-test.qday.info/address/0x9fbbAf8ED801b1A971fC1DC2E84Ba3CEE0e10F87) (verified) |
@@ -259,7 +260,8 @@ start-up, never stored). Nothing signed there is valid on Aevum. API: `http://12
 To run the platform against Aevum instead: `bash infra/aevum/prepare.sh`, then
 `docker compose -f compose.aevum.yaml up -d --wait` (details in [`aevum-deployment.md`](docs/aevum-deployment.md)).
 To host it on one small server, as the live app is, see [`infra/deploy`](infra/deploy): slim images (0.8 GB
-for every platform process, instead of 2.7 GB) and a compose file that publishes only the web app.
+for every platform process, instead of 2.7 GB) and a compose file that publishes the web app and the API
+behind HTTPS and a per-IP rate limit.
 
 ## Develop
 

@@ -1,14 +1,14 @@
 # Hosting Fedora on one small server
 
 The hosted testnet instance runs from this folder: the full platform on QDay Aevum testnet (chain 44005), on a
-single small VPS, behind the host's nginx with a Let's Encrypt certificate. Only the web app is published; the
-API stays on the internal Docker network, as in the local setup.
+single small VPS, behind the host's nginx with Let's Encrypt certificates. The web app and the API are each
+published on their own HTTPS address; the API enforces sign-in itself, and the proxy adds a per-IP rate limit.
 
 | File | What it is |
 |---|---|
 | [`Dockerfile.runtime`](Dockerfile.runtime) | Slim image for every platform process (API, indexer, orchestrator, evaluator, qualifier, provider worker, fixture). Same commands as the root `Dockerfile`, without Foundry, solc, the linter, the web app or local state: about 0.8 GB instead of 2.7 GB. |
 | [`Dockerfile.web`](Dockerfile.web) | The web app (`landing/`) as a Next.js standalone server, with the docs it renders. Shares its base layer with the runtime image. |
-| [`compose.hosted.yaml`](compose.hosted.yaml) | The stack: Postgres, Redis, the platform processes, the reference provider worker and the web app on `127.0.0.1:3150`. Logs are capped (2 × 10 MB per service). |
+| [`compose.hosted.yaml`](compose.hosted.yaml) | The stack: Postgres, Redis, the platform processes, the reference provider worker, the web app on `127.0.0.1:3150` and the API on `127.0.0.1:8190`. Logs are capped (2 × 10 MB per service). |
 
 Measured on the hosted instance: about 0.7 GB of memory and 1 GB of disk for the whole stack.
 
@@ -32,11 +32,16 @@ cp compose.hosted.yaml compose.yaml
 mkdir -p secrets/provider/keys && cp secrets/aevum/{chain.env,runner.env,live-step7.json} secrets/provider/ \
   && cp secrets/aevum/keys/provider secrets/provider/keys/
 printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env && chmod 600 .env
+echo 'PUBLIC_API_URL=https://<api address>' >> .env   # the API's public address, used in artifact links
 docker compose up -d --wait
 ```
 
-Then point a reverse proxy at `127.0.0.1:3150` and add a certificate (for example `certbot --nginx`). For wallet
-sign-in, add the site's origin to the allowed domains of your Privy app.
+Then point a reverse proxy at `127.0.0.1:3150` (web) and `127.0.0.1:8190` (API), with certificates (for example
+`certbot --nginx`). The API has no rate limit of its own, so add one in the proxy; the hosted instance uses
+`limit_req` at 10 requests per second per IP (burst 40) and a 2 MB body limit (artifacts are at most 1 MB). For
+wallet sign-in, add the site's origin to the allowed domains of your Privy app.
+
+Clients then use the API address: `FEDORA_API_URL=https://<api address> fedora categories --hireable`.
 
 Run only one instance of the platform per key set: two orchestrators, evaluators or provider workers with
 the same keys would race each other on chain.
