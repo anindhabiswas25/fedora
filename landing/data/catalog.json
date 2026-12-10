@@ -3,7 +3,7 @@
   "schemaVersion": "1.0",
   "source": {
     "snapshot": "docs/release-evidence/aevum-registry-snapshot.json",
-    "takenAt": "2026-12-06T22:45:35Z",
+    "takenAt": "2026-12-10T00:26:25Z",
     "chainIds": [
       44005
     ]
@@ -368,10 +368,10 @@
       ],
       "liveServices": 1,
       "settledOnChain": {
-        "completed": 1,
+        "completed": 4,
         "rejected": 1,
         "expired": 0,
-        "lastFinalTx": "0xc86d08a4c0cc8f04de883e34fee6c80137475e4f84fa7c86b844e2029fa7fae9"
+        "lastFinalTx": "0x570378de4e181e6b9489a47a010403fa286b4c60923f5a3239fd992359ba530b"
       },
       "missingGates": [
         "testnet activation",
@@ -1972,9 +1972,9 @@
     {
       "categoryId": "compute.batch",
       "status": "COMPLETED",
-      "count": 1,
-      "lastFinalTx": "0x36c7c28828d4e5bf2de30c446ed3505526bca19aaba380fe0fe672379952f34e",
-      "lastFinalAt": 1796557774
+      "count": 4,
+      "lastFinalTx": "0x570378de4e181e6b9489a47a010403fa286b4c60923f5a3239fd992359ba530b",
+      "lastFinalAt": 1796857155
     },
     {
       "categoryId": "compute.batch",

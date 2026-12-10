@@ -60,7 +60,7 @@ export default function Fundamentals() {
           <div className="ficon"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" viewBox="0 0 256 256" className="w-5 h-5 text-fg-default"><path d="M237.2,151.87v0a47.1,47.1,0,0,0-2.35-5.45L193.26,51.8a7.82,7.82,0,0,0-1.66-2.44,32,32,0,0,0-45.26,0A8,8,0,0,0,144,55V80H112V55a8,8,0,0,0-2.34-5.66,32,32,0,0,0-45.26,0,7.82,7.82,0,0,0-1.66,2.44L21.15,146.4a47.1,47.1,0,0,0-2.35,5.45v0A48,48,0,1,0,112,168V96h32v72a48,48,0,1,0,93.2-16.13ZM76.71,59.75a16,16,0,0,1,19.29-1v73.51a47.9,47.9,0,0,0-46.79-9.92ZM64,200a32,32,0,1,1,32-32A32,32,0,0,1,64,200ZM160,58.74a16,16,0,0,1,19.29,1l27.5,62.58A47.9,47.9,0,0,0,160,132.25ZM192,200a32,32,0,1,1,32-32A32,32,0,0,1,192,200Z" /></svg></div>
           <span className="fkicker">Testnet</span>
           <h4>Settled on QDay Aevum</h4>
-          <p className="fdesc">Each tested category settled accepted and rejected jobs with real testnet tUSD8. Every claim was paid.</p>
+          <p className="fdesc">Each tested category settled real jobs with testnet tUSD8, accepted and refused. Every claim was paid.</p>
         </div>
         <div className="fcard-vis"><div className="fmask"><div className="fpanel" style={{ width: "100%" }}>
       <div style={{ paddingBottom: "8px" }}><h3 className="fpanel-title">Jobs settled per category on Aevum testnet</h3></div>
@@ -178,15 +178,15 @@ export default function Fundamentals() {
         <div className="q-right">
           <div className="q-code">
             <div className="ln">1<br />2<br />3</div>
-            <div><span className="q-kw">pnpm</span> <span className="q-str">audit:export</span><br /><span className="q-id">block</span> <span className="q-str">5062324</span><br /><span className="q-kw">exit</span> <span className="q-str">0</span></div>
+            <div><span className="q-kw">pnpm</span> <span className="q-str">audit:export</span><br /><span className="q-id">block</span> <span className="q-str">5323732</span><br /><span className="q-kw">exit</span> <span className="q-str">0</span></div>
           </div>
           <div className="q-ai"><span className="q-kbd">sha256</span> canonical document</div>
           <div className="q-status"><span className="ok">&#10003;</span> Reconciles <span className="ago">0 discrepancies</span></div>
           <table className="q-res">
             <thead><tr><th>check</th><th>scope</th><th>value</th></tr></thead>
             <tbody>
-              <tr><td>jobs</td><td>escrow</td><td>21</td></tr>
-              <tr><td>transfers</td><td>tUSD8</td><td>68</td></tr>
+              <tr><td>jobs</td><td>escrow</td><td>24</td></tr>
+              <tr><td>transfers</td><td>tUSD8</td><td>80</td></tr>
               <tr><td>liabilities</td><td>escrow</td><td>0</td></tr>
             </tbody>
           </table>

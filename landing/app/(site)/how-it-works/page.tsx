@@ -138,7 +138,7 @@ export default function HowItWorksPage() {
       <section className="px-cta" id="whitepaper" aria-labelledby="h-wp">
         <div>
           <h2 id="h-wp">Read the white paper</h2>
-          <p>Our vision and mission, why AI services need accountable commerce, what makes Fedora different, and what we still have to prove. 18 A4 pages.</p>
+          <p>Our vision and mission, why AI services need accountable commerce, what makes Fedora different, and what we still have to prove. 21 A4 pages.</p>
           <div className="px-actions">
             <a className="btn btn-primary btn-lg" href={WHITEPAPER} target="_blank" rel="noopener">Open the PDF</a>
             <a className="btn btn-lg" href="/docs">Browse the docs</a>

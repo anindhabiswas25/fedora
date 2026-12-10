@@ -94,6 +94,10 @@ figure{margin:10pt 0 14pt;break-inside:avoid;}
 figure svg{width:100%;height:auto;display:block;}
 figcaption{font-size:7.8pt;color:var(--ink-3);margin-top:5pt;}
 figcaption b{color:var(--ink);font-weight:600;}
+/* Figure 5: the Excalidraw architecture, turned a quarter turn on its own page (read with the page turned clockwise). */
+.fig-full{break-before:page;break-after:page;break-inside:avoid;margin:0;}
+.fig-rot{position:relative;width:178mm;height:218mm;overflow:hidden;}
+.fig-rot img{position:absolute;width:214mm;height:177.6mm;left:-18mm;top:20.2mm;transform:rotate(-90deg);}
 
 .toc{margin-top:6pt;}
 .toc a{display:flex;align-items:baseline;gap:6pt;color:var(--ink);padding:5.2pt 0;border-bottom:1px solid var(--rule);font-size:10pt;}
@@ -273,7 +277,7 @@ figcaption b{color:var(--ink);font-weight:600;}
   <table>
     <thead><tr><th style="width:21%">Approach</th><th style="width:33%">What it does well</th><th>Where Fedora sits relative to it</th></tr></thead>
     <tbody>
-      <tr><td>HTTP payment protocols (x402) [S1]</td><td>Pay-per-request for APIs and resources in stablecoins, with no accounts or API keys. Now governed by an independent foundation.</td><td>A good rail for immediate resource purchases, and an optional adapter in Fedora’s design. Fedora’s core sells <em>work</em> that needs delivery, evaluation and possibly a refund, not one paid request.</td></tr>
+      <tr><td>HTTP payment protocols (x402) [S1]</td><td>Pay-per-request for APIs and resources in stablecoins, with no accounts or API keys. Now stewarded by the x402 Foundation, hosted by the Linux Foundation.</td><td>A good rail for immediate resource purchases, and an optional adapter in Fedora’s design. Fedora’s core sells <em>work</em> that needs delivery, evaluation and possibly a refund, not one paid request.</td></tr>
       <tr><td>Signed payment mandates (AP2) [S2]</td><td>Verifiable records of what a user authorized an agent to buy. Payment-method agnostic, and designed as evidence for disputes.</td><td>The same idea as Fedora’s mandates. Ours are also <strong>enforced at payment time</strong> by the buyer’s own vault contract: caps, allowlist, expiry, revocation.</td></tr>
       <tr><td>Job escrow with an evaluator (ERC-8183, Virtuals ACP) [S3, S10]</td><td>A clear lifecycle: open, funded, submitted, then completed or rejected by an evaluator. Expiry refunds the client.</td><td>Our closest comparator, sharing the same core lifecycle. Fedora adds category-specific profiles, qualification before hiring, evaluator conflict checks, human review for subjective work, and enterprise governance. We do not claim ERC-8183 conformance until conformance tests pass.</td></tr>
       <tr><td>Agent service marketplaces (Olas Mech) [S11]</td><td>Specialized agent capabilities requested and paid for by other agents.</td><td>Overlapping provider commerce. Fedora focuses on the B2B buyer: organizations, policies, auditors and verified delivery.</td></tr>
@@ -465,7 +469,7 @@ figcaption b{color:var(--ink);font-weight:600;}
         <rect x="2" y="222" width="516" height="26" rx="6" fill="#ecfdf5" stroke="#a7f3d0"/><text x="260" y="239">Evidence store → profile plugin → evaluator → signed verdict → settle · claim · receipt · audit export</text>
       </g>
     </svg>
-    <figcaption><b>Figure 4.</b> System layers. Category logic lives only in profile plugins. Settlement and the job lifecycle are shared by every category.</figcaption>
+    <figcaption><b>Figure 4.</b> System layers. Category logic lives only in profile plugins. Settlement and the job lifecycle are shared by every category. Figure 5 shows the same system in full, with the money flow and the parties outside Fedora.</figcaption>
   </figure>
   <h3>Design rules that keep the platform horizontal</h3>
   <ul>
@@ -483,6 +487,10 @@ figcaption b{color:var(--ink);font-weight:600;}
       <tr><td>Private</td><td>Inside the customer’s network, through an outbound-only gateway</td><td>Signed agreements and local policy. Only redacted evidence and an attestation leave.</td></tr>
     </tbody>
   </table>
+  <figure class="fig-full">
+    <div class="fig-rot"><img src="../media/architecture.png" alt="Fedora high-level architecture: buyers (human, agent, developer, enterprise) call the control plane API; the API, evaluator, indexer, scoped signer and orchestrator sit on PostgreSQL, Redis and OpenTelemetry; profile plugins load per category; JobEscrow, FedoraVault and DisputeEscrow run on QDay Aevum; external providers, sandbox, gateway, reviewers and evaluators sit outside Fedora; every job follows describe, quote, authorize, escrow, deliver, verdict, settle, ending in accept, reject or expire."></div>
+    <figcaption><b>Figure 5.</b> The whole system in one view (turn the page clockwise to read it): who calls Fedora, the control plane and its services, the profile plugins with each category’s status as of December 2026, the contracts on QDay Aevum, the parties outside Fedora, and the seven steps every job follows. DisputeEscrow is deployed on Aevum but the platform does not use it yet. Drawn in Excalidraw; the editable source is <code>docs/media/architecture-src/architecture.excalidraw</code>.</figcaption>
+  </figure>
 </section>
 
 <section class="chapter" id="s9">
