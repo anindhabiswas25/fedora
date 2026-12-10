@@ -294,11 +294,35 @@ register (wallet sign-in + endpoint proof + signed manifest)
   → claim your payout from JobEscrow
 ```
 
-- TypeScript: [`packages/provider-sdk-ts`](packages/provider-sdk-ts) · Python: [`packages/provider-sdk-py`](packages/provider-sdk-py) (`fedora_provider`)
+- TypeScript: `@fedora/provider-sdk` ([`packages/provider-sdk-ts`](packages/provider-sdk-ts)) · Python: `fedora_provider` ([`packages/provider-sdk-py`](packages/provider-sdk-py))
 - A provider built only on the public API and viem, with no `@fedora` packages: [`providers/external-example`](providers/external-example)
 - Step by step: [`docs/provider-guide.md`](docs/provider-guide.md)
 
 A worker that fabricates "all passed" is recorded as **failed** in qualification and refused.
+
+## Packages
+
+| Package | For | Install |
+|---|---|---|
+| `@fedora/buyer-sdk` | buyers and agent builders | `npm install @fedora/buyer-sdk@testnet` |
+| `@fedora/provider-sdk` | providers (TypeScript) | `npm install @fedora/provider-sdk@testnet` |
+| `fedora_provider` | providers (Python, standard library only) | `pip install fedora_provider` |
+| `@fedora/plugin-sdk` | category authors | `npm install @fedora/plugin-sdk@testnet` |
+| `@fedora/mcp` | agent runtimes (`fedora-mcp`) | `npx @fedora/mcp@testnet` |
+| `@fedora/cli` | everyone (`fedora`) | `npm install -g @fedora/cli@testnet` |
+
+**Ready, not yet published.** The packages build, pack and pass a clean-install test, but the first release to
+npm and PyPI is still to come. The npm packages go out under the `testnet` tag. Until the release, build them
+from this checkout:
+
+```bash
+pnpm packages:pack    # npm tarballs in dist-packages/ (internal @fedora/* packages bundled in)
+pnpm packages:smoke   # pack, install into an empty project, import everything, type-check a consumer
+```
+
+The Python wheel builds with `uv build` in `packages/provider-sdk-py`. Releases run from
+[`.github/workflows/publish-packages.yml`](.github/workflows/publish-packages.yml), started by hand; its
+default is a dry run. Details: [`docs/release-evidence/packages.md`](docs/release-evidence/packages.md).
 
 ## Repository layout
 
@@ -311,20 +335,31 @@ apps/
   evaluator/       verdicts, signing, gold-case qualification and Agent Passports; queue worker
   signer/          scoped signer: holds only the agent key, sends only checked fundJob calls
   gateway/         customer gateway: outbound-only, local policy, redacted evidence
-  mcp/             MCP adapter exposing scoped buyer tools
-  cli/             `fedora`: register, qualify, principal, org, target, mandate, quote, fund, receipt, expire, agent
-categories/        one profile plugin per category: schemas, gold set, verifier
-providers/         external-example (public API only) and reference-api (first-party api-replay-v1 worker)
+  mcp/             MCP adapter exposing scoped buyer tools (package @fedora/mcp)
+  cli/             `fedora` (package @fedora/cli): register, qualify, principal, org, target, mandate,
+                   targets, discover, quote, fund, status, receipt, expire, categories, hire (any category),
+                   agent
+    src/live/      the runners behind the Aevum release evidence, and provider-daemon.ts (keeps the
+                   reference compute provider online)
+categories/        one profile plugin per category (12): schemas, gold set, verifier
+                     software-api, software-browser, software-code, ai-assessment, data-transform,
+                     data-retrieve, compute-batch, documents-extract, research-report, content-generate,
+                     operations-monitor, enterprise-private
+providers/         external-example (public API only) and first-party reference providers:
+                     reference-api (TypeScript, api-replay-v1); reference-compute, reference-data-transform,
+                     reference-data-retrieve, reference-documents (Python provider SDK)
 packages/
   domain/          money (bigint base units), RFC 8785 JCS, ids, state machines, error codes
   schemas/         frozen JSON Schemas (v1.0), Ajv validators, cross-field checks
   qday/            Aevum chain config, EIP-712 types, commitments (termsHash, evidenceHash, ...)
   policy/          eligibility filter, deterministic ranking, off-chain mirror of the vault ALLOW rule
-  plugin-sdk/      profile plugin contract and conformance kit
+  plugin-sdk/      profile plugin contract and conformance kit (package @fedora/plugin-sdk)
   catalog/         reviewed category catalog and the generated capability catalog
-  agent/           buyer agent: templates, strict proposals, 8-tool gateway, limits, reports
-  buyer-sdk-ts/    typed buyer client; retries reuse the idempotency key
-  provider-sdk-ts/ provider SDK (TypeScript)        provider-sdk-py/  provider SDK (Python)
+  agent/           buyer agent: templates, strict proposals, 8-tool gateway, limits, reports; v2 intent
+                   planner (a model only proposes; policy and the vault decide)
+  buyer-sdk-ts/    typed buyer client; retries reuse the idempotency key (package @fedora/buyer-sdk)
+  provider-sdk-ts/ provider SDK, TypeScript (package @fedora/provider-sdk)
+  provider-sdk-py/ provider SDK, Python (package fedora_provider)
   profiles/        api-replay-v1 suite format, scope rules, runner, evidence bundle
   netguard/        SSRF guard and bounded GET (public IPs pinned, no redirects, size/time caps)
   sandbox/         confinement for untrusted code (software.code)
@@ -334,14 +369,36 @@ contracts/
   src/JobEscrow.sol        shared escrow: fund, submit, settle, expire, pull-based claims
   src/FedoraVault.sol      per-owner treasury with capped agent mandates
   src/VaultFactory.sol     one CREATE2 vault per owner; the escrow's vault registry
-  src/DisputeEscrow.sol    opt-in dispute escrow v2 (ADR-006)
+  src/DisputeEscrow.sol    opt-in dispute escrow v2 (ADR-006); deployed on Aevum, not used by the platform yet
+  src/interfaces/          IJobEscrow, IFedoraVault, IVaultFactory, IDisputeEscrow
+  src/lib/FedoraTypes.sol  shared structs, EIP-712 type hashes and decisions
+  script/                  Deploy, DeployDispute and Smoke (Foundry)
+  deployments/44005/       signed Aevum manifests: deployment.json (+ .sig.json), dispute-v1.json
   test/                    unit, fuzz, invariant and golden-vector tests
+  lib/                     forge-std (git submodule)
 landing/           Next.js web app: public site, docs, marketplace, signed-in workspace
-fixtures/          deterministic staging target: healthy, broken, malformed, slow, flaky, out-of-scope
-database/          PostgreSQL migrations
-infra/             local infra, devnet set-up, Aevum preparation
-scripts/           preflight, deploy, smoke, fork rehearsal, localnet, opcode check, demo
-docs/              white paper, ADRs, release evidence, provider guide, threat model, docs site
+  data/catalog.json        public catalog, generated by `pnpm catalog:web` from the registry snapshot
+fixtures/staging-app/  deterministic staging target: healthy, broken, malformed, slow, flaky, out-of-scope
+database/migrations/   PostgreSQL schema, 0001–0012 (money as NUMERIC(78,0), immutability triggers)
+infra/             local Postgres and Redis (compose.yaml), devnet set-up, Aevum preparation
+scripts/           chain preflight, contract deploy (and dispute deploy), deployment manifest, smoke jobs,
+                   fork rehearsal, localnet, role gas funding, on-chain recovery, opcode check, ABI export,
+                   registry snapshot (catalog-snapshot.sql), white paper PDF build, devnet demo,
+                   package build and smoke test (package-build.ts, packages-smoke.sh)
+docs/
+  whitepaper/      white paper source (the PDF is built into landing/public/)
+  media/           logo and the architecture diagram (architecture-src/ holds the Excalidraw scene)
+  site/            pages of the public docs site
+  adr/             architecture decision records
+  release-evidence/  one report per step and live run, the audit exports, the registry snapshot,
+                   the security matrix
+                   also: PRDs, build plans, provider guide, threat model, trust assumptions, runbooks,
+                   security review, generated capability catalog and OpenAPI document
+compose.yaml       the devnet: local chain, contracts, every service and the demo
+compose.aevum.yaml the platform on QDay Aevum testnet (run infra/aevum/prepare.sh first)
+Dockerfile         one image for every service
+.github/workflows/ CI: dependency audit, lint, types, unit and integration tests, golden vectors, Foundry
+                   tests, opcode, ABI and OpenAPI checks, secret scan (gitleaks); manual package release
 ```
 
 ## Security and what you trust

@@ -31,3 +31,7 @@ BUILD.md
 build.md
 .cursor/
 .cursorrules
+
+# Packed npm tarballs and Python builds (pnpm packages:pack)
+dist-packages/
+dist-py/

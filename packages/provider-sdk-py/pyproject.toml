@@ -1,0 +1,27 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fedora_provider"
+version = "0.1.0"
+description = "Run a Fedora provider worker in Python: sign quotes, lease funded jobs and deliver evidence. Standard library only. QDay Aevum testnet."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = []
+keywords = ["fedora", "ai-services", "escrow", "qday", "testnet", "eip-712"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Operating System :: OS Independent",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["fedora_provider"]
+
+[tool.hatch.build.targets.sdist]
+include = ["fedora_provider", "README.md", "LICENSE", "pyproject.toml"]

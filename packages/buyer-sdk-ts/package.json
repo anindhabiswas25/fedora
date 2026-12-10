@@ -1,12 +1,42 @@
 {
   "name": "@fedora/buyer-sdk",
   "version": "0.1.0",
-  "private": true,
+  "description": "Typed client for buying services on Fedora: discover, quote, fund under a mandate, follow jobs and read receipts. QDay Aevum testnet.",
+  "license": "Apache-2.0",
+  "keywords": [
+    "fedora",
+    "ai-services",
+    "escrow",
+    "qday",
+    "testnet"
+  ],
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "exports": {
     ".": "./src/index.ts"
   },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "prepack": "tsdown"
+  },
   "dependencies": {
     "viem": "2.58.8"
+  },
+  "devDependencies": {},
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.mts",
+        "import": "./dist/index.mjs"
+      }
+    }
   }
 }

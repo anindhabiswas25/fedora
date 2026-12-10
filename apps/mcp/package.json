@@ -1,20 +1,57 @@
 {
   "name": "@fedora/mcp",
   "version": "0.1.0",
-  "private": true,
+  "description": "MCP server exposing scoped Fedora buyer tools to agent runtimes. It holds no key and never moves money.",
+  "license": "Apache-2.0",
+  "keywords": [
+    "fedora",
+    "ai-services",
+    "escrow",
+    "qday",
+    "testnet"
+  ],
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "exports": {
     ".": "./src/index.ts"
   },
   "bin": {
     "fedora-mcp": "./src/main.ts"
   },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "prepack": "tsdown"
+  },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "viem": "2.58.8",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
     "@fedora/buyer-sdk": "workspace:*",
     "@fedora/domain": "workspace:*",
     "@fedora/qday": "workspace:*",
-    "@fedora/schemas": "workspace:*",
-    "@modelcontextprotocol/sdk": "1.32.2",
-    "zod": "4.6.7"
+    "@fedora/schemas": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.mts",
+        "import": "./dist/index.mjs"
+      }
+    },
+    "bin": {
+      "fedora-mcp": "./dist/main.mjs"
+    }
   }
 }

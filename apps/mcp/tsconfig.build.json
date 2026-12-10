@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": [
+    "src/**/*.ts",
+    "../../packages/buyer-sdk-ts/src/**/*.ts",
+    "../../packages/domain/src/**/*.ts",
+    "../../packages/qday/src/**/*.ts",
+    "../../packages/schemas/src/**/*.ts"
+  ]
+}

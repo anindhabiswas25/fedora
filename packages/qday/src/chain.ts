@@ -1,10 +1,13 @@
-import { defineChain } from "viem";
+import { type Chain, defineChain } from "viem";
 
 /**
  * QDay Aevum Testnet (PRD §11). The values were checked against a live RPC on 2026-12-03; see
  * docs/chain-preflight-report.md. Treat changes as an ADR-005 event.
  */
-export const qdayAevumTestnet = defineChain({
+/** viem's Chain with the explorer required (an explicit type keeps published declarations portable). */
+export type AevumChain = Chain & { blockExplorers: NonNullable<Chain["blockExplorers"]> };
+
+export const qdayAevumTestnet: AevumChain = defineChain({
   id: 44005,
   name: "QDay Aevum Testnet",
   nativeCurrency: { name: "Test QDAY", symbol: "tQDAY", decimals: 18 },

@@ -9,7 +9,7 @@ const TOOLS: { id: string; icon: IconName; name: string; pkg: string; who: strin
   { id: "plugin-sdk", icon: "puzzle", name: "Plugin SDK", pkg: "@fedora/plugin-sdk", who: "Category authors", body: "Define a category: schemas, fixtures, evaluator and gold cases. Jobs, escrow and receipts never change." },
   { id: "provider-sdk", icon: "server", name: "Provider SDKs", pkg: "@fedora/provider-sdk · fedora_provider", who: "Providers", body: "Run a worker in TypeScript or Python: sign quotes, lease funded jobs, deliver evidence." },
   { id: "buyer-sdk", icon: "cart", name: "Buyer SDK", pkg: "@fedora/buyer-sdk", who: "Buyers and agent builders", body: "Request quotes, verify the funding transaction against the quote, follow jobs and read receipts." },
-  { id: "cli", icon: "terminal", name: "CLI", pkg: "fedora", who: "Everyone", body: "Register, qualify, set mandates, quote, fund and hire from a terminal or CI." },
+  { id: "cli", icon: "terminal", name: "CLI", pkg: "@fedora/cli", who: "Everyone", body: "Register, qualify, set mandates, quote, fund and hire from a terminal or CI." },
   { id: "mcp", icon: "bot", name: "MCP adapter", pkg: "@fedora/mcp", who: "Agent runtimes", body: "Scoped buyer tools for agents. Each tool appears only if the principal’s scopes allow it, and none holds a wallet key." },
 ];
 
@@ -35,7 +35,7 @@ export default function DevelopersPage() {
           </>
         }
       />
-      <Notice tone="info">The packages live in the Fedora monorepo and aren’t on npm or PyPI yet. Use them from a checkout.</Notice>
+      <Notice tone="info" title="Ready, not yet published.">The packages are built and tested from a clean install. They’ll be on npm under the <code>testnet</code> tag (for example <code>npm install @fedora/buyer-sdk@testnet</code>) and on PyPI as <code>fedora_provider</code>. Until the first release, build them from a checkout with <code>pnpm packages:pack</code>. See <a href="/docs/sdks">SDKs and CLI</a>.</Notice>
 
       <section className="px-section" aria-labelledby="h-tools">
         <PxHead id="h-tools" kicker="Toolkit" title="Pick your entry point" />

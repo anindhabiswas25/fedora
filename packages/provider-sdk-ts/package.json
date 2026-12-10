@@ -1,18 +1,49 @@
 {
   "name": "@fedora/provider-sdk",
   "version": "0.1.0",
-  "private": true,
+  "description": "Run a Fedora provider worker in TypeScript: sign quotes, lease funded jobs, verify funding on chain and deliver evidence. QDay Aevum testnet.",
+  "license": "Apache-2.0",
+  "keywords": [
+    "fedora",
+    "ai-services",
+    "escrow",
+    "qday",
+    "testnet"
+  ],
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "exports": {
     ".": "./src/index.ts"
   },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "prepack": "tsdown"
+  },
   "dependencies": {
-    "@fedora/domain": "workspace:*",
-    "@fedora/qday": "workspace:*",
-    "@fedora/schemas": "workspace:*",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
     "viem": "2.58.8"
   },
   "devDependencies": {
+    "@fedora/domain": "workspace:*",
+    "@fedora/qday": "workspace:*",
+    "@fedora/schemas": "workspace:*",
     "@fedora/test-fixtures": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.mts",
+        "import": "./dist/index.mjs"
+      }
+    }
   }
 }

@@ -1,21 +1,54 @@
 {
   "name": "@fedora/plugin-sdk",
   "version": "0.1.0",
-  "private": true,
+  "description": "Define a Fedora service category as a profile plugin: schemas, gold cases, verifier and conformance kit.",
+  "license": "Apache-2.0",
+  "keywords": [
+    "fedora",
+    "ai-services",
+    "escrow",
+    "qday",
+    "testnet"
+  ],
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "exports": {
     ".": "./src/index.ts",
     "./conformance": "./src/conformance.ts"
   },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "prepack": "tsdown"
+  },
   "dependencies": {
-    "@fedora/domain": "workspace:*",
-    "@fedora/qday": "workspace:*",
-    "@fedora/schemas": "workspace:*",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
     "viem": "2.58.8"
   },
   "devDependencies": {
+    "@fedora/domain": "workspace:*",
+    "@fedora/qday": "workspace:*",
+    "@fedora/schemas": "workspace:*",
     "@fedora/test-fixtures": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.mts",
+        "import": "./dist/index.mjs"
+      },
+      "./conformance": {
+        "types": "./dist/conformance.d.mts",
+        "import": "./dist/conformance.mjs"
+      }
+    }
   }
 }

@@ -1,25 +1,61 @@
 {
   "name": "@fedora/cli",
   "version": "0.1.0",
-  "private": true,
+  "description": "The fedora command line: register, qualify, set mandates, quote, fund and hire any category on Fedora. QDay Aevum testnet.",
+  "license": "Apache-2.0",
+  "keywords": [
+    "fedora",
+    "ai-services",
+    "escrow",
+    "qday",
+    "testnet"
+  ],
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "bin": {
     "fedora": "./bin/fedora.ts"
   },
   "exports": {
     ".": "./src/index.ts"
   },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
-    "fedora": "node bin/fedora.ts"
+    "fedora": "node bin/fedora.ts",
+    "build": "tsdown",
+    "prepack": "tsdown"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.17.0",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "undici": "8.14.0",
+    "viem": "2.58.8"
+  },
+  "devDependencies": {
     "@fedora/agent": "workspace:*",
     "@fedora/buyer-sdk": "workspace:*",
     "@fedora/domain": "workspace:*",
     "@fedora/profiles": "workspace:*",
     "@fedora/qday": "workspace:*",
     "@fedora/schemas": "workspace:*",
-    "@fedora/signer": "workspace:*",
-    "viem": "2.58.8"
+    "@fedora/signer": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.mts",
+        "import": "./dist/index.mjs"
+      }
+    },
+    "bin": {
+      "fedora": "./dist/fedora.mjs"
+    }
   }
 }

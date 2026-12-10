@@ -40,11 +40,15 @@
     "catalog:generate": "node packages/catalog/src/generate.ts",
     "catalog:web": "node packages/catalog/src/export-web.ts",
     "catalog:web:check": "node packages/catalog/src/export-web.ts --check",
-    "security:matrix": "node packages/test-fixtures/src/security-matrix-render.ts"
+    "security:matrix": "node packages/test-fixtures/src/security-matrix-render.ts",
+    "packages:build": "pnpm --filter @fedora/buyer-sdk --filter @fedora/provider-sdk --filter @fedora/plugin-sdk --filter @fedora/mcp --filter @fedora/cli run build",
+    "packages:pack": "rm -rf dist-packages && mkdir dist-packages && pnpm --filter @fedora/buyer-sdk --filter @fedora/provider-sdk --filter @fedora/plugin-sdk --filter @fedora/mcp --filter @fedora/cli exec pnpm pack --pack-destination \"$PWD/dist-packages\"",
+    "packages:smoke": "pnpm packages:pack && bash scripts/packages-smoke.sh dist-packages"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
     "@types/node": "26.6.11",
+    "tsdown": "^0.23.9",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
   }

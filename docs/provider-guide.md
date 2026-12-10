@@ -18,6 +18,9 @@ polls for work over HTTPS, so it can run anywhere that can reach the API and the
   (`providers/reference-api`) is one; you can write your own with `@fedora/provider-sdk`, or on the raw
   HTTP API (`docs/openapi.yaml`; `providers/external-example` shows onboarding and quoting with only `viem`).
 
+The commands below run the CLI from a checkout of the repository (`pnpm fedora …`). With the package
+installed (`npm install -g @fedora/cli@testnet`, once released), drop the `pnpm` and run `fedora …`.
+
 ## 1. Register
 
 ```bash
@@ -64,7 +67,15 @@ tokens last 15 minutes. Leave out `provider:quotes:sign` if another process sign
 
 ## 3. Run the worker
 
-With the SDK, a worker is a handler plus configuration you own:
+With the SDK, a worker is a handler plus configuration you own. Install it in TypeScript or Python:
+
+```bash
+npm install @fedora/provider-sdk@testnet   # TypeScript, Node 22+
+pip install fedora_provider                # Python 3.11+, standard library only
+```
+
+The packages are ready but not yet published; until the first release, build them from a checkout with
+`pnpm packages:pack` (npm tarballs in `dist-packages/`) and `uv build` in `packages/provider-sdk-py`.
 
 ```ts
 import { createProvider } from "@fedora/provider-sdk";
