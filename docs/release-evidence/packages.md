@@ -2,8 +2,10 @@
 
 Date: 2026-12-10. Branch `platform-v2`.
 
-**Status.** Six packages build, pack and install cleanly outside the monorepo. **None is published yet.**
-Publishing needs the npm `@fedora` scope and a PyPI project, which only the owner can set up (see below).
+**Status.** Six packages build, pack and install cleanly outside the monorepo. They're attached to the GitHub
+pre-release [v0.1.0-testnet](https://github.com/anindhabiswas25/fedora/releases/tag/v0.1.0-testnet), and installing from its URLs was tested (npm and pip). **They are not on
+npm or PyPI yet:** that needs the npm `@fedora` scope and a PyPI project, which only the owner can set up
+(see below).
 
 | Package | Registry | Built from | Size (packed) |
 |---|---|---|---|

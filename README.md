@@ -311,9 +311,15 @@ A worker that fabricates "all passed" is recorded as **failed** in qualification
 | `@fedora/mcp` | agent runtimes (`fedora-mcp`) | `npx @fedora/mcp@testnet` |
 | `@fedora/cli` | everyone (`fedora`) | `npm install -g @fedora/cli@testnet` |
 
-**Ready, not yet published.** The packages build, pack and pass a clean-install test, but the first release to
-npm and PyPI is still to come. The npm packages go out under the `testnet` tag. Until the release, build them
-from this checkout:
+**Available now from the GitHub release [v0.1.0-testnet](https://github.com/anindhabiswas25/fedora/releases/tag/v0.1.0-testnet)** (pre-release); npm and PyPI are still to
+come, where the npm packages will go out under the `testnet` tag. Install straight from the release:
+
+```bash
+npm install https://github.com/anindhabiswas25/fedora/releases/download/v0.1.0-testnet/fedora-buyer-sdk-0.1.0.tgz
+pip install https://github.com/anindhabiswas25/fedora/releases/download/v0.1.0-testnet/fedora_provider-0.1.0-py3-none-any.whl
+```
+
+The release notes list every file with its install line and SHA-256. To build them from this checkout:
 
 ```bash
 pnpm packages:pack    # npm tarballs in dist-packages/ (internal @fedora/* packages bundled in)

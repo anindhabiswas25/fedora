@@ -35,7 +35,7 @@ export default function DevelopersPage() {
           </>
         }
       />
-      <Notice tone="info" title="Ready, not yet published.">The packages are built and tested from a clean install. They’ll be on npm under the <code>testnet</code> tag (for example <code>npm install @fedora/buyer-sdk@testnet</code>) and on PyPI as <code>fedora_provider</code>. Until the first release, build them from a checkout with <code>pnpm packages:pack</code>. See <a href="/docs/sdks">SDKs and CLI</a>.</Notice>
+      <Notice tone="info" title="Available from GitHub, not yet on npm or PyPI.">Install the packages from the pre-release <a href="https://github.com/anindhabiswas25/fedora/releases/tag/v0.1.0-testnet">v0.1.0-testnet</a>, for example <code>npm install https://github.com/anindhabiswas25/fedora/releases/download/v0.1.0-testnet/fedora-buyer-sdk-0.1.0.tgz</code>. They’ll move to npm under the <code>testnet</code> tag and to PyPI as <code>fedora_provider</code>. See <a href="/docs/sdks">SDKs and CLI</a>.</Notice>
 
       <section className="px-section" aria-labelledby="h-tools">
         <PxHead id="h-tools" kicker="Toolkit" title="Pick your entry point" />

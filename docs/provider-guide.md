@@ -74,8 +74,9 @@ npm install @fedora/provider-sdk@testnet   # TypeScript, Node 22+
 pip install fedora_provider                # Python 3.11+, standard library only
 ```
 
-The packages are ready but not yet published; until the first release, build them from a checkout with
-`pnpm packages:pack` (npm tarballs in `dist-packages/`) and `uv build` in `packages/provider-sdk-py`.
+Until they're on npm and PyPI, install them from the GitHub release
+[v0.1.0-testnet](https://github.com/anindhabiswas25/fedora/releases/tag/v0.1.0-testnet): `npm install https://github.com/anindhabiswas25/fedora/releases/download/v0.1.0-testnet/fedora-provider-sdk-0.1.0.tgz` or
+`pip install https://github.com/anindhabiswas25/fedora/releases/download/v0.1.0-testnet/fedora_provider-0.1.0-py3-none-any.whl`.
 
 ```ts
 import { createProvider } from "@fedora/provider-sdk";

@@ -14,9 +14,18 @@ lede: Packages for each role, on npm and PyPI under the names below.
 | `@fedora/mcp` | Agent runtimes: scoped buyer tools over MCP (command `fedora-mcp`) | `npx @fedora/mcp@testnet` |
 | `@fedora/cli` | Everyone: register, qualify, mandate, quote, fund and hire (command `fedora`) | `npm install -g @fedora/cli@testnet` |
 
-**Release status: ready, not yet published.** The packages are built, packed and tested from a clean install,
-but the first release to npm and PyPI hasn't happened yet. Until then, build them from a checkout of the
-repository:
+**Release status: available from GitHub, not yet on npm or PyPI.** The packages are attached to the
+pre-release [v0.1.0-testnet](https://github.com/anindhabiswas25/fedora/releases/tag/v0.1.0-testnet). Install them from there; the release notes give every file's install
+line and SHA-256:
+
+```bash
+npm install https://github.com/anindhabiswas25/fedora/releases/download/v0.1.0-testnet/fedora-buyer-sdk-0.1.0.tgz
+npm install -g https://github.com/anindhabiswas25/fedora/releases/download/v0.1.0-testnet/fedora-cli-0.1.0.tgz
+pip install https://github.com/anindhabiswas25/fedora/releases/download/v0.1.0-testnet/fedora_provider-0.1.0-py3-none-any.whl
+```
+
+The install commands in the table above work once the packages are on npm and PyPI. To build them yourself
+from a checkout of the repository:
 
 ```bash
 pnpm install

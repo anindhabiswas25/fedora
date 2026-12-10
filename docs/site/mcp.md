@@ -30,7 +30,7 @@ needs (`fedora principal --name my-agent --scopes quotes:read,quotes:create,jobs
 works instead of a principal, but a wallet session carries no scopes, so the server then offers no tools.
 To embed the server in your own process, use `createFedoraMcpServer` from the package.
 
-Until the first npm release, build the package from a checkout (see [SDKs and CLI](/docs/sdks)).
+Until it's on npm, run it from the GitHub release: `npx https://github.com/anindhabiswas25/fedora/releases/download/v0.1.0-testnet/fedora-mcp-0.1.0.tgz` (see [SDKs and CLI](/docs/sdks)).
 
 ## Safety
 
