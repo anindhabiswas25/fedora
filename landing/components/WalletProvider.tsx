@@ -45,6 +45,9 @@ function Bridge() {
   const { login } = useLogin({ onError: fail });
   const { connectWallet } = useConnectWallet({ onError: fail });
   const { logout } = useLogout();
+  // The latest Privy functions: a click made before Privy was ready must not call a stale copy once it is.
+  const fns = useRef({ login, connectWallet });
+  fns.current = { login, connectWallet };
 
   // The person's own wallet first (the one they logged in with, or their email wallet), then any other connected one.
   const active = (): ConnectedWallet | null => {
@@ -66,16 +69,21 @@ function Bridge() {
 
   useEffect(() => {
     setBridge({
-      connect: () =>
-        new Promise<string>((resolve, reject) => {
-          if (!live.current.ready) return reject(new WalletError("Wallet sign-in is still loading. Try again in a moment.", "FAILED"));
+      connect: async () => {
+        // A click right after the page loads can come before Privy is ready: wait for it rather than fail.
+        for (let waited = 0; !live.current.ready; waited += 100) {
+          if (waited >= 15000) throw new WalletError("Wallet sign-in didn't load. Reload the page and try again.", "FAILED");
+          await new Promise((r) => setTimeout(r, 100));
+        }
+        return new Promise<string>((resolve, reject) => {
           const w = active();
           if (w) return resolve(w.address);
           pending.current?.reject(new WalletError("A newer wallet request replaced this one.", "FAILED"));
           pending.current = { resolve: (x) => resolve(x.address), reject };
-          if (live.current.authenticated) connectWallet();
-          else login();
-        }),
+          if (live.current.authenticated) fns.current.connectWallet();
+          else fns.current.login();
+        });
+      },
       provider: async () => {
         const w = active();
         if (!w) throw new WalletError("No wallet is connected. Sign in again.", "NO_WALLET");
