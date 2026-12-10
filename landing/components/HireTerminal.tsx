@@ -192,19 +192,20 @@ export function HireTerminal() {
   const s = SCENES[scene]!;
   return (
     <div className="px-term" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
-      <div className="px-code" role="region" aria-label="CLI session replay">
-        <div className="px-code-top">
-          <i /><i /><i /><span>fedora · QDay Aevum testnet</span>
-          <span className="px-term-state">{paused ? "paused" : `replay ${scene + 1}/${SCENES.length}`}</span>
+      <div className="mac-win" role="region" aria-label="CLI session replay">
+        <div className="mac-bar">
+          <span className="mac-lights" aria-hidden="true"><i className="r" /><i className="y" /><i className="g" /></span>
+          <span className="mac-title">dev — fedora — zsh — 96×24</span>
+          <span className="px-term-state">{paused ? "paused" : `${scene + 1}/${SCENES.length}`}</span>
         </div>
         <pre ref={body} className="px-term-body" aria-live="off">
           {lines.slice(0, shown).map((l, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: a fixed script
-            <div key={i} className={`px-term-${l.t}`}>{l.t === "cmd" ? <>{l.cont ? null : <><span className="g">$</span> </>}{l.body}</> : l.body || " "}</div>
+            <div key={i} className={`px-term-${l.t}`}>{l.t === "cmd" ? <>{l.cont ? null : <><span className="mac-p">dev@fedora ~ %</span> </>}{l.body}</> : l.body || " "}</div>
           ))}
           {cur && !reduced && (
             <div className="px-term-cmd">
-              {cur.t === "cmd" ? <>{cur.cont ? null : <><span className="g">$</span> </>}{cur.text.slice(0, typed)}</> : <span className="g">$</span>}
+              {cur.t === "cmd" ? <>{cur.cont ? null : <><span className="mac-p">dev@fedora ~ %</span> </>}{cur.text.slice(0, typed)}</> : <span className="mac-p">dev@fedora ~ %</span>}
               <span className="px-term-caret" aria-hidden="true" />
             </div>
           )}

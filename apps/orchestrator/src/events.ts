@@ -1,6 +1,5 @@
 import { audit, outbox } from "@fedora/api/audit";
 import type { Sql, Tx } from "@fedora/api/db";
-import { validate } from "@fedora/schemas";
 import { observe, withSpan } from "@fedora/telemetry";
 import { type ConnectionOptions, type Job, Queue, Worker } from "bullmq";
 
@@ -67,11 +66,6 @@ export function envelope(row: OutboxRow): EventEnvelope {
     payload: p,
   };
   return env;
-}
-
-/** Public event types must match the frozen envelope schema; internal work items are not published. */
-export function isPublicEnvelopeValid(e: EventEnvelope): boolean {
-  return validate("event", e).ok;
 }
 
 /** Redis connection plus an optional key prefix (isolates test runs and environments). */

@@ -1,15 +1,25 @@
-/* P09 looping CLI replay (components/HireTerminal.tsx). Builds on .px-code from app/pages.css. */
+/* P09 looping CLI replay (components/HireTerminal.tsx), drawn as a macOS Terminal window (dark). */
 .px-term{display:flex;flex-direction:column;gap:10px;min-width:0;}
-.px-term .px-code-top{position:relative;}
-.px-term-state{margin-left:auto !important;color:#6b6b76;}
-.px-term-body{height:360px;overflow-y:auto !important;overflow-x:auto;scrollbar-width:thin;font-size:12.5px !important;line-height:1.7 !important;}
+.px-term-state{position:absolute;right:12px;top:50%;transform:translateY(-50%);font:11px var(--font-geist-mono),ui-monospace,monospace;color:#8a8a8a;}
+.mac-win{border-radius:10px;overflow:hidden;background:#1e1e1e;border:1px solid rgba(255,255,255,.14);
+  box-shadow:0 0 0 .5px rgba(0,0,0,.8),0 22px 70px -12px rgba(0,0,0,.75),0 8px 24px -8px rgba(0,0,0,.6);}
+.mac-bar{position:relative;display:flex;align-items:center;justify-content:center;height:28px;padding:0 12px;
+  background:linear-gradient(#3a3a3a,#2f2f2f);border-bottom:1px solid #0d0d0d;user-select:none;}
+.mac-lights{position:absolute;left:10px;top:50%;transform:translateY(-50%);display:flex;gap:8px;}
+.mac-lights i{display:block;width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.35);}
+.mac-lights .r{background:#ff5f57;}.mac-lights .y{background:#febc2e;}.mac-lights .g{background:#28c840;}
+.mac-title{max-width:calc(100% - 170px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+  font:500 13px -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;color:#b3b3b3;letter-spacing:-.01em;}
+.px-term-body{margin:0;height:360px;padding:10px 14px 14px;overflow-y:auto;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#4a4a4a transparent;
+  background:#1e1e1e;color:#e5e5e5;font:12.5px/1.6 "SF Mono",Menlo,Monaco,var(--font-geist-mono),ui-monospace,monospace;}
+.mac-p{color:#e5e5e5;font-weight:600;}
 .px-term-body > div{white-space:pre-wrap;overflow-wrap:anywhere;padding-left:2ch;text-indent:-2ch;}
-.px-term-cmd{color:#f4f4f5;}
-.px-term-dim{color:#6b6b76;}
+.px-term-cmd{color:#ffffff;}
+.px-term-dim{color:#8e8e93;}
 .px-term-ok{color:var(--emerald-300,#6ee7b7);}
 .px-term-bad{color:#fca5a5;}
 .px-term-link{color:var(--emerald-300,#6ee7b7);text-decoration:underline;text-underline-offset:2px;}
-.px-term-caret{display:inline-block;width:7px;height:14px;margin-left:2px;vertical-align:-2px;background:#d4d4d8;animation:px-term-blink 1s steps(1) infinite;}
+.px-term-caret{display:inline-block;width:.6em;height:1.15em;margin-left:1px;vertical-align:-3px;background:#bfbfbf;animation:px-term-blink 1s steps(1) infinite;}
 @keyframes px-term-blink{50%{opacity:0;}}
 .px-term-tabs{display:flex;flex-wrap:wrap;gap:6px;}
 .px-term-tab{font:12px var(--font-geist-mono),ui-monospace,monospace;color:var(--fg-secondary);background:transparent;border:1px solid var(--border-default);border-radius:999px;padding:4px 10px;cursor:pointer;}
@@ -19,4 +29,6 @@
 .px-term-note{margin:0;font-size:12px;color:var(--fg-secondary);}
 .px-term-note a{color:var(--emerald-300,#6ee7b7);}
 @media (prefers-reduced-motion: reduce){.px-term-caret{animation:none;}}
-.px-term .px-code-top span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+
+
+@media (max-width:639px){.mac-title{max-width:calc(100% - 120px);font-size:12px;}.px-term-state{display:none;}}

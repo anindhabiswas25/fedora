@@ -24,7 +24,7 @@ export default function HelpPage() {
         {QA.map(([q, a]) => <details key={q} className="disclose"><summary>{q}</summary><div className="disclose-body prose-p">{a}</div></details>)}
       </div>
       <section className="section">
-        <Notice tone="info">More in the <a href="/docs/runbooks">runbooks</a>, the <a href="/docs/provider-guide">provider guide</a> and <a href="/docs">the docs</a>.</Notice>
+        <Notice tone="info">More in <a href="/docs/troubleshooting">troubleshooting</a>, the <a href="/docs/provider-guide">provider guide</a> and <a href="/docs">the docs</a>.</Notice>
       </section>
     </div>
   );

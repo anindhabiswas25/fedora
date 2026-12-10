@@ -8,7 +8,6 @@
   },
   "dependencies": {
     "@fedora/domain": "workspace:*",
-    "@fedora/netguard": "workspace:*",
     "@fedora/plugin-sdk": "workspace:*",
     "@fedora/qday": "workspace:*",
     "@fedora/schemas": "workspace:*",

@@ -15,7 +15,6 @@
     "@fedora/qday": "workspace:*",
     "@fedora/schemas": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.2",
-    "viem": "2.58.8",
     "zod": "4.6.7"
   }
 }

@@ -68,9 +68,6 @@ importers:
       postgres:
         specifier: 4.2.0
         version: 4.2.0
-      undici:
-        specifier: 8.14.0
-        version: 8.14.0
       viem:
         specifier: 2.58.8
         version: 2.58.8(typescript@7.0.2)(zod@4.6.7)
@@ -235,9 +232,6 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(zod@4.6.7)
-      viem:
-        specifier: 2.58.8
-        version: 2.58.8(typescript@7.0.2)(zod@4.6.7)
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -357,9 +351,6 @@ importers:
       '@fedora/domain':
         specifier: workspace:*
         version: link:../../packages/domain
-      '@fedora/netguard':
-        specifier: workspace:*
-        version: link:../../packages/netguard
       '@fedora/plugin-sdk':
         specifier: workspace:*
         version: link:../../packages/plugin-sdk
@@ -663,11 +654,7 @@ importers:
         specifier: workspace:*
         version: link:../test-fixtures
 
-  packages/policy:
-    dependencies:
-      '@fedora/domain':
-        specifier: workspace:*
-        version: link:../domain
+  packages/policy: {}
 
   packages/profiles:
     dependencies:
