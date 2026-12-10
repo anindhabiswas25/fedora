@@ -89,6 +89,9 @@ services:
       HOST: 0.0.0.0
       PORT: "8080"
       PUBLIC_BASE_URL: ${PUBLIC_API_URL:-http://api:8080}
+      # The site's address in the wallet sign-in message (SIWE domain and URI); must match where users sign in.
+      AUTH_DOMAIN: ${AUTH_DOMAIN:-localhost}
+      AUTH_URI: ${AUTH_URI:-http://localhost}
       ARTIFACT_DIR: /data/artifacts
       # A tenth of the default fees, so the testnet balance covers several jobs.
       EVALUATOR_FEE_BASE_UNITS: "25000"

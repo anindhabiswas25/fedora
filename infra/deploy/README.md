@@ -33,13 +33,15 @@ mkdir -p secrets/provider/keys && cp secrets/aevum/{chain.env,runner.env,live-st
   && cp secrets/aevum/keys/provider secrets/provider/keys/
 printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env && chmod 600 .env
 echo 'PUBLIC_API_URL=https://<api address>' >> .env   # the API's public address, used in artifact links
+printf 'AUTH_DOMAIN=<site host>\nAUTH_URI=https://<site host>\n' >> .env   # named in the wallet sign-in message
 docker compose up -d --wait
 ```
 
 Then point a reverse proxy at `127.0.0.1:3150` (web) and `127.0.0.1:8190` (API), with certificates (for example
 `certbot --nginx`). The API has no rate limit of its own, so add one in the proxy; the hosted instance uses
 `limit_req` at 10 requests per second per IP (burst 40) and a 2 MB body limit (artifacts are at most 1 MB). For
-wallet sign-in, add the site's origin to the allowed domains of your Privy app.
+wallet sign-in, add the site's origin to the allowed domains of your Privy app, and use a real domain:
+wallets such as MetaMask flag IP-mapped hostnames (for example `*.sslip.io`) as possible phishing.
 
 Clients then use the API address: `FEDORA_API_URL=https://<api address> fedora categories --hireable`.
 
