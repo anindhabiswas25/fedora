@@ -28,6 +28,9 @@ On the server, in an owner-only folder (for example `/opt/fedora`, mode `700`):
 ```bash
 cp compose.hosted.yaml compose.yaml
 # secrets/aevum: the keys and chain settings from `bash infra/aevum/prepare.sh` (owner-only, never in git)
+# secrets/provider: only what the reference provider needs, so its container never sees the platform keys
+mkdir -p secrets/provider/keys && cp secrets/aevum/{chain.env,runner.env,live-step7.json} secrets/provider/ \
+  && cp secrets/aevum/keys/provider secrets/provider/keys/
 printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env && chmod 600 .env
 docker compose up -d --wait
 ```

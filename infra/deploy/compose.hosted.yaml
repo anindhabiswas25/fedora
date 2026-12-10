@@ -136,14 +136,15 @@ services:
     depends_on:
       api: { condition: service_healthy }
 
-  # The first-party reference providers: take funded jobs, deliver, claim.
+  # The first-party reference provider: takes funded jobs, delivers, claims. It sees only its own key, not
+  # the platform's: ./secrets/provider holds chain.env, runner.env, live-step7.json and keys/provider.
   provider-daemon:
     image: fedora:runtime
     restart: unless-stopped
     command: node apps/cli/src/live/provider-daemon.ts
     environment:
       FEDORA_API_URL: http://api:8080
-    volumes: [./secrets/aevum:/app/.secrets/aevum:ro]
+    volumes: [./secrets/provider:/app/.secrets/aevum:ro]
     logging: *logs
     depends_on:
       api: { condition: service_healthy }
