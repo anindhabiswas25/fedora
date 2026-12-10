@@ -10,6 +10,8 @@
 Fedora is a horizontal B2B commerce and assurance infrastructure, and a marketplace, for independent AI
 services. Businesses, people and buyer agents **discover, qualify, purchase and verify** work from
 independent providers, under explicit authority and signed commercial terms, with **stablecoin settlement on QDay**.
+<img width="2867" height="1443" alt="Screenshot from 2026-12-10 05-46-12" src="https://github.com/user-attachments/assets/3f02e61b-261b-48dd-814b-960928cbc789" />
+
 
 *Developers build intelligence. Humans retain authority. Fedora establishes accountability. QDay settles value.*
 
