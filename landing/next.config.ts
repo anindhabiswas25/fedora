@@ -9,6 +9,8 @@ import type { NextConfig } from "next";
  */
 const nextConfig: NextConfig = {
   turbopack: { root: path.resolve(import.meta.dirname) },
+  // A self-contained server bundle (only the modules it uses), for the hosted image in infra/deploy.
+  output: "standalone",
 };
 
 export default nextConfig;

@@ -1,0 +1,33 @@
+# Slim runtime image for a hosted Fedora on QDay Aevum testnet: the same processes and commands as the
+# root Dockerfile (API, indexer, orchestrator, evaluator, qualification runner, provider worker, fixture),
+# without the build and local-chain tooling they never use at run time: no Foundry or solc (ABIs are
+# compiled into packages/qday/src/abi.ts), no linter, no web app, docs or local state.
+#   docker build -f infra/deploy/Dockerfile.runtime -t fedora:runtime .
+FROM node:24-bookworm-slim AS deps
+WORKDIR /app
+RUN corepack enable
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps apps
+COPY packages packages
+COPY providers providers
+COPY fixtures fixtures
+COPY categories categories
+COPY contracts/package.json contracts/package.json
+# A full install (workspace packages list each other as dev dependencies), minus the linter, which no
+# process loads; the pnpm store is not kept.
+RUN pnpm install --frozen-lockfile --ignore-scripts \
+ && rm -rf node_modules/.pnpm/@biomejs+* node_modules/@biomejs /root/.cache /root/.local/share/pnpm
+
+FROM node:24-bookworm-slim
+# Python runs the reference providers written in Python (standard library only) and platform-init.
+RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --from=deps /app /app
+COPY tsconfig.base.json tsconfig.json ./
+COPY infra/devnet infra/devnet
+COPY scripts scripts
+COPY contracts/deployments contracts/deployments
+COPY database database
+# Never run as root inside the stack.
+RUN mkdir -p /devnet /data/artifacts && chown -R node:node /devnet /data
+USER node

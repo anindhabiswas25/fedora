@@ -1,0 +1,28 @@
+# The Fedora web app (landing/) as a Next.js standalone server: only the modules the server uses, plus
+# the static assets and the docs it renders. Public settings are baked in at build time (build args).
+#   docker build -f infra/deploy/Dockerfile.web --build-arg NEXT_PUBLIC_PRIVY_APP_ID=... -t fedora-web .
+FROM node:24-bookworm-slim AS build
+WORKDIR /web
+COPY landing/package.json landing/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY landing ./
+# The docs pages are rendered at build time from ../docs.
+COPY docs /docs
+ARG NEXT_PUBLIC_CHAIN_ID=44005
+ARG NEXT_PUBLIC_QDAY_RPC_URL=https://rpc-test.qday.info
+ARG NEXT_PUBLIC_QDAY_EXPLORER=https://explorer-test.qday.info
+ARG NEXT_PUBLIC_PRIVY_APP_ID
+ARG NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN npm run build
+
+FROM node:24-bookworm-slim
+WORKDIR /app
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000 FEDORA_DOCS_DIR=/app/docs
+COPY --from=build /web/.next/standalone ./
+COPY --from=build /web/.next/static ./.next/static
+COPY --from=build /web/public ./public
+COPY docs ./docs
+RUN rm -f docs/*.docx
+USER node
+CMD ["node", "server.js"]

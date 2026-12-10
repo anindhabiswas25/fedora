@@ -1,0 +1,163 @@
+# Fedora hosted on one small server, on QDay Aevum testnet (chain 44005), against the deployed contracts.
+# The same processes as compose.aevum.yaml, from the slim images in this folder, plus the web app and the
+# reference provider worker. Only the web app is published (to the host's reverse proxy, on localhost);
+# the API stays on the internal network, as in the local setup.
+#   docker compose -f compose.hosted.yaml up -d --wait
+# Keys live in ./secrets/aevum (owner-only, never in git), mounted read-only where each process needs them;
+# infra/devnet/run.sh hands each process only its own key. Testnet tokens have no value.
+name: fedora
+
+x-app: &app
+  image: fedora:runtime
+  restart: unless-stopped
+  volumes:
+    - ./secrets/aevum:/devnet:ro
+  environment: &env
+    DATABASE_URL: postgres://fedora:${POSTGRES_PASSWORD}@postgres:5432/fedora
+    REDIS_URL: redis://redis:6379
+    LOG_LEVEL: info
+  logging: &logs
+    driver: json-file
+    options: { max-size: "10m", max-file: "2" }
+
+x-after-init: &after-init
+  postgres: { condition: service_healthy }
+  redis: { condition: service_healthy }
+  platform-init: { condition: service_completed_successfully }
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: fedora
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: fedora
+    volumes: [pgdata:/var/lib/postgresql/data]
+    logging: *logs
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fedora"]
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --save "" --appendonly no
+    logging: *logs
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 30
+
+  platform-init:
+    <<: *app
+    restart: "no"
+    command: bash infra/devnet/run.sh -- bash -c "node apps/api/src/cli/migrate.ts && bash infra/devnet/platform-init.sh"
+    # Writes runner.env (the qualification runner's settings) next to the keys.
+    volumes: [./secrets/aevum:/devnet]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # The approved staging target (deterministic fixture with known defects), published over HTTPS by the
+  # tunnel below. It gets no keys and no chain settings.
+  fixture:
+    <<: *app
+    command: node fixtures/staging-app/src/cli.ts
+    volumes: []
+    environment:
+      HOST: 0.0.0.0
+      PORT: "48080"
+
+  fixture-tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --metrics 0.0.0.0:2000 --url http://fixture:48080
+    logging: *logs
+    depends_on: [fixture]
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "ready", "--metrics", "127.0.0.1:2000"]
+      interval: 3s
+      retries: 40
+
+  api:
+    <<: *app
+    command: bash infra/devnet/run.sh -- node apps/api/src/main.ts
+    environment:
+      <<: *env
+      HOST: 0.0.0.0
+      PORT: "8080"
+      PUBLIC_BASE_URL: http://api:8080
+      ARTIFACT_DIR: /data/artifacts
+      # A tenth of the default fees, so the testnet balance covers several jobs.
+      EVALUATOR_FEE_BASE_UNITS: "25000"
+      PLATFORM_FEE_BASE_UNITS: "15000"
+    volumes: [./secrets/aevum:/devnet:ro, artifacts:/data/artifacts]
+    depends_on: *after-init
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 3s
+      retries: 40
+
+  # Acts 3 blocks behind the sequencer head (ADR-005); finality is recorded separately.
+  indexer:
+    <<: *app
+    command: bash infra/devnet/run.sh -- node apps/indexer/src/cli/run.ts
+    environment:
+      <<: *env
+      CONFIRMATIONS: "3"
+    depends_on: *after-init
+
+  orchestrator:
+    <<: *app
+    command: bash infra/devnet/run.sh keeper:KEEPER_PRIVATE_KEY -- node apps/orchestrator/src/cli/run.ts
+    depends_on: *after-init
+
+  # Public HTTPS targets only (private addresses are refused on 44005).
+  evaluator:
+    <<: *app
+    command: bash infra/devnet/run.sh evaluator:EVALUATOR_PRIVATE_KEY -- node apps/evaluator/src/cli/worker.ts
+    environment:
+      <<: *env
+      ARTIFACT_DIR: /data/artifacts
+    volumes: [./secrets/aevum:/devnet:ro, artifacts:/data/artifacts]
+    depends_on: *after-init
+
+  qualifier:
+    <<: *app
+    command: >-
+      bash infra/devnet/run.sh assessor:ASSESSOR_PRIVATE_KEY file:/devnet/runner.env --
+      node apps/evaluator/src/cli/qualify.ts --watch
+    environment:
+      <<: *env
+      FEDORA_API_URL: http://api:8080
+      QUALIFICATION_FIXTURE_HOST: 0.0.0.0
+      QUALIFICATION_FIXTURE_PUBLIC_HOST: qualifier
+    depends_on:
+      api: { condition: service_healthy }
+
+  # The first-party reference providers: take funded jobs, deliver, claim.
+  provider-daemon:
+    image: fedora:runtime
+    restart: unless-stopped
+    command: node apps/cli/src/live/provider-daemon.ts
+    environment:
+      FEDORA_API_URL: http://api:8080
+    volumes: [./secrets/aevum:/app/.secrets/aevum:ro]
+    logging: *logs
+    depends_on:
+      api: { condition: service_healthy }
+
+  web:
+    image: fedora-web:runtime
+    restart: unless-stopped
+    environment:
+      FEDORA_API_URL: http://api:8080
+    ports: ["127.0.0.1:3150:3000"]
+    logging: *logs
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  artifacts:

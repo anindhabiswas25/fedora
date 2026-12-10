@@ -13,3 +13,7 @@ contracts/deployments/localnet
 contracts/deployments/fork-*
 coverage
 docs/PRD-v1.docx
+# Local build output and media: never part of an image.
+landing/.next
+demo-video
+dist-packages
