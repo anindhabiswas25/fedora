@@ -7,6 +7,8 @@ description = "Public, non-secret values"
 regexes = [
   # tUSD8 token contract address on QDay Aevum (public, PRD §11)
   '''0x456569838f1d43009A91ebA4263147Afd7233483''',
+  # The same address, lowercase, as the audit export writes it
+  '''0x456569838f1d43009a91eba4263147afd7233483''',
   # Prose in the PRD threat model (§24), not a credential
   '''malicious/buggy''',
 ]

@@ -11,6 +11,7 @@
       "!packages/test-fixtures/typed-data-vectors",
       "!**/*.md",
       "!packages/qday/src/abi.ts",
+      "!docs/whitepaper",
       "!landing"
     ]
   },
